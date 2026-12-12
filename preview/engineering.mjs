@@ -10,8 +10,8 @@ export async function engineeringRoute(request, env, headers) {
   try {
     if (request.method === 'GET') {
       const {results} = await db.prepare(`SELECT * FROM (
-        SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue WHERE owner=?
-        UNION ALL SELECT id,kind,NULL,status,run_id,pr,merge_sha,evidence,requested_at,reason,research,provider FROM engineering_model_tasks WHERE owner=?
+        SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,attempts,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue WHERE owner=?
+        UNION ALL SELECT id,kind,NULL,status,run_id,pr,merge_sha,evidence,requested_at,attempts,reason,research,provider FROM engineering_model_tasks WHERE owner=?
         ) ORDER BY requested_at DESC LIMIT 30`).bind(owner,owner).all();
       const intake = await db.prepare('SELECT id,command,status,run_id,summary FROM engineering_intake WHERE owner=? ORDER BY requested_at DESC LIMIT 15').bind(owner).all();
       const control = await db.prepare('SELECT paused FROM engineering_control WHERE id=1').first();

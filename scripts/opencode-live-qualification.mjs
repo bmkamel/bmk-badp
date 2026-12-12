@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';
 import {mkdtempSync,chmodSync,rmSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createAgentHostBroker} from '../src/agent-host-broker.mjs';
 import {createTeamModelBoundary} from '../src/team-model-boundary.mjs';
 import {validateSourceProposal} from '../src/source-proposal.mjs';
@@ -10,7 +11,7 @@ import {createHash,randomBytes} from 'node:crypto';
 const env=process.env;
 assert.equal(env.GITHUB_REPOSITORY,'bmkamel/bmk-badp');
 assert.equal(env.GITHUB_REF,'refs/heads/main');
-assert.equal(env.BADP_GROQ_FREE_VERIFIED,'true');
+assert.ok(groqFreePlanVerified(env.BADP_GROQ_FREE_VERIFIED),'verified free plan required');
 assert.ok(env.GROQ_API_KEY&&env.CF_TOKEN,'live qualification credentials missing');
 const context={engine:'opencode',projectId:'fixture',taskId:'live-'+env.GITHUB_RUN_ID+'-'+env.GITHUB_RUN_ATTEMPT,repository:env.GITHUB_REPOSITORY,baseSha:env.GITHUB_SHA,phase:'patch'};
 const path='src/example.mjs',old='export const total = (a,b) => a-b;\n';

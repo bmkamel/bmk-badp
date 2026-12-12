@@ -73,7 +73,37 @@ export function materializeDashboardCandidate(kind,sources,proposal){
  return applyPatches(kind,sources,parsed.patches);
 }
 
-// Use contract-specific exact source windows for Groq only. Never widen the
+
+ // Reviewed transformations for the two exact, low-risk dashboard contracts.
+ // No provider calls, no credentials, no changes outside the existing verifier.
+export function deterministicDashboardCandidate(kind,sources){
+ const apiPath='preview/engineering.mjs',uiPath='preview/chat-page.mjs';
+ const api=sources?.[apiPath],ui=sources?.[uiPath];
+ if(typeof api!=='string'||typeof ui!=='string'||!dashboardTaskContract(kind)||verifyDashboardCandidate(kind,sources))return null;
+ const apiLines=api.split('\n'),uiLines=ui.split('\n');
+ let patches;
+ if(kind==='dashboard-data-freshness'){
+  const apiAnchor='return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});';
+  const first='    const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();';
+  const second="    const status=$('engineering-inspection');";
+  const third="    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';";
+  const anchor=[first,second,third].join('\n');
+  const replacement=[first.replace('inspection,discovery}','inspection,discovery,generatedAt}'),second,third.replace('status.textContent=inspection','status.textContent=(inspection').slice(0,-1)+")+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');"].join('\n');
+  patches=[{path:apiPath,find:apiAnchor,replace:apiAnchor.replace('tasks:results','generatedAt:new Date().toISOString(),tasks:results')},{path:uiPath,find:anchor,replace:replacement}];
+ }else if(kind==='dashboard-retry-visibility'){
+  const sql=apiLines.filter(line=>line.includes('SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue WHERE owner=?')||line.includes('UNION ALL SELECT id,kind,NULL,status,run_id,pr,merge_sha,evidence,requested_at,reason,research,provider FROM engineering_model_tasks WHERE owner=?'));
+  const reasons=uiLines.filter(line=>line.includes('if(task.reason) line.append'));
+  if(sql.length!==2||reasons.length!==1||ui.includes('task.attempts'))return null;
+  const anchor=sql.join('\n'),reason=reasons[0];
+  patches=[{path:apiPath,find:anchor,replace:anchor.replaceAll('requested_at,','requested_at,attempts,')},{path:uiPath,find:reason,replace:"       if(Number.isInteger(task.attempts)) line.append(node('small',t('Attempts','المحاولات')+' '+task.attempts));\n"+reason}];
+ }else return null;
+ try{
+  const proposal=JSON.stringify({patches});
+  return {proposal,provider:'BADP-reviewed-transform',result:materializeDashboardCandidate(kind,sources,proposal)};
+ }catch{return null;}
+}
+
+// Use contract-specific exact source windows for both providers. Never widen the
 // allowed paths or replace full-source materialization with truncated text.
 const contextAnchors=Object.freeze({
  'dashboard-data-freshness':Object.freeze({

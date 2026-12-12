@@ -32,7 +32,7 @@ jobs:
           RUN case "$AGENT" in \
             goose) curl -fsSL --retry 3 https://github.com/aaif-goose/goose/releases/download/v1.61.1/goose-x86_64-unknown-linux-gnu.tar.gz -o /tmp/goose.tar.gz && mkdir /tmp/goose && tar -xzf /tmp/goose.tar.gz -C /tmp/goose && install -m755 "$(find /tmp/goose -type f -name goose -print -quit)" /usr/local/bin/goose && rm -rf /tmp/goose* ;; \
             cline) npm install -g cline@3.0.76 ;; \
-            sweagent) git clone --depth 1 --branch v1.1.0 https://github.com/SWE-agent/SWE-agent.git /opt/swe-src && python3 -m venv /opt/swe && /opt/swe/bin/pip install --no-cache-dir /opt/swe-src ;; \
+            sweagent) git clone --depth 1 --branch v1.1.0 https://github.com/SWE-agent/SWE-agent.git /opt/swe-src && python3 -m venv /opt/swe && /opt/swe/bin/pip install --no-cache-dir -e /opt/swe-src && git config --system --add safe.directory /opt/swe-src ;; \
             *) exit 1 ;; esac
           ENV PATH=/opt/swe/bin:$PATH CI=true DO_NOT_TRACK=1 HF_HUB_DISABLE_TELEMETRY=1
           USER node

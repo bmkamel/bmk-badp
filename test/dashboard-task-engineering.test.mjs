@@ -200,3 +200,29 @@ test('missing or ambiguous excerpt anchors fail closed',()=>{
  assert.equal(compactDashboardContext('dashboard-data-freshness',{...files,'preview/chat-page.mjs':'missing'}),null);
  assert.equal(compactDashboardContext('dashboard-data-freshness',{...files,'preview/chat-page.mjs':files['preview/chat-page.mjs']+'\n'+files['preview/chat-page.mjs']}),null);
 });
+
+test('live-source task anchors support safe visible freshness and retry patches',()=>{
+ const files=Object.fromEntries(dashboardTaskContract('dashboard-data-freshness').files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+ const api=files['preview/engineering.mjs'];
+ const ui=files['preview/chat-page.mjs'];
+ const apiAnchor=api.split('\n').find(line=>line.includes('return reply({tasks:results'));
+ const start=ui.indexOf('    const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();');
+ const anchor=ui.slice(start).split('\n').slice(0,3).join('\n');
+ assert.match(anchor,/const status=\$/);
+ assert.match(anchor,/status\.textContent=/);
+ const replace=anchor.split('\n').map((line,index)=>index===0?line.replace('inspection,discovery}', 'inspection,discovery,generatedAt}'):index===2?line.replace('status.textContent=inspection','status.textContent=(inspection').replace(/;$/, ")+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');"):line).join('\n');
+ const fresh=materializeDashboardCandidate('dashboard-data-freshness',files,JSON.stringify({patches:[
+ {path:'preview/engineering.mjs',find:apiAnchor,replace:apiAnchor.replace('tasks:results','generatedAt:new Date().toISOString(),tasks:results')},
+ {path:'preview/chat-page.mjs',find:anchor,replace}
+ ]}));
+ assert.match(fresh['preview/chat-page.mjs'],/status\.textContent=.*Last updated/);
+ const sqlLines=api.split('\n').filter(line=>line.includes('SELECT id,kind,recipe,status')||line.includes('UNION ALL SELECT id,kind,NULL,status'));
+ assert.equal(sqlLines.length,2);
+ const sqlAnchor=sqlLines.join('\n');
+ const reasonLine=ui.split('\n').find(line=>line.includes('if(task.reason) line.append'));
+ const retry=materializeDashboardCandidate('dashboard-retry-visibility',files,JSON.stringify({patches:[
+ {path:'preview/engineering.mjs',find:sqlAnchor,replace:sqlAnchor.replaceAll('requested_at,','requested_at,attempts,')},
+ {path:'preview/chat-page.mjs',find:reasonLine,replace:"       if(Number.isInteger(task.attempts)) line.append(node('small',t('Attempts','المحاولات')+' '+task.attempts));\n"+reasonLine}
+ ]}));
+ assert.ok(verifyDashboardCandidate('dashboard-retry-visibility',retry));
+});

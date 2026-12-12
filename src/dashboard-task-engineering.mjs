@@ -7,7 +7,7 @@ const contracts=Object.freeze({
  'dashboard-data-freshness':Object.freeze({
   requirement:'data-freshness',priority:1,
   files:Object.freeze(['preview/engineering.mjs','preview/chat-page.mjs']),
-  goal:'Return exactly two patches, one per allowed file. In preview/engineering.mjs, add generatedAt:new Date().toISOString() to the existing reply object immediately before tasks:results. In preview/chat-page.mjs, use one exact multiline find anchor spanning the existing engineering() destructuring and engineering-inspection status.textContent assignment; add generatedAt to the destructuring and append a bilingual last-refreshed label using t(\'Last updated: \',\'آخر تحديث: \') and new Date(generatedAt).toLocaleString() to that existing status text. Preserve all existing behavior.',
+  goal:'Return exactly two patches, one per allowed file. In preview/engineering.mjs, add generatedAt:new Date().toISOString() to the existing reply object immediately before tasks:results. In preview/chat-page.mjs, use the three adjacent lines starting with the existing engineering() destructuring, const status, and status.textContent. Add generatedAt to the destructuring and append a bilingual last-refreshed label using t(\'Last updated: \',\'آخر تحديث: \') and new Date(generatedAt).toLocaleString() to the existing visible status text. Do not include the subsequent event-handler lines or arrow functions. Preserve all existing behavior.',
   checks:Object.freeze([
    ['preview/engineering.mjs',source=>/generatedAt\s*:\s*new Date\(\)\.toISOString\(\)/.test(source)],
    ['preview/chat-page.mjs',source=>/generatedAt/.test(source)&&/Last updated/.test(source)&&/آخر تحديث/u.test(source)&&/new Date\(generatedAt\)/.test(source)],
@@ -16,7 +16,7 @@ const contracts=Object.freeze({
  'dashboard-retry-visibility':Object.freeze({
   requirement:'retry-visibility',priority:2,
   files:Object.freeze(['preview/engineering.mjs','preview/chat-page.mjs']),
-  goal:'Expose the persisted attempts count for each engineering task through the dashboard API and display it in both languages alongside any blocked reason. Preserve existing status and pause controls.',
+  goal:'Return exactly two patches. For preview/engineering.mjs, use the two adjacent SELECT and UNION ALL SELECT lines as one exact multiline anchor, inserting attempts immediately after requested_at in both columns lists. For preview/chat-page.mjs, use only the existing if(task.reason) line as the anchor; insert a preceding line that displays t(\'Attempts\',\'المحاولات\') and task.attempts when Number.isInteger(task.attempts). Preserve the existing reason line exactly. Preserve status and pause controls.',
   checks:Object.freeze([
    ['preview/engineering.mjs',source=>/SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,attempts,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue/.test(source)&&/requested_at,attempts,reason,research,provider FROM engineering_model_tasks/.test(source)],
    ['preview/chat-page.mjs',source=>/task\.attempts/.test(source)&&/Attempts/.test(source)&&/المحاولات/u.test(source)],

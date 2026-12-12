@@ -21,13 +21,20 @@ const authorize=async c=>active&&Object.keys(context).every(k=>c[k]===context[k]
 const db={prepare:sql=>({bind:(...params)=>({run:async()=>{
  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',{method:'POST',headers:{authorization:'Bearer '+env.CF_TOKEN,'content-type':'application/json'},body:JSON.stringify({sql,params}),signal:AbortSignal.timeout(15000)});
  const data=await response.json();if(!response.ok||data.success!==true||data.result?.[0]?.success!==true)throw Error('budget_storage_failed');
- return {meta:{changes:data.result[0].meta?.changes}};
+ const changes=data.result[0].meta?.changes;
+ console.log(JSON.stringify({budgetReservation:changes===1?'accepted':'denied'}));
+ return {meta:{changes}};
 }})})};
 const transport=createTeamModelBoundary({db,groqApiKey:env.GROQ_API_KEY,groqFreeVerified:true,authorize,fetcher:async(url,opts)=>{const response=await fetch(url,opts);console.log(JSON.stringify({providerHttpStatus:response.status}));return response;},record:async e=>{records.push(e);console.log(JSON.stringify(e));}});
 const boundary={async generate(input){
  const messages=JSON.parse(input.messages[1].content);
  if(!messages.some(m=>m.role==='user'&&m.content.includes('BADP_PUBLIC_PATCH_TASK')))throw Error('fixture_scope_denied');
- const output=await transport.generate({...input,messages:[{role:'system',content:'Return exactly one JSON object with a patches array containing one object with path and content string fields. No markdown. Follow only the public fixture repair task.'},{role:'user',content:'Repair src/example.mjs so total(a,b) adds instead of subtracting. Return the entire corrected file as content. Original: '+old}]});
+ let output;
+ try{output=await transport.generate({...input,messages:[{role:'system',content:'Return exactly one JSON object with a patches array containing one object with path and content string fields. No markdown. Follow only the public fixture repair task.'},{role:'user',content:'Repair src/example.mjs so total(a,b) adds instead of subtracting. Return the entire corrected file as content. Original: '+old}]});}catch(error){
+ const reason=String(error?.message??'');
+ console.log(JSON.stringify({providerFailure:/^(groq_quota_denied|groq_rate_limit|groq_unavailable|invalid_groq_response|groq_response_limit|invalid_messages|possible_secret|team_gateway_denied|team_gateway_busy)$/.test(reason)?reason:'unclassified'}));
+ throw error;
+ }
  const proposal=JSON.parse(output);
  const result=validateSourceProposal({baseCommit:context.baseSha,snapshot:new Map([[path,old]]),allowedPaths:[path],changes:proposal.patches.map(p=>({...p,beforeSha256:createHash('sha256').update(old).digest('hex')}))});
  assert.equal(result.status,'proposal-only');
@@ -50,6 +57,7 @@ try{
  let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',c=>{output+=c;if(output.length>100000)child.kill('SIGKILL');});
  const timer=setTimeout(()=>child.kill('SIGKILL'),90000);
  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});clearTimeout(timer);
+ console.log(JSON.stringify({guestExitCode:code,editVerified:output.includes('BADP_AIDER_EDIT_VERIFIED'),modelOutputs:outputs.length}));
  assert.equal(code,0,'agent execution failed');
  assert.ok(output.includes('BADP_AIDER_EDIT_VERIFIED'),'Aider did not apply correct fixture edit');
  assert.ok(outputs.length>=1&&outputs.length<=2,'bounded model requests');

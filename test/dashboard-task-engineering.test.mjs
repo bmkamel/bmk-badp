@@ -226,3 +226,20 @@ test('live-source task anchors support safe visible freshness and retry patches'
  ]}));
  assert.ok(verifyDashboardCandidate('dashboard-retry-visibility',retry));
 });
+
+test('retry sends safe validation feedback rather than repeating an identical prompt',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ try{
+  sql.exec(budgetSchema);
+  const db={prepare:q=>({bind:(...p)=>({run:()=>({meta:sql.prepare(q).run(...p)})})})};
+  const payloads=[];
+  const result=await generateDashboardCandidate({kind:'dashboard-data-freshness',sources,opportunity:{},db,groqApiKey:'fixture',groqFreeVerified:true,record:()=>{},fetcher:async(_url,init)=>{
+   payloads.push(JSON.parse(JSON.parse(init.body).messages[1].content));
+   return Response.json({choices:[{finish_reason:'stop',message:{content:'{"patches":[]}'}}],usage:{}});
+  }});
+  assert.equal(result.reason,'invalid_dashboard_patches');
+  assert.equal(payloads.length,2);
+  assert.equal(payloads[0].previousFailure,undefined);
+  assert.equal(payloads[1].previousFailure,'invalid_dashboard_patches');
+ }finally{sql.close();}
+});

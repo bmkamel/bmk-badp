@@ -114,9 +114,9 @@ function client() {
     return response.json();
   }
   async function refreshEngineering() {
-    const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();
+    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt}=await engineering();
     const status=$('engineering-inspection');
-    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';
+    status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');
     $('engineering-switch').textContent=paused?t('Resume engineering','استئناف التشغيل الهندسي'):t('Pause engineering','إيقاف التشغيل الهندسي');
     $('engineering-switch').onclick=async()=>{try{
       await engineering({action:paused?'resume-system':'pause-system'});await refreshEngineering();

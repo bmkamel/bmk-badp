@@ -22,7 +22,7 @@ export function createAgentExecution({backend,projects,review}={}){
     if(!result||typeof result.headSha!=='string'||!/^[a-f0-9]{40}$/.test(result.headSha)||result.headSha===spec.baseSha||typeof result.artifactId!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(result.artifactId))throw Error('invalid_execution_result');
     const evidence=await review({projectId,repository:spec.repository,baseSha:spec.baseSha,headSha:result.headSha,artifactId:result.artifactId});
     if(!evidence||evidence.baseSha!==spec.baseSha||evidence.headSha!==result.headSha)throw Error('review_mismatch');
-    return Object.freeze({projectId,repository:spec.repository,branch:spec.branch,headSha:result.headSha,artifactId:result.artifactId,stage:'review',published:false,evidence});
+    return Object.freeze({projectId,repository:spec.repository,baseSha:spec.baseSha,branch:spec.branch,headSha:result.headSha,artifactId:result.artifactId,stage:'review',published:false,evidence});
    }finally{busy=false;}
   }
  });

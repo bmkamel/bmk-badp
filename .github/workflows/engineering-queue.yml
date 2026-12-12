@@ -12,6 +12,11 @@ on:
       - 'src/d1-ai-budget.mjs'
       - 'src/development-schemas.mjs'
       - 'src/provider-readiness.mjs'
+      - 'src/dashboard-opportunity-discovery.mjs'
+      - 'src/engineering-authorization.mjs'
+      - 'scripts/check-dashboard-sandbox.mjs'
+      - 'test/dashboard-opportunity-discovery.test.mjs'
+      - 'test/dashboard-task-engineering.test.mjs'
   workflow_dispatch:
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'

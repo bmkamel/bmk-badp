@@ -1,7 +1,7 @@
 name: OpenCode Agent
 on:
   push:
-    branches: [engineering/opencode-isolated-fixture]
+    branches: [engineering/opencode-isolated-fixture, engineering/opencode-gateway-fixture]
     paths: ['.github/workflows/opencode.yml']
   pull_request:
     paths: ['.github/workflows/opencode.yml']
@@ -37,3 +37,48 @@ jobs:
             opencode run --help
           '
           echo "Pinned CLI startup, no external network, non-root, no provider keys or repository token. No model execution or live qualification claimed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise OpenCode custom provider against a loopback-only synthetic model
+        shell: bash
+        run: |
+          set -eu
+          docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 1024m --cpus 2 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000 -e CI=true -e DO_NOT_TRACK=1 badp-opencode-fixture node --input-type=module <<'JS'
+          import {createServer} from 'node:http';
+          import {spawn} from 'node:child_process';
+          import {mkdtempSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          let calls=0;
+          const marker='BADP_LOOPBACK_FIXTURE_OK';
+          const server=createServer(async(req,res)=>{
+            if(req.method!=='POST'||req.url!=='/v1/chat/completions'){res.writeHead(404).end();return;}
+            let body='';
+            for await(const chunk of req){body+=chunk;if(body.length>262144){res.writeHead(413).end();return;}}
+            let input;
+            try{input=JSON.parse(body);}catch{res.writeHead(400).end();return;}
+            if(input.model!=='fixture'||!Array.isArray(input.messages)||++calls>3){res.writeHead(400).end();return;}
+            const base={id:'chatcmpl-fixture',object:'chat.completion.chunk',created:1,model:'fixture'};
+            const usage={prompt_tokens:10,completion_tokens:5,total_tokens:15};
+            if(input.stream){
+              res.writeHead(200,{'content-type':'text/event-stream'});
+              for(const choice of [{index:0,delta:{role:'assistant',content:marker},finish_reason:null},{index:0,delta:{},finish_reason:'stop'}])res.write('data: '+JSON.stringify({...base,choices:[choice]})+'\n\n');
+              res.end('data: '+JSON.stringify({...base,choices:[],usage})+'\n\ndata: [DONE]\n\n');
+            }else{
+              res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({...base,object:'chat.completion',choices:[{index:0,message:{role:'assistant',content:marker},finish_reason:'stop'}],usage}));
+            }
+          });
+          await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          try{
+            const config={autoupdate:false,share:'disabled',permission:{'*':'deny'},provider:{fixture:{npm:'@ai-sdk/openai-compatible',name:'BADP fixture',options:{baseURL:'http://127.0.0.1:'+server.address().port+'/v1',apiKey:'fixture-not-a-secret'},models:{fixture:{name:'Synthetic fixture',limit:{context:32768,output:1024}}}}}};
+            const child=spawn('opencode',['run','--model','fixture/fixture','Return the fixture marker.'],{cwd:mkdtempSync('/tmp/badp-'),env:{PATH:process.env.PATH,HOME:'/home/node',CI:'true',DO_NOT_TRACK:'1',OPENCODE_CONFIG_CONTENT:JSON.stringify(config),OPENCODE_DISABLE_AUTOUPDATE:'true'},stdio:['ignore','pipe','pipe']});
+            let output='';
+            child.stdout.on('data',c=>{output+=c;});
+            child.stderr.on('data',c=>{output+=c;});
+            const timer=setTimeout(()=>child.kill('SIGKILL'),90000);
+            const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});
+            clearTimeout(timer);
+            console.log(output.slice(-4000));
+            assert.equal(code,0);
+            assert.ok(calls>=1&&calls<=3,'expected bounded loopback model requests');
+            assert.ok(output.includes(marker),'synthetic response did not reach CLI');
+            console.log('Verified synthetic model round trip; requests='+calls);
+          }finally{server.close();}
+          JS

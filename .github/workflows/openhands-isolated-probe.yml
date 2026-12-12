@@ -32,7 +32,7 @@ jobs:
           docker build -t badp-oh-probe "$d"
       - name: Execute real CLI without network or credentials
         run: |
-          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 1536m --cpus 2 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000 badp-oh-probe sh -eu -c '
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 2048m --cpus 2 --tmpfs /tmp:rw,nosuid,nodev,size=768m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000 badp-oh-probe sh -eu -c '
             test -z "${GROQ_API_KEY:-}${OPENROUTER_API_KEY:-}${CF_TOKEN:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
             test ! -e /var/run/docker.sock
             test "$(id -u)" != 0

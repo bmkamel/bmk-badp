@@ -12,6 +12,8 @@ on:
       - 'src/d1-ai-budget.mjs'
       - 'src/development-schemas.mjs'
       - 'src/provider-readiness.mjs'
+      - 'src/pull-request-gate.mjs'
+      - 'test/pull-request-gate.test.mjs'
       - 'src/dashboard-opportunity-discovery.mjs'
       - 'src/engineering-authorization.mjs'
       - 'scripts/check-dashboard-sandbox.mjs'
@@ -126,12 +128,32 @@ jobs:
         with:
           name: candidate-${{ github.run_attempt }}
           path: ${{ runner.temp }}
+      # The installation token is scoped to PR creation only. No provider or
+      # repository-write token is exposed to candidate generation or verification.
+      - name: Mint scoped GitHub App PR token
+        if: vars.BADP_GITHUB_APP_CLIENT_ID != ''
+        id: pr-app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ vars.BADP_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
       - name: Revalidate recorded task, publish and verify
         env:
           DIGEST: ${{ needs.prepare.outputs.digest }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
+          GH_PR_TOKEN: ${{ steps.pr-app.outputs.token }}
+          BADP_PR_APP_CONFIGURED: ${{ vars.BADP_GITHUB_APP_CLIENT_ID != '' }}
         run: |
+          if [ "$BADP_PR_APP_CONFIGURED" = "true" ] && [ -z "$GH_PR_TOKEN" ]; then
+            echo "::error::Configured GitHub App token was not issued"
+            exit 1
+          fi
+          if [ "$BADP_PR_APP_CONFIGURED" != "true" ]; then
+            echo "::notice::GitHub App not configured; PR workflow approval may be required"
+          fi
           echo "$DIGEST  $RUNNER_TEMP/engineering-candidate.json" | sha256sum --check --status
           node scripts/engineering-queue.mjs publish
   recover:

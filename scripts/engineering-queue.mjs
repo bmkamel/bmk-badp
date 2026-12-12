@@ -6,7 +6,7 @@ import {discoverDashboardRecipe, path as dashboardPath, source, transform} from 
 import {candidate, generate, hasGap, research, targets} from './locale-engineering.mjs';
 import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,deterministicDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
-import {waitForPullRequestCheck} from '../src/pull-request-gate.mjs';
+import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
@@ -34,6 +34,12 @@ async function request(url, token, method, body) {
   return response.status === 204 ? null : response.json();
 }
 const github = (endpoint, method='GET', body) => request('https://api.github.com/repos/'+repository+endpoint,gh,method,body);
+const openPullRequest = body => {
+  const appConfigured=process.env.BADP_PR_APP_CONFIGURED==='true';
+  const token=appConfigured?process.env.GH_PR_TOKEN:gh;
+  assert.ok(typeof token==='string'&&token.trim(),'missing PR publication token');
+  return request('https://api.github.com/repos/'+repository+'/pulls',token,'POST',body);
+};
 async function statement(sql,...params) {
   const data = await request('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',cf,'POST',{sql,params});
   assert.ok(data.success && data.result[0]?.success);
@@ -256,7 +262,7 @@ if (mode === 'prepare') {
       const researchRecord=task.research?JSON.parse(task.research):null;
       const opportunity=researchRecord?.opportunity;
       const evidenceText=dashboardTaskContract(task.kind)?'\n\nDiscovery: '+opportunity.title+' ('+opportunity.requirement+'). Source base: '+opportunity.base+'. Each source path is SHA-256 pinned in the D1 task evidence. Owner policy: '+researchRecord.authorization.policyPath+' @ '+researchRecord.authorization.policySha256+'. Selection: '+researchRecord.selectionReason:researchRecord?.observation?'\n\n'+researchRecord.observation+' '+targets[task.kind].url:task.kind==='dashboard-theme'?'\n\nResearch: '+source:'';
-      const opened=await github('/pulls','POST',{head:branch,base:'main',title:'BADP: '+(task.recipe??task.kind),
+      const opened=await openPullRequest({head:branch,base:'main',title:'BADP: '+(task.recipe??task.kind),
         body:'Scoped change to '+paths.join(', ')+'. Verified by '+workflowUrl+evidenceText});
       pr=opened.number;
     }
@@ -278,9 +284,9 @@ if (mode === 'prepare') {
        assert.equal(Buffer.from(blob.content,'base64').toString('utf8'),expectedFiles[filePath]);
       }
       assert.equal(await isPaused(),false,'engineering merges paused');
-      await waitForPullRequestCheck({
-        commitSha:record.head.sha,
-        checkRunsForCommit:sha=>github('/commits/'+sha+'/check-runs?filter=latest&per_page=100'),
+      await waitForPullRequestWorkflow({
+        commitSha:record.head.sha, repository, branch:record.head.ref,
+        workflowRunsForCommit:sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100'),
         pause:delay,
       });
       // CI may take time: recheck authority immediately before merging.

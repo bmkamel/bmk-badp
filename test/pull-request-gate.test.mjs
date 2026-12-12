@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {waitForPullRequestCheck} from '../src/pull-request-gate.mjs';
+import {waitForPullRequestCheck,waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 
 const sha='a'.repeat(40);
 
@@ -29,4 +29,20 @@ test('merge gate does not accept an older success while the latest run is active
     {name:'BADP CI',head_sha:sha,status:'completed',conclusion:'success',started_at:'2026-01-01T00:00:00Z'},
     {name:'BADP CI',head_sha:sha,status:'in_progress',conclusion:null,started_at:'2026-01-02T00:00:00Z'}
   ]})}),{message:'required_check_timeout'});
+});
+
+const repo='bmkamel/bmk-badp',branch='badp/engineering-08e87824-5145-4bdd-93f9-a2e9a5872828';
+const workflow={id:49005159652,run_attempt:2,name:'BADP CI',path:'.github/workflows/ci.yml',event:'pull_request',
+ head_sha:sha,head_branch:branch,repository:{full_name:repo},head_repository:{full_name:repo},status:'completed',conclusion:'success'};
+const gate=(runs)=>waitForPullRequestWorkflow({commitSha:sha,repository:repo,branch,maxAttempts:1,workflowRunsForCommit:async()=>({workflow_runs:runs})});
+test('publication gate accepts the exact successful trusted PR workflow run',async()=>{
+ assert.deepEqual(await gate([workflow]),{name:'BADP CI',sha,conclusion:'success',runId:workflow.id,runAttempt:2});
+});
+test('publication gate refuses approval-required, failed, unrelated or superseded runs',async()=>{
+ await assert.rejects(gate([{...workflow,conclusion:'action_required'}]),/required_check_approval/);
+ await assert.rejects(gate([{...workflow,conclusion:'failure'}]),/required_check_failed/);
+ for(const change of [{event:'push'},{path:'.github/workflows/other.yml'},{head_sha:'b'.repeat(40)},{head_branch:'other'},{head_repository:{full_name:'other/repo'}},{repository:{full_name:'other/repo'}}]){
+  await assert.rejects(gate([{...workflow,...change}]),/required_check_timeout/);
+ }
+ await assert.rejects(gate([workflow,{...workflow,run_attempt:3,status:'in_progress',conclusion:null}]),/required_check_timeout/);
 });

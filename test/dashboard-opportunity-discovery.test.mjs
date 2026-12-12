@@ -2,11 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
-import {eligibleDashboardTasks} from '../src/dashboard-task-engineering.mjs';
+import {eligibleDashboardTasks,deterministicDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 
 const base='a'.repeat(40);
-const current=Object.fromEntries(['preview/engineering.mjs','preview/chat-page.mjs','preview/worker.mjs']
+const live=Object.fromEntries(['preview/engineering.mjs','preview/chat-page.mjs','preview/worker.mjs']
  .map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+
+// Fixed pre-repair fixture: discovery tests must remain valid after the
+// production dashboard has been improved by the engineering queue.
+const current={
+ 'preview/engineering.mjs':[
+  '        SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue WHERE owner=?',
+  '        UNION ALL SELECT id,kind,NULL,status,run_id,pr,merge_sha,evidence,requested_at,reason,research,provider FROM engineering_model_tasks WHERE owner=?',
+  '      return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});'
+ ].join('\n'),
+ 'preview/chat-page.mjs':[
+  '    const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();',
+  "    const status=$('engineering-inspection');",
+  "    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';",
+  "       if(task.reason) line.append(node('small',task.reason));"
+ ].join('\n'),
+ 'preview/worker.mjs':''
+};
 
 test('reports unmet dashboard contracts with immutable evidence but no execution authority',()=>{
  const report=discoverDashboardOpportunities({base,read:path=>current[path]});
@@ -31,4 +48,22 @@ test('rejects invalid commits, unbounded inputs and missing source files',()=>{
  assert.throws(()=>discoverDashboardOpportunities({base:'bad',read:()=>''}),/invalid_dashboard_inventory/);
  assert.throws(()=>discoverDashboardOpportunities({base,read:path=>path==='preview/chat-page.mjs'?'x'.repeat(300001):''}),/invalid_dashboard_source/);
  assert.throws(()=>discoverDashboardOpportunities({base,read:()=>undefined}),/invalid_dashboard_source/);
+});
+
+test('discovery tracks each completed reviewed repair without authorizing execution',()=>{
+ const first=deterministicDashboardCandidate('dashboard-data-freshness',current);
+ assert.ok(first);
+ const afterFirst=discoverDashboardOpportunities({base,read:path=>first.result[path]});
+ assert.deepEqual(eligibleDashboardTasks(afterFirst).map(item=>item.requirement),['retry-visibility']);
+ const second=deterministicDashboardCandidate('dashboard-retry-visibility',first.result);
+ assert.ok(second);
+ const afterSecond=discoverDashboardOpportunities({base,read:path=>second.result[path]});
+ assert.deepEqual(eligibleDashboardTasks(afterSecond),[]);
+ assert.ok(afterSecond.every(item=>item.executionAuthorized===false));
+});
+test('live inventory agrees with acceptance for both registered contracts',()=>{
+ const findings=discoverDashboardOpportunities({base,read:path=>live[path]});
+ for(const requirement of ['data-freshness','retry-visibility']){
+  assert.equal(findings.some(item=>item.requirement===requirement),!verifyDashboardCandidate('dashboard-'+requirement,live));
+ }
 });

@@ -4,8 +4,9 @@ import {createAgentProtocol} from './agent-protocol.mjs';
 
 // Host-only listener. Network isolation and task authorization are separate
 // prerequisites; possession of a session capability is not project authority.
-export function createAgentHostBroker({boundary,context,authorize,sessionToken,maxCalls=2}={}){
+export function createAgentHostBroker({boundary,context,authorize,sessionToken,maxCalls=2,socketPath}={}){
  if(typeof sessionToken!=='string'||!/^[a-f0-9]{64}$/.test(sessionToken))throw Error('invalid_session_capability');
+ if(socketPath!==undefined&&(typeof socketPath!=='string'||!/^\/[a-zA-Z0-9_/-]+\.sock$/.test(socketPath)||socketPath.length>100))throw Error('invalid_socket_path');
  const expected=Buffer.from('Bearer '+sessionToken);
  const protocol=createAgentProtocol({boundary,context,authorize,maxCalls});
  const sockets=new Set();
@@ -34,8 +35,8 @@ export function createAgentHostBroker({boundary,context,authorize,sessionToken,m
   async start(){
    if(started||closed)throw Error('broker_not_startable');
    started=true;
-   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});});
-   return 'http://127.0.0.1:'+server.address().port+'/v1';
+   await new Promise((resolve,reject)=>{server.once('error',reject);const ready=()=>{server.removeListener('error',reject);resolve();};if(socketPath)server.listen(socketPath,ready);else server.listen(0,'127.0.0.1',ready);});
+   return socketPath??('http://127.0.0.1:'+server.address().port+'/v1');
   },
   async close(){
    if(closed)return;closed=true;

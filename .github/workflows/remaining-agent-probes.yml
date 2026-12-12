@@ -1,0 +1,53 @@
+name: BADP Remaining Agent Isolation
+on:
+  push:
+    branches: [engineering/remaining-agent-probes]
+    paths: ['.github/workflows/remaining-agent-probes.yml']
+  pull_request:
+    paths: ['.github/workflows/remaining-agent-probes.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        agent: [goose, cline, sweagent]
+    steps:
+      - name: Build pinned agent and test isolated startup
+        env:
+          AGENT: ${{ matrix.agent }}
+        shell: bash
+        run: |
+          set -eu
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          cat > "$d/Dockerfile" <<'EOF'
+          FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+          ARG AGENT
+          RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git python3 python3-venv && rm -rf /var/lib/apt/lists/*
+          RUN case "$AGENT" in \
+            goose) curl -fsSL --retry 3 https://github.com/aaif-goose/goose/releases/download/v1.61.1/goose-x86_64-unknown-linux-gnu.tar.gz -o /tmp/goose.tar.gz && mkdir /tmp/goose && tar -xzf /tmp/goose.tar.gz -C /tmp/goose && install -m755 "$(find /tmp/goose -type f -name goose -print -quit)" /usr/local/bin/goose && rm -rf /tmp/goose* ;; \
+            cline) npm install -g cline@3.0.76 ;; \
+            sweagent) git clone --depth 1 --branch v1.1.0 https://github.com/SWE-agent/SWE-agent.git /opt/swe-src && python3 -m venv /opt/swe && /opt/swe/bin/pip install --no-cache-dir /opt/swe-src ;; \
+            *) exit 1 ;; esac
+          ENV PATH=/opt/swe/bin:$PATH CI=true DO_NOT_TRACK=1 HF_HUB_DISABLE_TELEMETRY=1
+          USER node
+          EOF
+          docker build --build-arg AGENT="$AGENT" -t "badp-probe-$AGENT" "$d"
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 2048m --cpus 2 --tmpfs /tmp:rw,exec,nosuid,nodev,size=768m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=256m,uid=1000,gid=1000 -e AGENT="$AGENT" "badp-probe-$AGENT" sh -eu -c '
+            test -z "${GROQ_API_KEY:-}${OPENROUTER_API_KEY:-}${CF_TOKEN:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
+            test ! -e /var/run/docker.sock
+            test "$(id -u)" != 0
+            cd /tmp
+            case "$AGENT" in
+              goose) goose --version; goose run --help ;;
+              cline) cline version; cline --help ;;
+              sweagent) sweagent --help ;;
+              *) exit 1 ;;
+            esac
+          '
+          echo "Isolated startup passed for $AGENT; no model calls or production authorization." >> "$GITHUB_STEP_SUMMARY"

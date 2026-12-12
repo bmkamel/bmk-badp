@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,deterministicDashboardCandidate,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
 
 const base='a'.repeat(40);
@@ -11,6 +11,24 @@ const sources={
  'preview/engineering.mjs':`return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});`,
  'preview/chat-page.mjs':`const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();`,
 };
+
+const preRepairSources={
+ 'preview/engineering.mjs':[
+ '        SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason,NULL AS research,NULL AS provider FROM engineering_queue WHERE owner=?',
+ '        UNION ALL SELECT id,kind,NULL,status,run_id,pr,merge_sha,evidence,requested_at,reason,research,provider FROM engineering_model_tasks WHERE owner=?',
+ '      '+sources['preview/engineering.mjs']
+ ].join('\n'),
+ 'preview/chat-page.mjs':[
+ ...Array(20).fill('// unrelated fixture'),
+ '    '+sources['preview/chat-page.mjs'],
+ "    const status=$('engineering-inspection');",
+ "    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';",
+ ...Array(20).fill('// unrelated fixture'),
+ "       if(task.reason) line.append(node('small',task.reason));",
+ ...Array(20).fill('// unrelated fixture')
+ ].join('\n')
+};
+
 const opportunity=(requirement,files)=>{const evidence=files.map(path=>({path,sha256:'c'.repeat(64)}));return {id:createHash('sha256').update(JSON.stringify([base,requirement,evidence.map(item=>[item.path,item.sha256])])).digest('hex'),requirement,title:requirement,base,status:'review-required',executionAuthorized:false,verifierAvailable:true,excludedReason:null,evidence,allowedFiles:[...files]};};
 
 test('only registered review-only findings can become bounded dynamic candidates',()=>{
@@ -168,9 +186,9 @@ test('Groq fallback respects its context boundary without sending oversized sour
  }finally{sql.close();}
 });
 
-test('actual dashboard sources fit Groq using trusted exact excerpts',async()=>{
+test('pre-repair dashboard fixture fits Groq using trusted exact excerpts',async()=>{
  const kind='dashboard-data-freshness';
- const files=Object.fromEntries(dashboardTaskContract(kind).files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+ const files=preRepairSources;
  const compact=compactDashboardContext(kind,files);assert.ok(compact);
  for(const path of Object.keys(files)){assert.ok(files[path].includes(compact[path]));assert.ok(Buffer.byteLength(compact[path])<=6000);}
  assert.ok(compactDashboardContext('dashboard-retry-visibility',files));
@@ -196,13 +214,13 @@ test('actual dashboard sources fit Groq using trusted exact excerpts',async()=>{
  }finally{sql.close();}
 });
 test('missing or ambiguous excerpt anchors fail closed',()=>{
- const files=Object.fromEntries(dashboardTaskContract('dashboard-data-freshness').files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+ const files=preRepairSources;
  assert.equal(compactDashboardContext('dashboard-data-freshness',{...files,'preview/chat-page.mjs':'missing'}),null);
  assert.equal(compactDashboardContext('dashboard-data-freshness',{...files,'preview/chat-page.mjs':files['preview/chat-page.mjs']+'\n'+files['preview/chat-page.mjs']}),null);
 });
 
-test('live-source task anchors support safe visible freshness and retry patches',()=>{
- const files=Object.fromEntries(dashboardTaskContract('dashboard-data-freshness').files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+test('pre-repair task anchors support safe visible freshness and retry patches',()=>{
+ const files=preRepairSources;
  const api=files['preview/engineering.mjs'];
  const ui=files['preview/chat-page.mjs'];
  const apiAnchor=api.split('\n').find(line=>line.includes('return reply({tasks:results'));
@@ -242,4 +260,23 @@ test('retry sends safe validation feedback rather than repeating an identical pr
   assert.equal(payloads[0].previousFailure,undefined);
   assert.equal(payloads[1].previousFailure,'invalid_dashboard_patches');
  }finally{sql.close();}
+});
+
+test('reviewed transforms finish both known gaps without a model and refuse repetition or drift',()=>{
+ const first=deterministicDashboardCandidate('dashboard-data-freshness',preRepairSources);
+ assert.equal(first.provider,'BADP-reviewed-transform');
+ assert.ok(verifyDashboardCandidate('dashboard-data-freshness',first.result));
+ assert.equal(deterministicDashboardCandidate('dashboard-data-freshness',first.result),null);
+ const second=deterministicDashboardCandidate('dashboard-retry-visibility',first.result);
+ assert.equal(second.provider,'BADP-reviewed-transform');
+ assert.ok(verifyDashboardCandidate('dashboard-retry-visibility',second.result));
+ assert.ok(verifyDashboardCandidate('dashboard-data-freshness',second.result));
+ assert.equal(deterministicDashboardCandidate('dashboard-retry-visibility',second.result),null);
+ assert.equal(deterministicDashboardCandidate('dashboard-data-freshness',{...preRepairSources,'preview/chat-page.mjs':'changed source'}),null);
+});
+test('current dashboard gaps have either a reviewed transform or already satisfy acceptance',()=>{
+ const files=Object.fromEntries(dashboardTaskContract('dashboard-data-freshness').files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+ for(const kind of ['dashboard-data-freshness','dashboard-retry-visibility']){
+  assert.ok(verifyDashboardCandidate(kind,files)||deterministicDashboardCandidate(kind,files));
+ }
 });

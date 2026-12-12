@@ -4,7 +4,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import {discoverDashboardRecipe, path as dashboardPath, source, transform} from './engineering-transform.mjs';
 import {candidate, generate, hasGap, research, targets} from './locale-engineering.mjs';
-import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,deterministicDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestCheck} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
@@ -170,7 +170,7 @@ async function discoverAndClaim() {
     try{taskEvidence=JSON.parse(task.research);}catch{taskEvidence=null;}
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     assert.ok(taskEvidence&&validateDashboardAuthorization({kind:task.kind,opportunity:taskEvidence.opportunity,authorization:taskEvidence.authorization,charter,base}), 'missing or stale owner-policy authorization');
-    generated=await generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),record});
+    generated=deterministicDashboardCandidate(task.kind,sources)??await generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),record});
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
     const quota = generated.reason==='daily_quota';

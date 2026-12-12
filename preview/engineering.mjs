@@ -25,7 +25,7 @@ export async function engineeringRoute(request, env, headers) {
       const usage=await db.prepare(`SELECT u.task_id,u.run_id,u.provider,u.outcome,u.prompt_tokens,u.completion_tokens,u.reported_cost
         FROM engineering_usage u JOIN engineering_model_tasks t ON t.id=u.task_id
         WHERE t.owner=? ORDER BY u.recorded_at DESC LIMIT 30`).bind(owner).all();
-      return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});
+      return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});
     }
     if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) return reply({error:'origin_not_allowed'}, 403);
     const data = await boundedJson(request).catch(() => null);

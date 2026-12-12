@@ -206,6 +206,7 @@ function client() {
       const title=task.command||({'theme-actions':t('Arabic theme controls','تعريب زر المظهر'),'language-names':t('Language names','أسماء اللغات'),'dashboard-data-freshness':t('Dashboard data freshness','حداثة بيانات اللوحة'),'dashboard-retry-visibility':t('Task retry visibility','إظهار محاولات المهام')}[task.kind])||(task.recipe==='dashboard-theme-selector'?t('Dashboard theme selector','اختيار مظهر اللوحة'):task.kind==='dashboard-theme'?t('Dashboard theme','مظهر اللوحة'):t('Composer keyboard shortcut','اختصار لوحة المفاتيح'));
       const stage=status[task.status]||({inspected:t('Inspected','تم الفحص'),needs_scope:t('Requires engineering review','تحتاج مراجعة النطاق')}[task.status]);
       line.append(node('span',title+' · '+stage+' '));
+       if(Number.isInteger(task.attempts)) line.append(node('small',t('Attempts','المحاولات')+' '+task.attempts));
       if(task.reason) line.append(node('small',task.reason==='daily_quota'?t('Daily quota reserved. Retries next UTC day.','الحصة اليومية محجوزة. تُستأنف المحاولة في اليوم التالي بتوقيت UTC.'):task.reason));
       if(task.summary) line.append(node('small',JSON.parse(task.summary).join(', ')||t('No eligible change','لا يوجد تغيير مؤهل')));
       if(task.research){

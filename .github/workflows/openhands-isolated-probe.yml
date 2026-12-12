@@ -1,0 +1,40 @@
+name: BADP OpenHands Isolated Probe
+on:
+  push:
+    branches: [engineering/openhands-isolated-probe]
+    paths: ['.github/workflows/openhands-isolated-probe.yml', 'scripts/openhands-protocol-probe.mjs']
+  pull_request:
+    paths: ['.github/workflows/openhands-isolated-probe.yml', 'scripts/openhands-protocol-probe.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build pinned CLI without credentials
+        run: |
+          set -eu
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          cp scripts/openhands-protocol-probe.mjs "$d/"
+          cat > "$d/Dockerfile" <<'EOF'
+          FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+          RUN curl --fail --silent --show-error --location --retry 3 https://github.com/OpenHands/OpenHands-CLI/releases/download/1.16.0/openhands-linux-x86_64 -o /usr/local/bin/openhands && chmod 755 /usr/local/bin/openhands
+          COPY --chown=node:node openhands-protocol-probe.mjs /fixture/openhands-protocol-probe.mjs
+          USER node
+          EOF
+          docker build -t badp-oh-probe "$d"
+      - name: Execute real CLI without network or credentials
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 1536m --cpus 2 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000 badp-oh-probe sh -eu -c '
+            test -z "${GROQ_API_KEY:-}${OPENROUTER_API_KEY:-}${CF_TOKEN:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}"
+            test ! -e /var/run/docker.sock
+            test "$(id -u)" != 0
+            openhands --help >/dev/null
+            node /fixture/openhands-protocol-probe.mjs
+          '

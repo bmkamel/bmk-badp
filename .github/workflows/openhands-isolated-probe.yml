@@ -24,6 +24,7 @@ jobs:
           cp scripts/openhands-protocol-probe.mjs "$d/"
           cat > "$d/Dockerfile" <<'EOF'
           FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+          RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
           RUN curl --fail --silent --show-error --location --retry 3 https://github.com/OpenHands/OpenHands-CLI/releases/download/1.16.0/openhands-linux-x86_64 -o /usr/local/bin/openhands && chmod 755 /usr/local/bin/openhands
           COPY --chown=node:node openhands-protocol-probe.mjs /fixture/openhands-protocol-probe.mjs
           USER node

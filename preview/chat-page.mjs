@@ -115,13 +115,13 @@ function client() {
   }
   async function refreshEngineering() {
     const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();
+    const status=$('engineering-inspection');
+    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';
     $('engineering-switch').textContent=paused?t('Resume engineering','استئناف التشغيل الهندسي'):t('Pause engineering','إيقاف التشغيل الهندسي');
     $('engineering-switch').onclick=async()=>{try{
       await engineering({action:paused?'resume-system':'pause-system'});await refreshEngineering();
     }catch(error){show(error);}};
     $('engineering-switch').hidden=false;
-    const status=$('engineering-inspection');
-    status.textContent=inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '';
     if(inspection){
       const link=node('a',t('View logs','عرض السجل'));
       link.href='https://github.com/bmkamel/bmk-badp/actions/runs/'+inspection.run_id;

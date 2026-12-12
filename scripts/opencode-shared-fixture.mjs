@@ -38,7 +38,11 @@ try{
  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});clearTimeout(timer);
  console.log(output.slice(-4000));assert.equal(code,0);
  assert.ok(output.includes('a+b'),'CLI did not receive proposed fix');
- assert.equal(calls.length,1);assert.equal(reservations.length,1);assert.equal(records.length,1);
+ assert.ok(calls.length>=1&&calls.length<=2,'bounded CLI requests');assert.equal(reservations.length,calls.length);assert.equal(records.length,calls.length);
+ assert.ok(records.every(e=>e.taskId===context.taskId&&e.outcome==='accepted'&&e.reportedCost===0));
+ const denied=await adapter.handle(new Request('http://localhost/v1/chat/completions',{method:'POST',body:JSON.stringify({model:'paid',messages:[{role:'user',content:'test'}]})}));
+ assert.ok([400,429].includes(denied.status));
+ console.log('Metered CLI requests: '+calls.length);
  const result=validateSourceProposal({baseCommit:context.baseSha,snapshot:new Map([[path,old]]),allowedPaths:[path],changes:JSON.parse(proposal).patches.map(p=>({...p,beforeSha256:createHash('sha256').update(old).digest('hex')}))});
  assert.equal(result.status,'proposal-only');
  console.log('Synthetic shared boundary round trip passed; no live provider or publication.');

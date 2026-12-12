@@ -1,10 +1,10 @@
 name: OpenCode Agent
 on:
   push:
-    branches: [engineering/opencode-isolated-fixture, engineering/opencode-gateway-fixture, engineering/opencode-shared-boundary, engineering/opencode-broker-fixture]
-    paths: ['.github/workflows/opencode.yml', 'scripts/opencode-shared-fixture.mjs', 'src/agent-protocol.mjs', 'src/team-model-boundary.mjs', 'src/agent-host-broker.mjs']
+    branches: [engineering/opencode-isolated-fixture, engineering/opencode-gateway-fixture, engineering/opencode-shared-boundary, engineering/opencode-broker-fixture, engineering/agent-socket-isolation]
+    paths: ['.github/workflows/opencode.yml', 'scripts/opencode-shared-fixture.mjs', 'src/agent-protocol.mjs', 'src/team-model-boundary.mjs', 'src/agent-host-broker.mjs', 'scripts/agent-socket-relay.mjs', 'scripts/opencode-socket-fixture.mjs']
   pull_request:
-    paths: ['.github/workflows/opencode.yml', 'scripts/opencode-shared-fixture.mjs', 'src/agent-protocol.mjs', 'src/team-model-boundary.mjs', 'src/agent-host-broker.mjs']
+    paths: ['.github/workflows/opencode.yml', 'scripts/opencode-shared-fixture.mjs', 'src/agent-protocol.mjs', 'src/team-model-boundary.mjs', 'src/agent-host-broker.mjs', 'scripts/agent-socket-relay.mjs', 'scripts/opencode-socket-fixture.mjs']
   workflow_dispatch:
 permissions: {}
 jobs:
@@ -103,3 +103,16 @@ jobs:
           EOF
           docker build -t badp-shared-fixture "$d"
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 128 --memory 1024m --cpus 2 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --tmpfs /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000 badp-shared-fixture node /fixture/scripts/opencode-shared-fixture.mjs
+      - name: Exercise host-only model boundary across network-none container
+        shell: bash
+        run: |
+          set -eu
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          cp scripts/agent-socket-relay.mjs "$d/"
+          cat > "$d/Dockerfile" <<'EOF'
+          FROM badp-opencode-fixture
+          COPY --chown=node:node agent-socket-relay.mjs /fixture/agent-socket-relay.mjs
+          EOF
+          docker build -t badp-socket-fixture "$d"
+          node scripts/opencode-socket-fixture.mjs

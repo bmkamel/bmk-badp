@@ -8,6 +8,7 @@ import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
+import {requiresCompanyDirector,validateCompanyApproval} from '../src/company-release-manager.mjs';
 import {nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
 import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
@@ -253,7 +254,14 @@ if (mode === 'prepare') {
   if(dashboardTaskContract(task.kind))console.log('BADP_NATIVE_SELF_CHANGE '+JSON.stringify({taskId:id,kind,base,provider:task.provider??null,paths,...(task.provider===nativeLocalProvider?{modelDigest:nativeLocalDigest}:{})}));
   console.log('Claimed '+(task.recipe??task.kind)+' in '+workflowUrl);
 } else if (mode === 'materialize' || mode === 'publish') {
-  const task=JSON.parse(readFileSync(file,'utf8'));
+  const body=readFileSync(file,'utf8');
+  const task=JSON.parse(body);
+  let director;
+  if(mode==='publish'&&requiresCompanyDirector(task.kind)){
+    const review=readFileSync(process.env.RUNNER_TEMP+'/company-director-approval.json','utf8');
+    assert.ok(Buffer.byteLength(review)<=4096,'company approval artifact too large');
+    director=validateCompanyApproval(JSON.parse(review),{body,base,run,attempt:process.env.GITHUB_RUN_ATTEMPT});
+  }
   safeTask(task);
   assert.equal(task.base,base);
   if (!task.pr) {
@@ -351,7 +359,7 @@ if (mode === 'prepare') {
   }
   const evidence=JSON.stringify({taskId:task.id,kind:task.kind,runId:run,runUrl:workflowUrl,sourceBase:base,allowedFiles:paths,
     generatedBy:task.provider??'BADP-reviewed-transform',...(task.provider===nativeLocalProvider?{modelDigest:nativeLocalDigest}:{}),isolatedTests:{dashboardContainer:dashboardTaskContract(task.kind)?'passed':'not-applicable',localeContainer:Object.hasOwn(targets,task.kind)?'passed':'not-applicable',repositorySuite:'passed'},
-    independentReview:{status:'passed',method:'trusted task-specific verifier plus matching pull-request CI'},pullRequest:pr,mergeSha:merged,
+    independentReview:{status:'passed',method:'trusted task-specific verifier plus matching pull-request CI'},...(director?{companyDirector:director}:{}),pullRequest:pr,mergeSha:merged,
     deployment:{status:'verified',sourceSha:merged,healthEndpoint:'https://badp-r1-preview.bmkamel.workers.dev/api/health'}});
   const saved=await query("UPDATE "+table+" SET status='verified',lease_until=0,evidence=? WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING id",evidence,task.id,run);
   assert.equal(saved.length,1,'verification lost task lease');

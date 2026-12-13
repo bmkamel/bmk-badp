@@ -10,7 +10,11 @@ const sources=Object.freeze([
  ['aider','https://raw.githubusercontent.com/Aider-AI/aider/main/README.md','Apache-2.0','Repository mapping and scoped Git edits',/map of your entire codebase|repo map/i],
  ['playwright','https://raw.githubusercontent.com/microsoft/playwright/main/README.md','Apache-2.0','Independent browser acceptance',/Chromium.*Firefox.*WebKit/i],
  ['mdn-viewport','https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length',null,'Dynamic viewport sizing with fallback',/\bdvh\b/i],
-].map(([id,url,license,lesson,signal])=>Object.freeze({id,url,license,lesson,signal})));
+ ['dyad','https://raw.githubusercontent.com/dyad-sh/dyad/main/README.md','Apache-2.0','Local-first app building and provider choice',/local, open-source AI app builder/i,'Public README only; Apache-2.0 scope excludes src/pro'],
+ ['onlook','https://raw.githubusercontent.com/onlook-dev/onlook/main/README.md','Apache-2.0','Visual editing against running code and responsive frames',/live on a canvas|mobile, tablet, and desktop frames/i,'Public README only; source-code license does not cover all assets'],
+ ['gpt-engineer-archive','https://raw.githubusercontent.com/AntonOsika/gpt-engineer/main/README.md','MIT','Historical natural-language app specification and iteration',/Specify software in natural language/i,'Archived precursor; historical reference only, not Lovable source'],
+ ['open-lovable-example','https://raw.githubusercontent.com/firecrawl/open-lovable/main/README.md','MIT','Illustrative chat-to-React workflow and preview lifecycle',/Chat with AI to build React apps/i,'Independent example; no scraping or external service integrations'],
+].map(([id,url,license,lesson,signal,limit])=>Object.freeze({id,url,license,lesson,signal,limit})));
 const required=Object.freeze(['lovable-preview','bolt-diy','mdn-viewport']);
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/u.test(s);
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -21,8 +25,8 @@ const preflight=({base,run,attempt,source})=>{
   throw Error('invalid_benchmark_scope');
 };
 async function observe(source,fetcher){
- const {id,url,license,lesson,signal}=source;
- const evidence={id,url,license,lesson,status:'unavailable'};
+ const {id,url,license,lesson,signal,limit}=source;
+ const evidence={id,url,license,lesson,status:'unavailable',...(limit?{limit,scope:'research-only'}:{})};
  try{
   const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(9000)});
   if(!response.ok||!response.body)return evidence;

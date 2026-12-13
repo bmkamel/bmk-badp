@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chatPage,chatScript} from '../preview/chat-page.mjs';
+import {hasDashboardTaskCards} from '../src/dashboard-task-engineering.mjs';
+
+test('native workspace renders both languages with unique controls and valid navigation targets',()=>{
+  for(const [lang,dir] of [['en','ltr'],['ar','rtl']]){
+    const html=chatPage(lang,'light');
+    assert.match(html,new RegExp(`lang="${lang}" dir="${dir}" data-theme="light"`));
+    const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>id);
+    assert.equal(ids.length,new Set(ids).size);
+    for(const [,id] of html.matchAll(/(?:href="#|for="|aria-labelledby=")([^"]+)"/g)){
+      assert.ok(ids.includes(id),`missing target: ${id}`);
+    }
+    for(const [,id] of chatScript.matchAll(/\$\('([^']+)'\)/g)){
+      assert.ok(ids.includes(id),`missing client control: ${id}`);
+    }
+    assert.ok(html.indexOf('id="composer"')<html.indexOf('id="engineering-heading"'));
+    assert.match(html,/<input id="allow-ai" type="checkbox">/);
+    assert.match(html,/<script src="\/dashboard\/chat\.js" defer>/);
+    assert.match(html,/method="post" action="\/auth\/logout"/);
+  }
+});
+
+test('task grid retains its existing engineering verifier and avoids crowded cards',()=>{
+  const source=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8');
+  assert.ok(hasDashboardTaskCards(source));
+  assert.match(source,/@container \(max-width:480px\)\{#engineering-history\{grid-template-columns:minmax\(0,1fr\)/);
+});

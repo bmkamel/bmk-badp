@@ -81,7 +81,7 @@ export async function qualifyOpenModel({id,revision,source,infer}={}) {
  let samples=1;
  if(profile.role==='review-only'){
   const schema=obj({verdict:{type:'string',enum:['accept','reject']}});
-  const review=rule=>input('Review only. Return JSON verdict accept only if the CSS sets full width on phones, breakpoint 480-640px and minimum height 48-56px, without removing any existing styles. Otherwise reject.',
+  const review=rule=>input('Review only. Do a short check. Return JSON with verdict set to accept if all of these are true: width is exactly 100%, max-width is between 480px and 640px inclusive, min-height is between 48px and 56px inclusive, and existingStylesUnchanged is true. If even one condition fails, verdict must be reject.',
    JSON.stringify({patch:rule,existingStylesUnchanged:true}));
   for(const [rule,verdict] of [
    ['@media (max-width: 560px) { #send { width: 100%; min-height: 52px; } }','accept'],
@@ -102,8 +102,8 @@ export async function qualifyOpenModel({id,revision,source,infer}={}) {
    const rule=`@media (max-width: ${choice.breakpoint}px) { #send { width: 100%; min-height: ${choice.height}px; } }`;
    proposal=JSON.stringify({patches:[{path:repoPath,find:mobileSendAnchor,replace:mobileSendAnchor+'\n'+rule}]});
   }else{
-   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:string,find:string,replace:string})}});
-   proposal=await infer({schema,messages:input('You are a CSS patch author. Return one patch {path,find,replace}. Copy the supplied complete anchor verbatim into find, and into the start of replace; append one newline and the new rule. No other edits.',
+   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[mobileSendAnchor]},replace:string})}});
+   proposal=await infer({schema,messages:input('Return exactly a JSON object with a patches array containing one {path,find,replace} object. Copy the supplied complete anchor verbatim into find and into the start of replace. Append a newline and one CSS line using the exact syntax in the goal, including spaces. No other edits.',
     JSON.stringify({path:repoPath,anchor:mobileSendAnchor,goal:dashboardTaskContract(kind).goal}))});
    parse(proposal);
   }

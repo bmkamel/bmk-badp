@@ -334,7 +334,7 @@ small,.muted,.subtitle{color:var(--muted)}
 .brand-mark{display:grid;place-items:center;width:34px;aspect-ratio:1;border-radius:11px;background:var(--accent);color:var(--on-accent);font-weight:800}
 .shortcut{color:var(--muted);display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}
 .settings,.tools,article div{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
-.settings{font-size:.875rem}.settings form{margin:0}.settings a{line-height:44px}
+.settings{font-size:.875rem}.settings form{margin:0}.settings a{line-height:44px}.theme-control{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.theme-control select{max-width:125px}
 .workspace{max-width:1440px;margin:auto;padding:clamp(14px,3vw,38px);display:grid;align-items:start;gap:var(--gutter);grid-template-columns:minmax(0,1fr)}
 @media(min-width:980px){.workspace{grid-template-areas:"tasks command";grid-template-columns:minmax(310px,.69fr) minmax(0,1fr)}.command-pane{grid-area:command}.engineering-pane{grid-area:tasks}}
 .command-pane,.engineering-pane{min-width:0;overflow-wrap:anywhere}
@@ -370,13 +370,13 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 #engineering-history a,#engineering-history small{margin-inline-end:.5rem}
 #engineering-discovery{font-size:.875rem}
 .empty-state{border:1px dashed var(--line);color:var(--muted);border-radius:var(--radius);padding:16px}
-@media(min-width:980px){.portal-shell{display:grid;grid-template-columns:minmax(134px,166px) minmax(0,1fr);max-width:1560px;margin:auto}.topbar{flex-direction:column;align-items:stretch;justify-content:start;align-self:start;gap:20px;padding:20px 14px;border-inline-end:1px solid var(--line);border-block-end:0;min-height:100vh}.topbar nav{display:grid;justify-items:start}.workspace{width:100%}}
+@media(min-width:980px){.portal-shell{display:grid;grid-template-columns:minmax(134px,166px) minmax(0,1fr);max-width:1560px;margin:auto}.topbar{flex-direction:column;align-items:stretch;justify-content:start;align-self:start;gap:20px;padding:20px 14px;border-inline-end:1px solid var(--line);border-block-end:0;min-height:100vh}.topbar nav{display:grid;justify-items:start}.theme-control{display:grid;gap:3px}.workspace{width:100%}}
 </style><div class="portal-shell"><header class="topbar">
 <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true">B</span><strong>BMK BADP</strong></a>
 <nav class="settings" aria-label="${t('Workspace navigation and settings','التنقل وإعدادات مساحة العمل')}">
 <a class="shortcut" href="#engineering-heading">${t('Tasks','المهام')}</a><a class="shortcut" href="/api/development/validation">${t('Engine checks','فحوص المحرك')}</a>
 <a href="?lang=${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</a>
-<form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select>
+<form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><span class="theme-control"><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select></span>
 </nav></header><main class="workspace" id="workspace">
 <section class="command-pane" aria-labelledby="workspace-heading"><p class="overline">${t('BADP workspace','مساحة عمل BADP')}</p>
 <h1 id="workspace-heading">${t('Development workspace','مساحة التطوير')}</h1>

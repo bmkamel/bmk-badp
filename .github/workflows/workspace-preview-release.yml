@@ -1,0 +1,57 @@
+name: BADP Workspace Preview Release
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'preview/chat-page.mjs'
+      - 'preview/chat.mjs'
+      - 'preview/worker.mjs'
+      - '.github/workflows/workspace-preview-release.yml'
+      - 'src/workspace-preview-release.mjs'
+      - 'test/workspace-preview-release.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: badp-workspace-preview-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  independent-qa:
+    if: github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 176
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    outputs:
+      head: ${{ steps.qa.outputs.head }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: qa
+        name: Test authenticated preview, scope and sandbox on the exact PR head
+        run: |
+          npm test
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  director-approval:
+    needs: independent-qa
+    if: needs.independent-qa.result == 'success' && github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 176
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Independent local director approves or holds the tested change
+        env:
+          REVIEW_PR: ${{ github.event.pull_request.number }}
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+          REVIEW_QA_HEAD: ${{ needs.independent-qa.outputs.head }}
+        run: bash scripts/open-weight-cpu-run.sh gpt-oss-20b --workspace-preview-director
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workspace-preview-director-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workspace-preview-approval.json
+          retention-days: 7
+          if-no-files-found: error

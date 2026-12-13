@@ -8,7 +8,7 @@ import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
-import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason} from '../src/model-queue-schedule.mjs';
+import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
 let table = 'engineering_queue';
@@ -189,9 +189,11 @@ async function discoverAndClaim() {
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
     const quota = generated.reason==='daily_quota';
+    const limited=rateLimited(generated);
+    const preserveAttempts=(quota||limited)?1:0;
     const reason=persistedGenerationReason(generated);
-    await query("UPDATE engineering_model_tasks SET status=CASE WHEN attempts>=3 AND ?=0 THEN 'blocked' ELSE 'queued' END, attempts=attempts-?, reason=?,lease_until=0,available_at=(CAST(unixepoch()/86400 AS INTEGER)+1)*86400 WHERE id=? AND run_id=? AND status='running'",quota?1:0,quota?1:0,reason,task.id,run);
-    console.log('Deferred '+task.kind+' '+(quota?'daily_quota':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:''));
+    await query(deferModelGeneration,preserveAttempts,preserveAttempts,reason,limited?1:0,task.id,run);
+    console.log('Deferred '+task.kind+' '+(quota?'daily_quota':limited?'provider_rate_limited':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:''));
     return;
   }
   const updated = await query("UPDATE engineering_model_tasks SET base_sha=?,proposal=?,provider=?,reason=NULL WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING *",base,generated.proposal,generated.provider,task.id,run);

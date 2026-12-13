@@ -110,3 +110,21 @@ test('durable intake is idempotent, scoped, and supports pause/resume',async()=>
     assert.deepEqual((await get.json()).discovery.report,report);
   } finally {db.close();}
 });
+
+test('Groq quota switches to zero-price OpenRouter for the same task', async () => {
+ const events=[],calls=[];
+ const db={prepare:()=>({bind:provider=>({run:()=>({meta:{changes:provider==='openrouter-free'?1:0}})})})};
+ const before=globalThis.fetch;
+ globalThis.fetch=async (url,init)=>{
+  calls.push(new URL(url).hostname);
+  assert.equal(JSON.parse(init.body).provider.max_price.request,0);
+  return Response.json({usage:{cost:0},choices:[{finish_reason:'stop',message:{content:'{"en":"English","ar":"العربية"}'}}]});
+ };
+ try{
+  const result=await generate('language-names','export default {"en":"EN","ar":"العربية"};',db,
+   {GROQ_API_KEY:'fixture',BADP_GROQ_FREE_VERIFIED:'true',OPENROUTER_API_KEY:'fixture'},(p,o)=>events.push([p,o]));
+  assert.equal(result.provider,'openrouter-free');
+  assert.deepEqual(calls,['openrouter.ai']);
+  assert.deepEqual(events,[['groq','daily_quota'],['openrouter-free','accepted']]);
+ } finally { globalThis.fetch=before; }
+});

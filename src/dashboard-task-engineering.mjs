@@ -244,6 +244,8 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
   }
  }
  }
+ const rateLimit=outcomes.find(outcome=>outcome==='cloud_rate_limited'||outcome==='groq_rate_limit');
+ if(rateLimit)return {reason:rateLimit};
  if(outcomes.includes('daily_quota')){
   const diagnostic=[...outcomes].reverse().find(outcome=>outcome!=='daily_quota');
   return {reason:'daily_quota',...(diagnostic?{diagnostic}:{})};

@@ -94,6 +94,8 @@ export async function generate(kind, source, db, env, record, previousReason) {
     providers.push(['openrouter-free',createOpenRouterFreeTransport({apiKey:env.OPENROUTER_API_KEY,admission,publicSourceApproved:true,onUsage})]);
   }
   let reason = 'provider_unconfigured';
+  let rateLimit;
+  let quotaDenied = false;
   for (const [provider,send] of providers) {
     let acceptedProposal;
     for (let attempt=0;attempt<2;attempt++) {
@@ -108,6 +110,8 @@ export async function generate(kind, source, db, env, record, previousReason) {
       } catch (error) {
         // Keep a reason code only. Model output, prompts and credentials stay out of logs.
         const outcome=/quota_denied/.test(error.message)?'daily_quota':'provider_or_validation_failure';
+        if (error.message==='cloud_rate_limited'||error.message==='groq_rate_limit') rateLimit=error.message;
+        if (outcome==='daily_quota') quotaDenied=true;
         if (reason==='provider_unconfigured') reason=outcome;
         await record(provider,outcome,usage);
         break;
@@ -126,5 +130,5 @@ export async function generate(kind, source, db, env, record, previousReason) {
       return {provider,proposal:acceptedProposal,beforeDigest:hash(source)};
     }
   }
-  return {reason};
+  return {reason:rateLimit??(quotaDenied?'daily_quota':reason)};
 }

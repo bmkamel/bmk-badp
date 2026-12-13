@@ -25,3 +25,18 @@ test('reject unrelated styles, mobile overrides, URLs and alternate anchors',()=
  }
  assert.throws(()=>materializeDashboardCandidate(kind,sources,proposal(css,'<style>')),/invalid_dashboard_patch/);
 });
+
+test('cards model transport requests one CSS patch and serves no JavaScript instruction',async()=>{
+  const {generateDashboardCandidate}=await import('../src/dashboard-task-engineering.mjs');
+  const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+  let called=false;
+  const result=await generateDashboardCandidate({kind,sources,opportunity:{},db,apiKey:'fixture',record:()=>{},fetcher:async(_url,init)=>{
+    called=true;
+    const prompt=JSON.parse(init.body).messages[0].content;
+    assert.match(prompt,/exactly one object/);
+    assert.match(prompt,/No JavaScript/);
+    return Response.json({choices:[{finish_reason:'stop',message:{content:proposal(css)}}],usage:{cost:0}});
+  }});
+  assert.equal(called,true);
+  assert.equal(result.provider,'openrouter-free');
+});

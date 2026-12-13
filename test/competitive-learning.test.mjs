@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {benchmarkProduct,competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
 import {previewHeightAnchor,verifyDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {qualifyOpenModel} from '../src/open-weight-models.mjs';
 import {selectNativeLocalKind} from '../src/native-open-weight.mjs';
 const source=previewHeightAnchor+'\n';
 const context={base:'a'.repeat(40),run:'12',attempt:'1',source};
@@ -35,4 +36,15 @@ test('dynamic CSS only preserves the fallback and cannot expand scope',async()=>
  assert.throws(()=>check(source+rule+'\nbody {display: none}'),/invalid_dashboard_patch/);
  const satisfied=await benchmarkProduct({...context,source:source+rule,fetcher:mock});
  assert.equal(satisfied.proposedKind,null);
+});
+
+test('real preview candidate schema gives the model distinct valid options without substituting an edit',async()=>{
+ const output=await qualifyOpenModel({kind:competitiveKind,source,id:'qwen-coder-7b',revision:context.base,infer:async({schema})=>{
+  const props=schema.properties.patches.items.properties;
+  assert.equal(props.replace.enum.length,11);
+  assert.equal(new Set(props.replace.enum).size,11);
+  return JSON.stringify({patches:[{path:props.path.enum[0],find:props.find.enum[0],replace:props.replace.enum[8]}]});
+ }});
+ assert.equal(output.verificationPassed,true);
+ assert.equal(output.productionAuthorized,false);
 });

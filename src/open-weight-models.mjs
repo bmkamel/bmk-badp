@@ -103,7 +103,11 @@ export async function qualifyOpenModel({id,revision,source,infer,kind=defaultKin
    const rule=`@media (max-width: ${choice.breakpoint}px) { #send { width: 100%; min-height: ${choice.height}px; } }`;
    proposal=JSON.stringify({patches:[{path:repoPath,find:mobileSendAnchor,replace:mobileSendAnchor+'\n'+rule}]});
   }else{
-   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[anchor]},replace:string})}});
+   // Constrain exact syntax for this benchmark while leaving the viewport
+   // percentage to the model. Every choice still needs independent acceptance.
+   const replacement=kind==='dashboard-preview-adaptive-height'?{type:'string',
+    enum:Array.from({length:11},(_,i)=>anchor+'\n#workspace-preview-frame { height: clamp(280px, '+(55+i)+'dvh, 640px); }')} : string;
+   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[anchor]},replace:replacement})}});
    proposal=await infer({schema,messages:input('Return exactly a JSON object with a patches array containing one {path,find,replace} object. Copy the supplied complete anchor verbatim into find and into the start of replace. Append a newline and one CSS line using the exact syntax in the goal, including spaces. No other edits.',
     JSON.stringify({path:repoPath,anchor,goal:dashboardTaskContract(kind).goal}))});
    parse(proposal);

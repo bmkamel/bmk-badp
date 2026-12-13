@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor} from './dashboard-task-engineering.mjs';
+import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor,hasMobileSendAffordance,mobileSendAnchor} from './dashboard-task-engineering.mjs';
 
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 const checks=Object.freeze([
@@ -7,6 +7,7 @@ const checks=Object.freeze([
  {id:'data-freshness',priority:1,title:'Show when the dashboard data was last refreshed',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-data-freshness',verifierAvailable:true,evidence:source=>!(/generatedAt\s*:\s*new Date\(\)\.toISOString\(\)/.test(source['preview/engineering.mjs'])&&/generatedAt/.test(source['preview/chat-page.mjs'])&&/Last updated/.test(source['preview/chat-page.mjs'])&&/آخر تحديث/u.test(source['preview/chat-page.mjs'])&&/new Date\(generatedAt\)/.test(source['preview/chat-page.mjs']))},
  {id:'retry-visibility',priority:2,title:'Show bounded retry attempts and blocked-task reasons',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-retry-visibility',verifierAvailable:true,evidence:source=>!(/SELECT id,kind,recipe,status,run_id,pr,merge_sha,evidence,requested_at,attempts/.test(source['preview/engineering.mjs'])&&/requested_at,attempts,reason,research,provider FROM engineering_model_tasks/.test(source['preview/engineering.mjs'])&&/task\.attempts/.test(source['preview/chat-page.mjs'])&&/Attempts/.test(source['preview/chat-page.mjs'])&&/المحاولات/u.test(source['preview/chat-page.mjs']))},
  {id:'composer-hint-contrast',priority:3,title:'Improve prompt placeholder contrast in both portal themes',files:['preview/chat-page.mjs'],test:'dashboard-composer-hint-contrast',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(composerHintAnchor).length===2&&!hasComposerHintContrast(source['preview/chat-page.mjs'])},
+ {id:'mobile-send-affordance',priority:4,title:'Make the request Send button easier to tap on mobile',files:['preview/chat-page.mjs'],test:'dashboard-mobile-send-affordance',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(mobileSendAnchor).length===2&&!hasMobileSendAffordance(source['preview/chat-page.mjs'])},
  {id:'service-health',priority:3,title:'Show live status for connected engineering services',files:['preview/worker.mjs','preview/chat-page.mjs'],test:'dashboard-service-health',evidence:source=>!/service-health/.test(source['preview/worker.mjs']+source['preview/chat-page.mjs'])},
  {id:'quota-transparency',priority:4,title:'Show observed free-provider quota and unknown cost distinctly',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-quota-transparency',evidence:source=>!(/ai_daily_budget/.test(source['preview/engineering.mjs'])&&/quota/.test(source['preview/chat-page.mjs']))},
 ]);

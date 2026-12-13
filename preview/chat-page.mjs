@@ -53,6 +53,24 @@ function client() {
   const previewPanel = $('workspace-preview');
   const previewFrame = $('workspace-preview-frame');
   let activePreviewId = null;
+  const previewSizes = Array.from($('workspace-preview-sizes').querySelectorAll('button[data-size]'));
+  const previewWidth = $('workspace-preview-width');
+  function updatePreviewWidth() {
+    const width = previewFrame.clientWidth;
+    previewWidth.textContent = width ? t('Viewport: ', 'عرض المعاينة: ') + width + ' px' : '';
+  }
+  const selectPreviewSize = size => {
+    if (!previewSizes.some(button => button.dataset.size === size)) return;
+    previewPanel.dataset.size = size;
+    for (const button of previewSizes) button.setAttribute('aria-pressed', String(button.dataset.size === size));
+    updatePreviewWidth();
+  };
+  previewSizes.forEach(button => button.addEventListener('click', () => selectPreviewSize(button.dataset.size)));
+  if (typeof ResizeObserver === 'function') new ResizeObserver(updatePreviewWidth).observe(previewFrame);
+  else window.addEventListener('resize', updatePreviewWidth);
+  $('workspace-preview-refresh').onclick = () => {
+    if (activePreviewId) previewFrame.src = '/api/chat/' + activePreviewId + '/preview/inline';
+  };
   function previewTrigger(id) {
     return id && $('history').querySelector('[data-preview-task="' + id + '"]');
   }
@@ -75,6 +93,7 @@ function client() {
     trigger.setAttribute('aria-expanded', 'true');
     previewFrame.src = '/api/chat/' + id + '/preview/inline';
     previewPanel.hidden = false;
+    updatePreviewWidth();
     $('workspace-preview-heading').focus();
   }
   async function refresh() {
@@ -392,6 +411,13 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 .preview-header{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block-end:12px}
 .preview-header h2{margin:0}
 #workspace-preview-frame{display:block;width:100%;height:clamp(280px,60vh,640px);border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.preview-controls{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block-end:8px}
+.preview-sizes{display:flex;gap:6px;flex-wrap:wrap}
+.preview-sizes button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.preview-stage{display:grid;min-width:0;justify-items:center;background:var(--raised);border-radius:12px}
+#workspace-preview[data-size=phone] #workspace-preview-frame{max-width:392px}
+#workspace-preview[data-size=tablet] #workspace-preview-frame{max-width:642px}
+#workspace-preview-width{margin-block:0 .6rem;font-size:.82rem;color:var(--muted)}
 .activity-heading{margin-block:var(--gutter) .6rem}
 article{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:14px 16px;margin-block-end:10px}
 article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
@@ -433,7 +459,13 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 <section id="workspace-preview" class="panel" hidden aria-labelledby="workspace-preview-heading">
 <div class="preview-header"><h2 id="workspace-preview-heading" tabindex="-1">${t('Private task preview','معاينة المهمة الخاصة')}</h2>
 <button id="workspace-preview-close" type="button">${t('Close preview','إغلاق المعاينة')}</button></div>
-<iframe id="workspace-preview-frame" title="${t('Generated task preview','المعاينة الناتجة عن المهمة')}" sandbox="" referrerpolicy="no-referrer"></iframe></section>
+<div class="preview-controls"><div class="preview-sizes" id="workspace-preview-sizes" role="group" aria-label="${t('Preview size','مقاس المعاينة')}">
+<button type="button" data-size="phone" aria-controls="workspace-preview-frame" aria-pressed="false">${t('Phone','موبايل')}</button>
+<button type="button" data-size="tablet" aria-controls="workspace-preview-frame" aria-pressed="false">${t('Tablet','تابلت')}</button>
+<button type="button" data-size="fit" aria-controls="workspace-preview-frame" aria-pressed="true">${t('Fit to space','ملء المساحة')}</button></div>
+<button type="button" id="workspace-preview-refresh">${t('Reload preview','إعادة تحميل المعاينة')}</button></div>
+<p id="workspace-preview-width" dir="auto"></p>
+<div class="preview-stage"><iframe id="workspace-preview-frame" title="${t('Generated task preview','المعاينة الناتجة عن المهمة')}" sandbox="" referrerpolicy="no-referrer"></iframe></div></section>
 <h2 class="activity-heading" id="activity-heading">${t('Conversation and results','المحادثة والنتائج')}</h2>
 <section id="history" aria-labelledby="activity-heading"></section>
 <p id="empty" class="empty-state">${t('New requests and their previews will appear here.','الطلبات الجديدة ونتايج المعاينة هتظهر هنا.')}</p></section>

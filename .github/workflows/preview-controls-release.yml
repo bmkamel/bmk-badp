@@ -1,0 +1,53 @@
+name: BADP Preview Controls Release
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'preview/chat-page.mjs'
+      - 'preview/chat-result.mjs'
+      - '.github/workflows/preview-controls-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: badp-preview-controls-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  independent-qa:
+    if: github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 181
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    outputs:
+      head: ${{ steps.qa.outputs.head }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: qa
+        run: |
+          npm test
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  director-approval:
+    needs: independent-qa
+    if: github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 181
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Have the local release director independently approve or hold this exact change
+        env:
+          REVIEW_PR: ${{ github.event.pull_request.number }}
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+          REVIEW_QA_HEAD: ${{ needs.independent-qa.outputs.head }}
+        run: bash scripts/open-weight-cpu-run.sh gpt-oss-20b --preview-controls-director
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-controls-director-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/preview-controls-approval.json
+          retention-days: 7
+          if-no-files-found: error

@@ -27,9 +27,15 @@ export function renderResult({task, kind, advice, metrics}) {
       t('<li>Identify the repository, target files and expected behavior.</li><li>Prepare a scoped change and test it against the current baseline.</li><li>Review the diff and test evidence before publication.</li>',
         '<li>حدّد المستودع والملفات المستهدفة والسلوك المطلوب.</li><li>جهّز تعديلًا محدد النطاق واختبره على الإصدار الحالي.</li><li>راجع التغيير وأدلة الاختبار قبل النشر.</li>')+
       '</ol><p>'+t('Repository status: no change submitted.','حالة المستودع: لم يُرسل تعديل.')+'</p></section>',
-    design: '<section class="concept"><h2>'+t('Page structure','هيكل الصفحة')+'</h2><div><b>'+t('Overview','نظرة عامة')+
-      '</b><p>'+t('Introduce the purpose and primary action.','اعرض الغرض والإجراء الرئيسي.')+
-      '</p></div><div><b>'+t('Content','المحتوى')+'</b><p>'+t('Show the information and tasks that matter most.','اعرض أهم المعلومات والمهام.')+'</p></div></section>',
+    design: '<section class="concept"><p class="concept-tag">'+t('Interactive wireframe · not published','نموذج أولي تفاعلي · غير منشور')+
+      '</p><h2>'+t('Page structure','هيكل الصفحة')+'</h2><p>'+
+      t('Open a section to explore the layout. This is a sample structure, not a working app.','افتح أي قسم عشان تشوف تفاصيل التصميم. ده نموذج توضيحي، مش تطبيق كامل.')+
+      '</p><div class="concept-grid"><details open><summary>'+t('Overview','نظرة عامة')+
+      '</summary><p>'+t('Introduce the purpose and primary action.','اعرض الغرض والإجراء الرئيسي.')+
+      '</p></details><details><summary>'+t('Content','المحتوى')+
+      '</summary><p>'+t('Show the information and tasks that matter most.','اعرض أهم المعلومات والمهام.')+
+      '</p></details><details><summary>'+t('Help','المساعدة')+'</summary><p>'+
+      t('Explain what people can do next.','وضّح للمستخدم يقدر يعمل إيه بعد كده.')+'</p></details></div></section>',
     general: advice ? '' : '<section><h2>'+t('Next step','الخطوة التالية')+'</h2><p>'+
       t('Describe the expected result and include any necessary context. To request an AI draft, enable public-command sharing when sending a public request.',
         'صف النتيجة المطلوبة وأضف السياق اللازم. للحصول على مسودة بالذكاء الاصطناعي، فعّل مشاركة الأمر العام عند إرسال طلب قابل للمشاركة.')+'</p></section>',
@@ -40,7 +46,10 @@ export function renderResult({task, kind, advice, metrics}) {
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+
     '<style>body{background:#f0f5fb;color:#10233e;font:16px system-ui;margin:0}main{max-width:760px;margin:auto;padding:24px}'+
     'header,section{background:white;border:1px solid #cbd8e6;border-radius:16px;padding:20px;margin:14px 0}header{background:#122740;color:white}'+
-    'h1{margin:0}pre,p{overflow-wrap:anywhere}pre{white-space:pre-wrap}.concept div,dl div{padding:9px;border-bottom:1px solid #cbd8e6}'+
-    'dl div{display:flex;justify-content:space-between}</style><main><header><h1>'+title+'</h1><p dir="auto">'+html(task.prompt)+
+    'h1{margin:0}pre,p{overflow-wrap:anywhere}pre{white-space:pre-wrap}dl div{padding:9px;border-bottom:1px solid #cbd8e6}'+
+    'dl div{display:flex;justify-content:space-between}.concept-tag{margin:0;color:#24476a;font-weight:700}'+
+    '.concept-grid{display:grid;gap:10px}.concept-grid details{border:1px solid #cbd8e6;border-radius:10px;background:#f0f5fb;padding:0 12px;min-width:0}'+
+    '.concept-grid summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700}.concept-grid summary:focus-visible{outline:2px solid #24476a;outline-offset:2px}'+
+    '@media(min-width:550px){.concept-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}}</style><main><header><h1>'+title+'</h1><p dir="auto">'+html(task.prompt)+
     '</p></header>'+parts[kind]+result+attachment+'</main></html>';
 }

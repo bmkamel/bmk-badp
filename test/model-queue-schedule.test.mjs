@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { blockStaleDashboardTasks, enqueueDashboardTask, persistedGenerationReason } from '../src/model-queue-schedule.mjs';
+import { blockStaleDashboardTasks, enqueueDashboardTask, persistedGenerationReason, rateLimited, deferModelGeneration } from '../src/model-queue-schedule.mjs';
 
 const kind = 'dashboard-mobile-send-affordance';
 const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
@@ -57,4 +57,19 @@ test('an expired quota, unrelated owner/kind, or generic diagnostic never create
   assert.equal(f.row('paused'), undefined);
   assert.equal(persistedGenerationReason({ reason:'daily_quota', diagnostic:'invalid_dashboard_proposal' }), 'daily_quota');
   assert.equal(persistedGenerationReason({ reason:'provider_or_validation_failure', diagnostic:'invalid_dashboard_proposal' }), 'invalid_dashboard_proposal');
+});
+
+test('temporary provider rate limit reschedules for ten minutes while daily quota waits until reset', t => {
+ const f=fixture(t);
+ for(const [id, reason, limited] of [['upstream','groq_rate_limit',1],['daily','daily_quota',0]]){
+  f.insert(id,id,kind,a);
+  f.db.prepare("UPDATE engineering_model_tasks SET status='running',run_id='r',attempts=3 WHERE id=?").run(id);
+  assert.equal(Number(rateLimited({reason})),limited);
+  f.db.prepare(deferModelGeneration).run(1,1,reason,limited,id,'r');
+  assert.equal(f.row(id).status,'queued');
+  assert.equal(f.row(id).attempts,2);
+ }
+ f.advance(600);
+ assert.equal(f.eligible('upstream'),true);
+ assert.equal(f.eligible('daily'),false);
 });

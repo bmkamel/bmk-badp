@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,deterministicDashboardCandidate,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {mobileSendAnchor,compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,deterministicDashboardCandidate,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
 
 const base='a'.repeat(40);
@@ -279,4 +279,41 @@ test('current dashboard gaps have either a reviewed transform or already satisfy
  for(const kind of ['dashboard-data-freshness','dashboard-retry-visibility']){
   assert.ok(verifyDashboardCandidate(kind,files)||deterministicDashboardCandidate(kind,files));
  }
+});
+
+test('a full OpenRouter daily budget hands the same mobile task to free Groq without a router request', async t => {
+ const sql=new DatabaseSync(':memory:');
+ t.after(()=>sql.close());
+ sql.exec(budgetSchema);
+ sql.exec("INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES ('openrouter-free',CAST(unixepoch()/86400 AS INTEGER),8,100)");
+ const db={prepare:query=>({bind:(...params)=>({run:()=>({meta:sql.prepare(query).run(...params)})})})};
+ const kind='dashboard-mobile-send-affordance';
+ const src={'preview/chat-page.mjs':mobileSendAnchor+'\n'};
+ const proposal=JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:mobileSendAnchor,replace:mobileSendAnchor+'\n@media (max-width: 560px) { #send { width: 100%; min-height: 50px; } }'}]});
+ const events=[],calls=[];
+ const args={kind,sources:src,opportunity:{},db,apiKey:'example-or',groqApiKey:'example-groq',groqFreeVerified:true,record:(p,o)=>events.push([p,o]),
+ fetcher:async url=>{
+  calls.push(new URL(url).hostname);
+  return Response.json({choices:[{finish_reason:'stop',message:{content:proposal}}],usage:{}});
+ }};
+ const result=await generateDashboardCandidate(args);
+ assert.equal(result.provider,'groq');
+ assert.equal(verifyDashboardCandidate(kind,result.result),true);
+ assert.deepEqual(calls,['api.groq.com']);
+ assert.deepEqual(events,[['openrouter-free','daily_quota'],['groq','accepted']]);
+ sql.exec("UPDATE ai_daily_budget SET requests=8 WHERE provider='groq'");
+ calls.length=0;
+ assert.deepEqual(await generateDashboardCandidate(args),{reason:'daily_quota'});
+ assert.deepEqual(calls,[]);
+});
+
+test('upstream 429 with an exhausted alternate stays a temporary rate limit',async()=>{
+ const calls=[];
+ const db={prepare:()=>({bind:provider=>({run:async()=>({meta:{changes:provider==='openrouter-free'?1:0}})})})};
+ const result=await generateDashboardCandidate({kind:'dashboard-data-freshness',sources,opportunity:{},db,apiKey:'example-or',groqApiKey:'example-groq',groqFreeVerified:true,record:()=>{},fetcher:async url=>{
+  calls.push(new URL(url).hostname);
+  return new Response('',{status:429});
+ }});
+ assert.deepEqual(calls,['openrouter.ai']);
+ assert.deepEqual(result,{reason:'cloud_rate_limited'});
 });

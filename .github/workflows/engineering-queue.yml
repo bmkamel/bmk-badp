@@ -6,6 +6,7 @@ on:
       - '.github/workflows/engineering-queue.yml'
       - 'scripts/engineering-queue.mjs'
       - 'src/native-open-weight.mjs'
+      - 'src/open-weight-models.mjs'
       - 'src/competitive-learning.mjs'
       - 'scripts/competitive-learning.mjs'
       - 'src/company-release-manager.mjs'

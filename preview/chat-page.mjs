@@ -411,6 +411,7 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 .preview-header{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block-end:12px}
 .preview-header h2{margin:0}
 #workspace-preview-frame{display:block;width:100%;height:clamp(280px,60vh,640px);border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#workspace-preview-frame { height: clamp(280px, 60dvh, 640px); }
 .preview-controls{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block-end:8px}
 .preview-sizes{display:flex;gap:6px;flex-wrap:wrap}
 .preview-sizes button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}

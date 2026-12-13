@@ -24,12 +24,13 @@ on:
   workflow_dispatch:
     inputs:
       native_provider:
-        description: Select local Qwen 7B for the one mobile Send task instead of hosted providers
+        description: Select local Qwen 7B for a scoped mobile dashboard task instead of hosted providers
         type: choice
         options: [default, qwen7b]
         default: default
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
+    - cron: '21 4 * * *'
 concurrency:
   group: badp-engineering-queue
   cancel-in-progress: false
@@ -37,7 +38,7 @@ permissions:
   contents: read
 jobs:
   open-weight-candidate:
-    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.native_provider == 'qwen7b') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[badp-qwen7b-mobile-send]')))
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.native_provider == 'qwen7b') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[badp-qwen7b-next]')) || (github.event_name == 'schedule' && github.event.schedule == '21 4 * * *'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -50,10 +51,12 @@ jobs:
       - name: Generate a scoped real-repository proposal with pinned local Qwen weights
         id: proposal
         run: |
-          if node --input-type=module -e "import {readFileSync} from 'node:fs';import {hasMobileSendAffordance} from './src/dashboard-task-engineering.mjs';process.exit(hasMobileSendAffordance(readFileSync('preview/chat-page.mjs','utf8'))?0:1)"; then
-            echo 'Mobile Send already satisfies acceptance.' >> "$GITHUB_STEP_SUMMARY"
+          kind=$(node --input-type=module -e "import {readFileSync} from 'node:fs';import {selectNativeLocalKind} from './src/native-open-weight.mjs';console.log(selectNativeLocalKind(readFileSync('preview/chat-page.mjs','utf8'))??'')")
+          if [ -z "$kind" ]; then
+            echo 'No approved local dashboard gap remains. No weights were downloaded.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "Current scoped local gap: $kind." >> "$GITHUB_STEP_SUMMARY"
           bash scripts/open-weight-cpu-run.sh qwen-coder-7b --native-proposal
           test -f "$RUNNER_TEMP/native-open-weight.json"
           echo 'ready=true' >> "$GITHUB_OUTPUT"

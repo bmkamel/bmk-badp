@@ -1,4 +1,4 @@
-import { mobileSendAnchor, dashboardTaskContract, materializeDashboardCandidate, verifyDashboardCandidate } from './dashboard-task-engineering.mjs';
+import { mobileSendAnchor, taskLinksAnchor, dashboardTaskContract, materializeDashboardCandidate, verifyDashboardCandidate } from './dashboard-task-engineering.mjs';
 
 export const openModelProfiles=Object.freeze(Object.fromEntries([
  ['qwen-coder-1.5b','qwen2.5-coder:1.5b-instruct','bounded-ui',1024,96],
@@ -12,7 +12,7 @@ export const normalizedOpenModelDigest=value=>typeof value==='string' ? digestPa
 const profileFor=id=>Object.hasOwn(openModelProfiles,id)?openModelProfiles[id]:null;
 const sha=/^[a-f0-9]{40}$/u;
 const repoPath='preview/chat-page.mjs';
-const kind='dashboard-mobile-send-affordance';
+const defaultKind='dashboard-mobile-send-affordance';
 const obj=(fields)=>({type:'object',required:Object.keys(fields),additionalProperties:false,properties:fields});
 const integer={type:'integer'};
 const string={type:'string'};
@@ -72,10 +72,11 @@ const parse=text=>{
  try{return JSON.parse(text);}catch{throw Error('invalid_local_model_output');}
 };
 
-export async function qualifyOpenModel({id,revision,source,infer}={}) {
+export async function qualifyOpenModel({id,revision,source,infer,kind=defaultKind}={}) {
  const profile=profileFor(id);
- if(!profile||!sha.test(revision??'')||typeof source!=='string'||Buffer.byteLength(source)>300000||
-  typeof infer!=='function'||source.split(mobileSendAnchor+'\n').length!==2||
+ const anchor=kind===defaultKind?mobileSendAnchor:kind==='dashboard-mobile-task-links'&&profile?.role==='ui-patch'?taskLinksAnchor:null;
+ if(!anchor||!profile||!sha.test(revision??'')||typeof source!=='string'||Buffer.byteLength(source)>300000||
+  typeof infer!=='function'||source.split(anchor+'\n').length!==2||
   verifyDashboardCandidate(kind,{[repoPath]:source}))throw Error('invalid_or_already_satisfied_qualification_fixture');
  const started=performance.now();
  let samples=1;
@@ -102,9 +103,9 @@ export async function qualifyOpenModel({id,revision,source,infer}={}) {
    const rule=`@media (max-width: ${choice.breakpoint}px) { #send { width: 100%; min-height: ${choice.height}px; } }`;
    proposal=JSON.stringify({patches:[{path:repoPath,find:mobileSendAnchor,replace:mobileSendAnchor+'\n'+rule}]});
   }else{
-   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[mobileSendAnchor]},replace:string})}});
+   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[anchor]},replace:string})}});
    proposal=await infer({schema,messages:input('Return exactly a JSON object with a patches array containing one {path,find,replace} object. Copy the supplied complete anchor verbatim into find and into the start of replace. Append a newline and one CSS line using the exact syntax in the goal, including spaces. No other edits.',
-    JSON.stringify({path:repoPath,anchor:mobileSendAnchor,goal:dashboardTaskContract(kind).goal}))});
+    JSON.stringify({path:repoPath,anchor,goal:dashboardTaskContract(kind).goal}))});
    parse(proposal);
   }
   const result=materializeDashboardCandidate(kind,{[repoPath]:source},proposal);

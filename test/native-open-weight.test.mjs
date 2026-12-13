@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import {readdirSync,readFileSync} from 'node:fs';
-import { mobileSendAnchor } from '../src/dashboard-task-engineering.mjs';
-import {claimNativeLocalTask,nativeLocalDigest,nativeLocalEnvelope,nativeLocalKind,nativeLocalPath,nativeLocalProvider,readNativeLocalCandidate} from '../src/native-open-weight.mjs';
+import { mobileSendAnchor, taskLinksAnchor } from '../src/dashboard-task-engineering.mjs';
+import {claimNativeLocalTask,nativeLocalDigest,nativeLocalEnvelope,nativeLocalKind,nativeLocalPath,nativeLocalProvider,readNativeLocalCandidate,selectNativeLocalKind} from '../src/native-open-weight.mjs';
 
 const source=mobileSendAnchor+'\n';
 const context={base:'a'.repeat(40),run:'123',attempt:'1',source};
@@ -33,7 +33,7 @@ test('claim ignores only hosted quota holds and never bypasses pause, scope, lea
   db.prepare('INSERT INTO engineering_model_tasks(id,owner,kind,base_sha,status,reason,available_at,lease_until,attempts,pr,proposal,research) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
    .run(id,v.owner,v.kind,v.base,v.status,v.reason,v.until,v.lease,v.attempts,v.pr,v.proposal,'fixture');
  };
- const claim=(owner,base=context.base)=>db.prepare(claimNativeLocalTask).get(context.run,base,owner);
+ const claim=(owner,base=context.base)=>db.prepare(claimNativeLocalTask).get(context.run,nativeLocalKind,base,owner);
  add('normal'); add('wrong-kind',{kind:'dashboard-task-cards'}); add('wrong-base',{base:'b'.repeat(40)});
  add('lease',{status:'running',lease:101}); add('paused',{status:'paused'});
  add('pending-pr',{pr:44}); add('proposal',{proposal:'already'}); add('attempts',{attempts:3}); add('diagnostic',{reason:'workflow_failure'});
@@ -44,4 +44,17 @@ test('claim ignores only hosted quota holds and never bypasses pause, scope, lea
  const result=claim('normal');
  assert.equal(result.id,'normal');assert.equal(result.run_id,'123');assert.equal(result.attempts,1);
  assert.equal(claim('normal'),undefined);
+});
+
+test('when Send is already fixed the next independently registered task scopes links only',()=>{
+ const rule='@media (max-width: 560px) { #send { width: 100%; min-height: 52px; } }';
+ const page=mobileSendAnchor+'\n'+rule+'\n'+taskLinksAnchor+'\n';
+ const selected=selectNativeLocalKind(page);
+ assert.equal(selected,'dashboard-mobile-task-links');
+ const replace=taskLinksAnchor+'\n@media (max-width: 560px) { #engineering-history a { display: inline-flex; align-items: center; min-height: 48px; } }';
+ const nextProposal=JSON.stringify({patches:[{path:nativeLocalPath,find:taskLinksAnchor,replace}]});
+ const record=nativeLocalEnvelope({...context,source:page,kind:selected,proposal:nextProposal});
+ assert.deepEqual(readNativeLocalCandidate(record,{...context,source:page}),record);
+ assert.equal(selectNativeLocalKind(page.replace(taskLinksAnchor,replace)),null);
+ assert.throws(()=>nativeLocalEnvelope({...context,source:page,kind:selected,proposal}),/invalid_dashboard_patch/);
 });

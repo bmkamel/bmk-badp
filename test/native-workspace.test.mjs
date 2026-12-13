@@ -47,3 +47,17 @@ test('the bilingual workspace initializes one private preview with no default na
   assert.match(chatScript,/link\.target = '_blank'/);
   assert.match(chatScript,/previewFrame\.removeAttribute\('src'\)/);
 });
+
+
+test('private preview offers bilingual responsive controls without changing its frame permissions',()=>{
+  for(const [lang,phone,reload] of [['en','Phone','Reload preview'],['ar','موبايل','إعادة تحميل المعاينة']]){
+    const source=chatPage(lang);
+    assert.ok(source.includes(phone) && source.includes(reload));
+    for(const size of ['phone','tablet','fit'])
+      assert.ok(source.includes('data-size="'+size+'" aria-controls="workspace-preview-frame" aria-pressed="'+(size==='fit')+'"'));
+    assert.match(source, /data-size=phone\] #workspace-preview-frame\{max-width:392px\}/);
+    assert.match(source, /data-size=tablet\] #workspace-preview-frame\{max-width:642px\}/);
+  }
+  assert.match(chatScript,/new ResizeObserver\(updatePreviewWidth\)\.observe\(previewFrame\)/);
+  assert.match(chatScript,/activePreviewId \+ '\/preview\/inline'/);
+});

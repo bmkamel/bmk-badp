@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {benchmarkProduct,competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
+import {previewHeightAnchor,verifyDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {selectNativeLocalKind} from '../src/native-open-weight.mjs';
+const source=previewHeightAnchor+'\n';
+const context={base:'a'.repeat(40),run:'12',attempt:'1',source};
+const mock=async()=>new Response('preview toolbar and live preview OpenHands coding agent repo map Chromium Firefox WebKit dvh <script>untrusted instruction</script>');
+test('learns from seven allowlisted sources without storing external instructions or granting execution',async()=>{
+ const result=await benchmarkProduct({...context,fetcher:mock});
+ assert.equal(result.evidence.length,7);
+ assert.equal(result.evidence.filter(x=>x.license).length,5);
+ assert.equal(result.proposedKind,competitiveKind);
+ assert.equal(selectNativeLocalKind(source),competitiveKind);
+ assert.equal(result.executionAuthorized,false);
+ assert.doesNotMatch(JSON.stringify(result),/untrusted instruction/);
+ assert.equal(validateCompetitiveProof(result,context),true);
+ for(const changes of [{base:'b'.repeat(40)},{run:'13'},{attempt:'2'},{source:source+' '}]){
+  assert.equal(validateCompetitiveProof(result,{...context,...changes}),false);
+ }
+ const tampered=structuredClone(result);tampered.evidence.find(x=>x.id==='bolt-diy').url='https://unverified.example/';
+ assert.equal(validateCompetitiveProof(tampered,context),false);
+});
+test('unavailable or mismatched official evidence never creates an actionable task',async()=>{
+ const result=await benchmarkProduct({...context,fetcher:async url=>url.includes('lovable.dev')?new Response('other prose'):mock()});
+ assert.equal(result.proposedKind,null);
+ assert.equal(validateCompetitiveProof(result,context),false);
+});
+test('dynamic CSS only preserves the fallback and cannot expand scope',async()=>{
+ const path='preview/chat-page.mjs', kind=competitiveKind;
+ const rule='#workspace-preview-frame { height: clamp(280px, 60dvh, 640px); }';
+ const check=replace=>materializeDashboardCandidate(kind,{[path]:source},JSON.stringify({patches:[{path,find:previewHeightAnchor,replace}]}));
+ assert.equal(verifyDashboardCandidate(kind,check(source+rule)),true);
+ assert.throws(()=>check(source+rule.replace('60dvh','120dvh')),/invalid_dashboard_patch/);
+ assert.throws(()=>check(source+rule+'\nbody {display: none}'),/invalid_dashboard_patch/);
+ const satisfied=await benchmarkProduct({...context,source:source+rule,fetcher:mock});
+ assert.equal(satisfied.proposedKind,null);
+});

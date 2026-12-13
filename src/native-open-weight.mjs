@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
-import {materializeDashboardCandidate,verifyDashboardCandidate,mobileSendAnchor,taskLinksAnchor} from './dashboard-task-engineering.mjs';
+import {materializeDashboardCandidate,verifyDashboardCandidate,mobileSendAnchor,taskLinksAnchor,previewHeightAnchor} from './dashboard-task-engineering.mjs';
 export const nativeLocalKind='dashboard-mobile-send-affordance';
-export const nativeLocalTaskAnchors=Object.freeze({[nativeLocalKind]:mobileSendAnchor,'dashboard-mobile-task-links':taskLinksAnchor});
+export const nativeLocalTaskAnchors=Object.freeze({[nativeLocalKind]:mobileSendAnchor,'dashboard-mobile-task-links':taskLinksAnchor,'dashboard-preview-adaptive-height':previewHeightAnchor});
 export const isNativeLocalKind=kind=>Object.hasOwn(nativeLocalTaskAnchors,kind);
 export function selectNativeLocalKind(source){
  if(typeof source!=='string'||Buffer.byteLength(source)>300000)return null;

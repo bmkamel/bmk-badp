@@ -6,6 +6,8 @@ on:
       - '.github/workflows/engineering-queue.yml'
       - 'scripts/engineering-queue.mjs'
       - 'src/native-open-weight.mjs'
+      - 'src/competitive-learning.mjs'
+      - 'scripts/competitive-learning.mjs'
       - 'src/company-release-manager.mjs'
       - 'src/model-queue-schedule.mjs'
       - 'scripts/locale-engineering.mjs'
@@ -49,6 +51,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Compare allowlisted public references with this immutable BADP revision
+        run: node scripts/competitive-learning.mjs "$RUNNER_TEMP/competitive-benchmark.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: competitive-benchmark-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/competitive-benchmark.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Generate a scoped real-repository proposal with pinned local Qwen weights
         id: proposal
         run: |
@@ -56,6 +66,12 @@ jobs:
           if [ -z "$kind" ]; then
             echo 'No approved local dashboard gap remains. No weights were downloaded.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          fi
+          if [ "$kind" = 'dashboard-preview-adaptive-height' ]; then
+            if ! node --input-type=module -e "import {readFileSync} from 'node:fs'; import {validateCompetitiveProof} from './src/competitive-learning.mjs';const p=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/competitive-benchmark.json','utf8'));process.exit(validateCompetitiveProof(p,{base:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,source:readFileSync('preview/chat-page.mjs','utf8')})?0:1)"; then
+              echo 'Competitive evidence not confirmed. No model download or code generation.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
           fi
           echo "Current scoped local gap: $kind." >> "$GITHUB_STEP_SUMMARY"
           bash scripts/open-weight-cpu-run.sh qwen-coder-7b --native-proposal
@@ -89,6 +105,11 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: native-open-weight-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - if: needs.open-weight-candidate.outputs.ready == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: competitive-benchmark-${{ github.run_attempt }}
           path: ${{ runner.temp }}
       - name: Claim and inspect one scoped engineering task
         id: candidate

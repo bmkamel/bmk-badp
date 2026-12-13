@@ -329,6 +329,7 @@ button:disabled{opacity:.6}article{padding:12px 16px;border:1px solid var(--line
 .project-metrics strong{font-size:1.55rem;color:var(--accent)}.project-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
 .project-filters label:first-child{flex:1 1 100%;display:grid;gap:4px}.project-filters input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
 #engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}
+@media (min-width: 800px) { #engineering-history { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } #engineering-history li { padding: 16px; } }
 </style><header><strong>BMK BADP</strong><nav><a href="?lang=${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</a>
 <form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select></nav></header>
 <main><h1>${t('Development chat','محادثة التطوير')}</h1>

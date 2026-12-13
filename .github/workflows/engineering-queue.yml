@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/engineering-queue.yml'
       - 'scripts/engineering-queue.mjs'
+      - 'src/model-queue-schedule.mjs'
       - 'scripts/locale-engineering.mjs'
       - 'src/dashboard-task-engineering.mjs'
       - 'src/openrouter-free.mjs'

@@ -57,10 +57,13 @@ try{
  assert.ok(records.every(e=>e.taskId===context.taskId&&e.provider==='groq'));
  assert.ok(records.some(e=>e.outcome==='accepted'));
  const candidates=outputs.map(value=>{try{return typeof value==='string'?JSON.parse(value):value;}catch{return null;}});
- const proposal=candidates.find(value=>Array.isArray(value?.patches)&&value.patches.length===1&&value.patches[0].path===path&&/a\s*\+\s*b/.test(value.patches[0].content));
+ const proposal=candidates.find(value=>Array.isArray(value?.patches)&&value.patches.length===1&&value.patches[0].path===path&&/^export const total\s*=\s*\(a,\s*b\)\s*=>\s*a\s*\+\s*b;\s*$/.test(value.patches[0].content));
  assert.ok(proposal,'no correct scoped proposal returned');
  const result=validateSourceProposal({baseCommit:context.baseSha,snapshot:new Map([[path,old]]),allowedPaths:[path],changes:proposal.patches.map(p=>({...p,beforeSha256:createHash('sha256').update(old).digest('hex')}))});
  assert.equal(result.status,'proposal-only');
+ const module=await import('data:text/javascript;base64,'+Buffer.from(result.files[0].content).toString('base64'));
+ assert.equal(module.total(7,5),12);
+ assert.equal(module.total(-4,3),-1);
  console.log('Live Groq qualification: real model, shared D1 quota, isolated public fixture; no publication.');
 
 }finally{active=false;await broker.close();rmSync(dir,{recursive:true,force:true});}

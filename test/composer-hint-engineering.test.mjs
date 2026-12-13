@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
+import {authorizeDashboardTask} from '../src/engineering-authorization.mjs';
+import {composerHintAnchor,composerHintRule,deterministicDashboardCandidate,materializeDashboardCandidate,eligibleDashboardTasks} from '../src/dashboard-task-engineering.mjs';
+
+test('native BADP discovers, authorizes, and applies one exact composer accessibility change',async()=>{
+ const path='preview/chat-page.mjs';
+ const kind='dashboard-composer-hint-contrast';
+ const load=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const before=load(path).replace('\n'+composerHintRule,'');
+ assert.ok(before.includes(composerHintAnchor));
+ const sources={[path]:before};
+ const inspect=(content,base)=>discoverDashboardOpportunities({base,read:path2=>path2===path?content:load(path2)});
+ const base='1'.repeat(40);
+ const task=eligibleDashboardTasks(inspect(before,base)).find(o=>o.kind===kind);
+ assert.ok(task);
+ assert.equal(authorizeDashboardTask({kind,opportunity:task,charter:'unauthorized'}),null);
+ assert.deepEqual(authorizeDashboardTask({kind,opportunity:task,charter:load('docs/operating-charter.md')}).allowedFiles,[path]);
+ const candidate=deterministicDashboardCandidate(kind,sources);
+ assert.equal(candidate.provider,'BADP-reviewed-transform');
+ const after=candidate.result[path];
+ assert.equal(after.replace('\n'+composerHintRule,''),before);
+ assert.equal(inspect(after,'2'.repeat(40)).some(o=>o.requirement==='composer-hint-contrast'),false);
+ assert.equal(deterministicDashboardCandidate(kind,{[path]:after}),null);
+ const proposal=JSON.parse(candidate.proposal);
+ proposal.patches[0].replace+='\nbody{display:none}';
+ assert.throws(()=>materializeDashboardCandidate(kind,sources,JSON.stringify(proposal)),/invalid_dashboard_patch/);
+ const {chatPage}=await import('data:text/javascript;base64,'+Buffer.from(after).toString('base64'));
+ assert.match(chatPage('ar','dark'),/dir="rtl"/);
+ assert.match(chatPage('en','light'),/dir="ltr"/);
+ assert.ok(chatPage('ar','dark').includes(composerHintRule)&&chatPage('en','light').includes(composerHintRule));
+});

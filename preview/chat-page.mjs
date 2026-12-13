@@ -345,6 +345,7 @@ label{font-size:.875rem}#composer{display:grid;gap:10px}
 .composer-header{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .request-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
+#prompt::placeholder{color:var(--muted);opacity:1}
 .tools{font-size:.875rem;justify-content:space-between}
 .tools input[type=file]{max-width:100%;min-width:0}
 .attach-tools{min-width:0;flex:1 1 100%;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}

@@ -10,6 +10,10 @@ on:
       - 'test/team-release-observation.test.mjs'
       - 'scripts/team-checkpoint.mjs'
       - 'test/team-checkpoint.test.mjs'
+      - 'src/company-roster.mjs'
+      - 'src/company-orchestration.mjs'
+      - 'scripts/company-shift.mjs'
+      - 'test/company-orchestration.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -58,6 +62,23 @@ jobs:
         with:
           name: team-release-observation
           path: ${{ runner.temp }}/team-release.json
+          retention-days: 7
+          if-no-files-found: error
+  company-coordination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test role separation and assemble and exercise a sandbox squad
+        run: |
+          node --test test/company-orchestration.test.mjs
+          node scripts/company-shift.mjs "$RUNNER_TEMP/team-company-shift.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: company-shift
+          path: ${{ runner.temp }}/team-company-shift.json
           retention-days: 7
           if-no-files-found: error
   team-checkpoint:

@@ -34,4 +34,4 @@ for ((i=0;i<80;i++)); do
 done
 if [[ "$ready" != true ]]; then tail -20 server.log >&2; exit 1; fi
 cd "$repo"
-node scripts/open-weight-cpu-probe.mjs "$profile"
+node scripts/open-weight-cpu-probe.mjs "$profile" "${2:-}"

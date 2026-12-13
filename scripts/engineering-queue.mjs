@@ -8,6 +8,7 @@ import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
+import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
 let table = 'engineering_queue';
@@ -122,7 +123,7 @@ async function discoverAndClaim() {
   if (!previous) return;
   const [intake]=await query("SELECT id FROM engineering_intake WHERE owner=? AND status='queued' ORDER BY requested_at,id LIMIT 1",previous.owner);
   const findings=[];
-  await query("UPDATE engineering_model_tasks SET status='blocked',lease_until=0,reason='stale_source_base' WHERE kind LIKE 'dashboard-%' AND (status='queued' OR (status='running' AND lease_until<unixepoch())) AND base_sha IS NOT NULL AND base_sha<>?",base);
+  await query(blockStaleDashboardTasks,base);
   for (const [kind,target] of Object.entries(targets)) {
     const original = execFileSync('git',['show',base+':'+target.path],{encoding:'utf8'});
     if (!hasGap(kind,original)) continue;
@@ -155,7 +156,7 @@ async function discoverAndClaim() {
     const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
     if(!authorization)continue;
     const taskEvidence={opportunity,authorization,selectionReason:'Selected as the highest-priority current dashboard gap with an immutable source digest and a registered trusted acceptance verifier under the owner-approved R1 self-improvement charter.'};
-    await query('INSERT OR IGNORE INTO engineering_model_tasks(id,owner,kind,research,base_sha) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)',randomUUID(),previous.owner,opportunity.kind,JSON.stringify(taskEvidence),base);
+    await query(enqueueDashboardTask,randomUUID(),previous.owner,opportunity.kind,JSON.stringify(taskEvidence),base);
     break;
   }
   if(intake) await query("UPDATE engineering_intake SET status='inspected',run_id=?,summary=? WHERE id=? AND status='queued' AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)",run,JSON.stringify(findings),intake.id);
@@ -188,7 +189,7 @@ async function discoverAndClaim() {
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
     const quota = generated.reason==='daily_quota';
-    const reason=generated.diagnostic??generated.reason;
+    const reason=persistedGenerationReason(generated);
     await query("UPDATE engineering_model_tasks SET status=CASE WHEN attempts>=3 AND ?=0 THEN 'blocked' ELSE 'queued' END, attempts=attempts-?, reason=?,lease_until=0,available_at=(CAST(unixepoch()/86400 AS INTEGER)+1)*86400 WHERE id=? AND run_id=? AND status='running'",quota?1:0,quota?1:0,reason,task.id,run);
     console.log('Deferred '+task.kind+' '+(quota?'daily_quota':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:''));
     return;

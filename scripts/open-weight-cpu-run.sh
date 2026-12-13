@@ -24,7 +24,6 @@ unzip -q engine.zip -d engine
 # No external bind, tools, publishing credentials or model service keys.
 extra=()
 if [[ "$profile" != qwen-coder-1.5b ]]; then extra+=(--no-repack); fi
-if [[ "$profile" == gpt-oss-20b ]]; then extra+=(--reasoning-budget 0); fi
 engine/build/bin/llama-server -m model.gguf --alias "${model[0]}" --host 127.0.0.1 --port 18739 -c 2048 -t 4 -ngl 0 "${extra[@]}" >server.log 2>&1 &
 pid=$!
 ready=false

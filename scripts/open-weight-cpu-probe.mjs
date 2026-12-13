@@ -1,12 +1,12 @@
 import {execFileSync} from 'node:child_process';
 import {openWeightProbeSource,qualifyOpenModel} from '../src/open-weight-models.mjs';
 const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:5000}).trim();
-import {cpuProfile} from './open-weight-cpu-manifest.mjs';
+import {cpuProfile,llamaResponseFormat} from './open-weight-cpu-manifest.mjs';
 const profile=cpuProfile(process.argv[2]??'qwen-coder-1.5b');
 const infer=async({messages,schema})=>{
  const response=await fetch('http://127.0.0.1:18739/v1/chat/completions',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(150000),headers:{'content-type':'application/json'},
-  body:JSON.stringify({model:profile.alias,messages,max_tokens:profile.tokens,temperature:0,response_format:{type:'json_schema',schema}}),
+  body:JSON.stringify({model:profile.alias,messages,max_tokens:profile.tokens,temperature:0,response_format:llamaResponseFormat(schema)}),
  });
  if(!response.ok)throw Error('local_proof_request_failed');
  const data=await response.json();

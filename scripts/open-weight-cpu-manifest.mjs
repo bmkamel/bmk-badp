@@ -10,6 +10,8 @@ export function cpuProfile(id){
  if(!Object.hasOwn(manifest,id))throw Error('unknown_cpu_profile');
  return manifest[id];
 }
+// llama.cpp b6500 expects the schema inside response_format.json_schema.
+export const llamaResponseFormat=schema=>({type:'json_schema',json_schema:{name:'badp_local_qualification',schema,strict:true}});
 export function verifyCapacity(profile,{diskBytes,memKiB}){
  if(!Number.isSafeInteger(diskBytes)||!Number.isSafeInteger(memKiB)||diskBytes<profile.bytes+536870912||memKiB<profile.memoryMiB*1024)
   throw Error('insufficient_cpu_runner_capacity');

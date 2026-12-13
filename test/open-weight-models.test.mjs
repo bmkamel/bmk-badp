@@ -84,7 +84,7 @@ test('native HTTP adapter talks to an actual loopback fixture and refuses tool c
 });
 
 test('CPU qualification uses canonical pinned checkpoints, refuses unknown input and checks resources first', async()=>{
- const {cpuProfile,verifyCapacity}=await import('../scripts/open-weight-cpu-manifest.mjs');
+ const {cpuProfile,verifyCapacity,llamaResponseFormat}=await import('../scripts/open-weight-cpu-manifest.mjs');
  for(const id of Object.keys(openModelProfiles)){
   const profile=cpuProfile(id);
   assert.match(profile.digest,/^[a-f0-9]{64}$/);
@@ -94,4 +94,6 @@ test('CPU qualification uses canonical pinned checkpoints, refuses unknown input
   assert.throws(()=>verifyCapacity(profile,{diskBytes:profile.bytes+536870912,memKiB:profile.memoryMiB*1024-1}),/insufficient/);
  }
  assert.throws(()=>cpuProfile('https://example.com'),/unknown_cpu_profile/);
+ const schema={type:'object',properties:{patches:{type:'array'}}};
+ assert.deepEqual(llamaResponseFormat(schema).json_schema.schema,schema);
 });

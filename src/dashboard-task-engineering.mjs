@@ -3,7 +3,20 @@ import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createGroqTransport} from './groq-transport.mjs';
 import {d1AiBudget} from './d1-ai-budget.mjs';
 
+export const taskCardsAnchor="#engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}";
+const taskCardsCss=/^\s*@media\s*\(min-width:\s*(?:7\d\d|8\d\d|9\d\d)px\)\s*\{\s*#engineering-history\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*;\s*gap:\s*(?:1\d|2[0-4])px\s*;\s*\}\s*#engineering-history\s+li\s*\{\s*padding:\s*(?:1[2-9]|2[0-4])px\s*;\s*\}\s*\}\s*$/;
+export function hasDashboardTaskCards(source){
+ const parts=source.split(taskCardsAnchor+'\n');
+ return parts.length===2 && taskCardsCss.test(parts[1].split('\n')[0]);
+}
+
 const contracts=Object.freeze({
+ 'dashboard-task-cards':Object.freeze({
+  requirement:'task-cards',priority:0,
+  files:Object.freeze(['preview/chat-page.mjs']),
+  goal:'Generate exactly one CSS-only patch in preview/chat-page.mjs. Set "find" to the complete existing single CSS line starting #engineering-history{list-style:none. Preserve that line as-is, then add a newline and exactly one new line. On that new line write one @media (min-width: Npx) rule (N between 700 and 999) containing exactly two rules, in order: #engineering-history { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: Gpx; } then #engineering-history li { padding: Ppx; }. Choose gap G between 10 and 24 and padding P between 12 and 24 for readable desktop cards. Keep all data, English and Arabic, links, buttons, and the one-column mobile layout intact. Return JSON with patches only.',
+  checks:Object.freeze([['preview/chat-page.mjs',hasDashboardTaskCards]]),
+ }),
  'dashboard-data-freshness':Object.freeze({
   requirement:'data-freshness',priority:1,
   files:Object.freeze(['preview/engineering.mjs','preview/chat-page.mjs']),
@@ -52,6 +65,7 @@ function applyPatches(kind,sources,patches){
   if(/\b(?:import|export|eval|Function|fetch|XMLHttpRequest|WebSocket|globalThis|window|document|process|require|localStorage|navigator|location|constructor|prototype|__proto__|while|for|setTimeout|setInterval)\b|<|>|javascript:|https?:/i.test(patch.replace))throw Error('unsafe_dashboard_patch');
   seen.add(patch.path);budget+=Buffer.byteLength(patch.replace);
   const source=sources[patch.path];
+  if(kind==='dashboard-task-cards' && (patch.find!==taskCardsAnchor || !patch.replace.startsWith(taskCardsAnchor+'\n') || !taskCardsCss.test(patch.replace.slice(taskCardsAnchor.length+1)) || patch.replace.slice(taskCardsAnchor.length+1).includes('\n')))throw Error('invalid_dashboard_patch');
   if(typeof source!=='string'||Buffer.byteLength(source)>300000||source.split(patch.find).length!==2)throw Error('dashboard_anchor_mismatch');
   output[patch.path]=source.replace(patch.find,()=>patch.replace);
  }
@@ -106,6 +120,7 @@ export function deterministicDashboardCandidate(kind,sources){
 // Use contract-specific exact source windows for both providers. Never widen the
 // allowed paths or replace full-source materialization with truncated text.
 const contextAnchors=Object.freeze({
+ 'dashboard-task-cards':Object.freeze({'preview/chat-page.mjs':[taskCardsAnchor]}),
  'dashboard-data-freshness':Object.freeze({
   'preview/engineering.mjs':['return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});'],
   'preview/chat-page.mjs':['const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();',"const status=$('engineering-inspection');"],

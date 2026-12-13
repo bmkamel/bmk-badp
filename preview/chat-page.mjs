@@ -370,6 +370,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 #engineering-history li{border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:12px}
 #engineering-history li>span:first-child{display:block;font-weight:600}
 #engineering-history a,#engineering-history small{margin-inline-end:.5rem}
+@media (max-width: 560px) { #engineering-history a { display: inline-flex; align-items: center; min-height: 48px; } }
 #engineering-discovery{font-size:.875rem}
 .empty-state{border:1px dashed var(--line);color:var(--muted);border-radius:var(--radius);padding:16px}
 @media(min-width:980px){.portal-shell{display:grid;grid-template-columns:minmax(134px,166px) minmax(0,1fr);max-width:1560px;margin:auto}.topbar{flex-direction:column;align-items:stretch;justify-content:start;align-self:start;gap:20px;padding:20px 14px;border-inline-end:1px solid var(--line);border-block-end:0;min-height:100vh}.topbar nav{display:grid;justify-items:start}.theme-control{display:grid;gap:3px}.workspace{width:100%}}

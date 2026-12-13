@@ -1,0 +1,12 @@
+import {execFileSync} from 'node:child_process';
+import {writeFileSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {planCompanyShift,runCompanySandboxPilot} from '../src/company-orchestration.mjs';
+const out=process.argv[2];
+if(out&&dirname(resolve(out))!==resolve(process.env.RUNNER_TEMP??'/tmp'))throw Error('company_report_output_scope');
+const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:5000}).trim();
+const plan=planCompanyShift({requestId:'verified-release-status',revision,discipline:'frontend',specialty:'mobile-observability'});
+const report={...plan,sandboxPilot:runCompanySandboxPilot(plan)};
+const json=JSON.stringify(report,null,2)+'\n';
+if(out)writeFileSync(out,json,{flag:'wx'});
+console.log(json);

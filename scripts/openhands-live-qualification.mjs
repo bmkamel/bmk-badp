@@ -44,6 +44,7 @@ try{
  let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',c=>{output+=c;if(output.length>100000)child.kill('SIGKILL');});
  const timer=setTimeout(()=>child.kill('SIGKILL'),90000);
  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});clearTimeout(timer);
+ for(const match of output.matchAll(/BADP_RELAY_DIAG (?:local_reject_[0-9]{3}|bounded_fixture_forwarded|upstream_[0-9]{3})/g))console.log(match[0]);
  assert.equal(code,0,'agent execution failed');
  console.log(JSON.stringify({cliProposalMarker:output.includes('patches'),providerOutputs:outputs.length,accepted:records.filter(e=>e.outcome==='accepted').length,failed:records.filter(e=>e.outcome==='failed').length}));
  assert.ok(output.includes('patches'),'CLI did not receive proposal');

@@ -310,31 +310,90 @@ export function chatPage(lang, theme) {
   return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"${theme === 'light' ? ' data-theme="light"' : ''}><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>BADP · ${t('Development chat','محادثة التطوير')}</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1120;--panel:#141e31;--line:#34425e;--ink:#eef2ff;--accent:#a9def6}
-@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f1f5fb;--panel:#fff;--line:#bdc9dc;--ink:#17253c;--accent:#174d74}}
-[data-theme=light]{color-scheme:light;--bg:#f1f5fb;--panel:#fff;--line:#bdc9dc;--ink:#17253c;--accent:#174d74}
-[data-theme=dark]{color-scheme:dark;--bg:#0b1120;--panel:#141e31;--line:#34425e;--ink:#eef2ff;--accent:#a9def6}
-select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui;line-height:1.6}
-header{border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:12px max(16px,calc((100% - 760px)/2));gap:12px}
-nav,article div,.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center}main{max-width:760px;margin:auto;padding:20px 16px}
-h1{font-size:clamp(26px,5vw,42px);margin:8px 0}a{color:var(--accent)}button{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel);color:inherit;font:inherit;cursor:pointer}
-button:disabled{opacity:.6}article{padding:12px 16px;border:1px solid var(--line);border-radius:14px;margin:12px 0;background:var(--panel);overflow-wrap:anywhere}
-.message{white-space:pre-wrap;font-weight:600}textarea{background:var(--bg);color:inherit;font:inherit;width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px}
-#composer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}#send{background:#b9e6fc;color:#0c1829;font-weight:700}#error{color:#ffb7a7}small{opacity:.8}input[type=file]{max-width:100%}
-#engineering-heading{margin-block-start:0}section[aria-labelledby=engineering-heading]{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:clamp(14px,3vw,24px);margin-block:18px}
-.project-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:10px;margin-block:12px}
-.project-metrics button{text-align:start;background:var(--bg);display:grid;gap:4px;align-content:start;min-height:92px}
+:root{color-scheme:dark;--bg:#101726;--surface:#151f30;--raised:#1c283c;--line:#384a62;--ink:#f1f5fb;--muted:#afbdd0;--accent:#a9def6;--on-accent:#102026;--failure:#ffb5aa;--radius:16px;--gutter:24px}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f2f5f9;--surface:#fff;--raised:#f4f7fb;--line:#c9d4e0;--ink:#192638;--muted:#475a71;--accent:#17547b;--on-accent:#fff;--failure:#9a2521}}
+[data-theme=light]{color-scheme:light;--bg:#f2f5f9;--surface:#fff;--raised:#f4f7fb;--line:#c9d4e0;--ink:#192638;--muted:#475a71;--accent:#17547b;--on-accent:#fff;--failure:#9a2521}
+[data-theme=dark]{color-scheme:dark;--bg:#101726;--surface:#151f30;--raised:#1c283c;--line:#384a62;--ink:#f1f5fb;--muted:#afbdd0;--accent:#a9def6;--on-accent:#102026;--failure:#ffb5aa}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.25em}
+:is(a,button,textarea,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,input[type=search],textarea{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;max-width:100%;min-width:0}
+button,select{min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.65;cursor:wait}
+p,h1,h2,h3,ul{margin-block-start:0}
+p{margin-block-end:1rem}h1,h2,h3{line-height:1.25}
+h1{font-size:clamp(1.9rem,4vw,3rem);letter-spacing:-.04em;margin-block-end:.5rem}
+html[dir=rtl] h1{letter-spacing:normal}
+h2{font-size:1.17rem;margin-block-end:.5rem}
+small,.muted,.subtitle{color:var(--muted)}
+.topbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--surface);border-block-end:1px solid var(--line);padding:12px max(16px,calc((100% - 1400px)/2))}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand-mark{display:grid;place-items:center;width:34px;aspect-ratio:1;border-radius:11px;background:var(--accent);color:var(--on-accent);font-weight:800}
+.shortcut{color:var(--muted);display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}
+.settings,.tools,article div{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.settings{font-size:.875rem}.settings form{margin:0}.settings a{line-height:44px}.theme-control{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.theme-control select{max-width:125px}
+.workspace{max-width:1440px;margin:auto;padding:clamp(14px,3vw,38px);display:grid;align-items:start;gap:var(--gutter);grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.workspace{grid-template-areas:"tasks command";grid-template-columns:minmax(310px,.69fr) minmax(0,1fr)}.command-pane{grid-area:command}.engineering-pane{grid-area:tasks}}
+.command-pane,.engineering-pane{min-width:0;overflow-wrap:anywhere}
+.overline{font-size:.8rem;color:var(--accent);font-weight:700;margin-block-end:.65rem}
+.subtitle{max-width:58ch}
+.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:clamp(14px,2.25vw,24px)}
+label{font-size:.875rem}#composer{display:grid;gap:10px}
+.composer-header{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.request-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
+.tools{font-size:.875rem;justify-content:space-between}
+.tools input[type=file]{max-width:100%;min-width:0}
+.attach-tools{min-width:0;flex:1 1 100%;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.consent{display:flex;align-items:baseline;gap:6px}
+#send{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700;padding-inline:1.25rem}
+#error{color:var(--failure);margin:0}#error:empty{display:none}
+.activity-heading{margin-block:var(--gutter) .6rem}
+article{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:14px 16px;margin-block-end:10px}
+article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
+.project-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:14px}
+.project-metrics button{text-align:start;display:grid;gap:2px;min-height:74px;align-content:center;font-size:.78rem;overflow-wrap:anywhere}
 .project-metrics button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.project-metrics strong{font-size:1.55rem;color:var(--accent)}.project-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
-.project-filters label:first-child{flex:1 1 100%;display:grid;gap:4px}.project-filters input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+.project-metrics strong{font-size:1.3rem;color:var(--accent)}
+.project-filters{display:grid;gap:10px}.project-filters label:first-child{display:grid;gap:4px}
+#engineering-result-count,.engineering-footnote,#engineering-inspection{font-size:.84rem;color:var(--muted);margin-block:10px}
+#engineering-error{color:var(--failure)}
 #engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}
 @media (min-width: 800px) { #engineering-history { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } #engineering-history li { padding: 16px; } }
-</style><header><strong>BMK BADP</strong><nav><a href="?lang=${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</a>
-<form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select></nav></header>
-<main><h1>${t('Development chat','محادثة التطوير')}</h1>
-<p>${t('Send a design, report, programming or general request in Arabic or English.','أرسل طلب تصميم أو تقرير أو برمجة أو أي طلب عام بالعربية أو الإنجليزية.')}</p>
-<section aria-labelledby="engineering-heading"><h2 id="engineering-heading">${t('Project dashboard','لوحة متابعة المشروع')}</h2>
+.engineering-pane{container-type:inline-size}#engineering-history{margin:0}
+@container (max-width:480px){#engineering-history{grid-template-columns:minmax(0,1fr);gap:8px}}
+#engineering-history li{border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:12px}
+#engineering-history li>span:first-child{display:block;font-weight:600}
+#engineering-history a,#engineering-history small{margin-inline-end:.5rem}
+#engineering-discovery{font-size:.875rem}
+.empty-state{border:1px dashed var(--line);color:var(--muted);border-radius:var(--radius);padding:16px}
+@media(min-width:980px){.portal-shell{display:grid;grid-template-columns:minmax(134px,166px) minmax(0,1fr);max-width:1560px;margin:auto}.topbar{flex-direction:column;align-items:stretch;justify-content:start;align-self:start;gap:20px;padding:20px 14px;border-inline-end:1px solid var(--line);border-block-end:0;min-height:100vh}.topbar nav{display:grid;justify-items:start}.theme-control{display:grid;gap:3px}.workspace{width:100%}}
+</style><div class="portal-shell"><header class="topbar">
+<a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true">B</span><strong>BMK BADP</strong></a>
+<nav class="settings" aria-label="${t('Workspace navigation and settings','التنقل وإعدادات مساحة العمل')}">
+<a class="shortcut" href="#engineering-heading">${t('Tasks','المهام')}</a><a class="shortcut" href="/api/development/validation">${t('Engine checks','فحوص المحرك')}</a>
+<a href="?lang=${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</a>
+<form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><span class="theme-control"><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select></span>
+</nav></header><main class="workspace" id="workspace">
+<section class="command-pane" aria-labelledby="workspace-heading"><p class="overline">${t('BADP workspace','مساحة عمل BADP')}</p>
+<h1 id="workspace-heading">${t('Development workspace','مساحة التطوير')}</h1>
+<p class="subtitle">${t('Describe what you want to build, then follow the work and open the result here.','اكتب اللي محتاج تطوّره، وتابع التنفيذ وافتح النتيجة من هنا.')}</p>
+<form id="composer" class="panel"><div class="composer-header"><label for="prompt"><strong>${t('Development command','أمر التطوير')}</strong></label>
+<div class="request-type"><label for="engineering-mode">${t('Request type','نوع الطلب')}</label>
+<select id="engineering-mode"><option value="auto">${t('Automatic','تلقائي')}</option><option value="engineering">${t('BADP engineering','تطوير BADP')}</option><option value="chat">${t('Chat and previews','محادثة ومعاينات')}</option></select></div></div>
+<textarea id="prompt" dir="auto" required maxlength="2000" placeholder="${t('Create a static page for the project overview','أنشئ صفحة ثابتة للتعريف بالمشروع')}"></textarea>
+<div class="tools"><div class="attach-tools"><label for="file">${t('Attach text (4 KB max)','إرفاق ملف نصي (حتى 4 كيلوبايت)')}</label><input id="file" type="file" accept=".txt,.md,.json,.csv"></div>
+<label class="consent"><input id="allow-ai" type="checkbox"> ${t('Send this public command to OpenRouter for an AI draft','إرسال هذا الأمر العام إلى OpenRouter لإعداد مسودة بالذكاء الاصطناعي')}</label>
+<button id="send">${t('Send','إرسال')}</button></div><p id="error" role="status"></p></form>
+<h2 class="activity-heading" id="activity-heading">${t('Conversation and results','المحادثة والنتائج')}</h2>
+<section id="history" aria-labelledby="activity-heading"></section>
+<p id="empty" class="empty-state">${t('New requests and their previews will appear here.','الطلبات الجديدة ونتايج المعاينة هتظهر هنا.')}</p></section>
+<section class="engineering-pane panel" aria-labelledby="engineering-heading"><p class="overline">${t('Execution','التنفيذ')}</p>
+<h2 id="engineering-heading">${t('Task monitor','متابعة المهام')}</h2>
+<p class="muted">${t('Check what is running, what is blocked, and what actually deployed.','شوف إيه اللي شغّال، وإيه اللي وقف، وإيه اللي اتنشر فعلًا.')}</p>
 <div id="engineering-summary" class="project-metrics" role="group" aria-label="${t('Filter recent records','تصفية السجلات الحديثة')}">
 ${[['all',t('Recent records','السجلات الحديثة')],['queued',t('Queued','في الانتظار')],['running',t('Running','قيد التنفيذ')],['verified',t('Deployment verified','تم التحقق من النشر')]].map(([state,label])=>`<button type="button" data-state="${state}" aria-pressed="${state==='all'}"><strong>—</strong><span>${label}</span></button>`).join('')}
 </div>
@@ -352,18 +411,8 @@ ${[['all',t('Recent records','السجلات الحديثة')],['queued',t('Queu
 </select></div>
 <p id="engineering-result-count" role="status"></p>
 <p id="engineering-error" role="status" hidden>${t('Could not refresh project data. Any displayed records are from the last successful refresh.','تعذّر تحديث بيانات المشروع. السجلات الظاهرة، إن وجدت، من آخر تحديث ناجح.')}</p>
-<p id="engineering-empty" hidden>${t('No recent records match this view.','لا توجد سجلات حديثة مطابقة لهذا العرض.')}</p><p>${t('Use “Improve BADP dashboard” to queue the next approved interface change.','أرسل «طور واجهة BADP» لإدراج تحسين الواجهة المعتمد في قائمة التنفيذ.')}</p><button id="engineering-switch" hidden></button><p id="engineering-inspection"></p><div id="engineering-discovery"></div><ul id="engineering-history"></ul></section>
-<section id="history" aria-label="${t('Conversation history','سجل المحادثة')}"></section>
-<p id="empty">${t('No development tasks yet.','لم تُرسل مهام تطوير بعد.')}</p>
-<form id="composer"><label for="prompt">${t('Development command','أمر التطوير')}</label>
-<label for="engineering-mode">${t('Request type','نوع الطلب')}</label>
-<select id="engineering-mode"><option value="auto">${t('Automatic','تلقائي')}</option><option value="engineering">${t('BADP engineering','تطوير BADP')}</option><option value="chat">${t('Chat and previews','محادثة ومعاينات')}</option></select>
-<textarea id="prompt" dir="auto" required maxlength="2000" placeholder="${t('Create a static page for the project overview','أنشئ صفحة ثابتة للتعريف بالمشروع')}"></textarea>
-<div class="tools"><label for="file">${t('Attach text (4 KB max)','إرفاق ملف نصي (حتى 4 كيلوبايت)')}</label><input id="file" type="file" accept=".txt,.md,.json,.csv">
-<label><input id="allow-ai" type="checkbox"> ${t('Send this public command to OpenRouter for an AI draft','إرسال هذا الأمر العام إلى OpenRouter لإعداد مسودة بالذكاء الاصطناعي')}</label>
-<button id="send">${t('Send','إرسال')}</button></div><p id="error" role="status"></p></form>
-<p><a href="/api/development/validation">${t('Engine verification','التحقق من المحرك')}</a></p>
-</main><script src="/dashboard/chat.js" defer></script></html>`;
+<p id="engineering-empty" hidden>${t('No recent records match this view.','لا توجد سجلات حديثة مطابقة لهذا العرض.')}</p><p class="engineering-footnote">${t('Use “Improve BADP dashboard” to queue the next approved interface change.','أرسل «طور واجهة BADP» لإدراج تحسين الواجهة المعتمد في قائمة التنفيذ.')}</p><button id="engineering-switch" hidden></button><p id="engineering-inspection"></p><div id="engineering-discovery"></div><ul id="engineering-history"></ul></section>
+</main></div><script src="/dashboard/chat.js" defer></script></html>`;
 }
 
 export const chatScript = '('+client.toString()+')();';

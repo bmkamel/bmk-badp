@@ -176,7 +176,15 @@ async function discoverAndClaim() {
     try{taskEvidence=JSON.parse(task.research);}catch{taskEvidence=null;}
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     assert.ok(taskEvidence&&validateDashboardAuthorization({kind:task.kind,opportunity:taskEvidence.opportunity,authorization:taskEvidence.authorization,charter,base}), 'missing or stale owner-policy authorization');
-    generated=deterministicDashboardCandidate(task.kind,sources)??await generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),record});
+    const reviewed=()=>deterministicDashboardCandidate(task.kind,sources);
+    const model=()=>generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),record});
+    if(task.kind==='dashboard-composer-hint-contrast'){
+      generated=await model();
+      if(generated.reason) {
+        console.log('Bounded free model unavailable; using the registered reviewed transform',generated.reason);
+        generated=reviewed()??generated;
+      }
+    }else generated=reviewed()??await model();
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
     const quota = generated.reason==='daily_quota';
@@ -224,6 +232,7 @@ if (mode === 'prepare') {
     for(const [filePath,content] of Object.entries(expected(task)))writeFileSync(filePath,content);
     verify(task);
   }
+  if(dashboardTaskContract(task.kind))console.log('BADP_NATIVE_SELF_CHANGE '+JSON.stringify({taskId:id,kind,base,provider:task.provider??null,paths}));
   console.log('Claimed '+(task.recipe??task.kind)+' in '+workflowUrl);
 } else if (mode === 'materialize' || mode === 'publish') {
   const task=JSON.parse(readFileSync(file,'utf8'));

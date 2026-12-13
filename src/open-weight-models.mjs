@@ -1,4 +1,4 @@
-import { mobileSendAnchor, taskLinksAnchor, dashboardTaskContract, materializeDashboardCandidate, verifyDashboardCandidate } from './dashboard-task-engineering.mjs';
+import { mobileSendAnchor, taskLinksAnchor, previewHeightAnchor, dashboardTaskContract, materializeDashboardCandidate, verifyDashboardCandidate } from './dashboard-task-engineering.mjs';
 
 export const openModelProfiles=Object.freeze(Object.fromEntries([
  ['qwen-coder-1.5b','qwen2.5-coder:1.5b-instruct','bounded-ui',1024,96],
@@ -74,7 +74,7 @@ const parse=text=>{
 
 export async function qualifyOpenModel({id,revision,source,infer,kind=defaultKind}={}) {
  const profile=profileFor(id);
- const anchor=kind===defaultKind?mobileSendAnchor:kind==='dashboard-mobile-task-links'&&profile?.role==='ui-patch'?taskLinksAnchor:null;
+ const anchor=kind===defaultKind?mobileSendAnchor:profile?.role==='ui-patch'?(kind==='dashboard-mobile-task-links'?taskLinksAnchor:kind==='dashboard-preview-adaptive-height'?previewHeightAnchor:null):null;
  if(!anchor||!profile||!sha.test(revision??'')||typeof source!=='string'||Buffer.byteLength(source)>300000||
   typeof infer!=='function'||source.split(anchor+'\n').length!==2||
   verifyDashboardCandidate(kind,{[repoPath]:source}))throw Error('invalid_or_already_satisfied_qualification_fixture');

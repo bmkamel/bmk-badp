@@ -31,6 +31,13 @@ export function hasMobileTaskLinks(source){
  return after.length===2&&taskLinksCss.test(after[1].split('\n')[0]);
 }
 
+export const previewHeightAnchor='#workspace-preview-frame{display:block;width:100%;height:clamp(280px,60vh,640px);border:1px solid var(--line);border-radius:12px;background:var(--bg)}';
+const previewHeightCss=/^#workspace-preview-frame \{ height: clamp\(280px, (?:5[5-9]|60|6[1-5])dvh, 640px\); \}$/;
+export function hasAdaptivePreviewHeight(source){
+ const after=source.split(previewHeightAnchor+'\n');
+ return after.length===2&&previewHeightCss.test(after[1].split('\n')[0]);
+}
+
 const contracts=Object.freeze({
  'dashboard-task-cards':Object.freeze({
   requirement:'task-cards',priority:0,
@@ -55,6 +62,11 @@ const contracts=Object.freeze({
   files:Object.freeze(['preview/chat-page.mjs']),
   goal:'Make the task history links easier to tap on phones; leave desktop and card text unchanged. Add exactly one CSS line under the supplied anchor, with this exact syntax: @media (max-width: Npx) { #engineering-history a { display: inline-flex; align-items: center; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 44 to 52. Keep the anchor verbatim in find, and the anchor followed by a newline and the single media rule in replace.',
   checks:Object.freeze([['preview/chat-page.mjs',hasMobileTaskLinks]]),
+ }),
+ 'dashboard-preview-adaptive-height':Object.freeze({
+  requirement:'preview-adaptive-height',priority:6,files:Object.freeze(['preview/chat-page.mjs']),
+  goal:'Make the private preview follow the dynamic browser viewport while keeping the existing legacy vh fallback. Append exactly one CSS line after the complete anchor in the form #workspace-preview-frame { height: clamp(280px, Ndvh, 640px); } where N is a whole number from 55 to 65. Exact spaces as shown. Copy the anchor verbatim into find and supply anchor plus one newline plus one new line in replace. Do not edit authentication, iframe policy, markup or any other rule.',
+  checks:Object.freeze([['preview/chat-page.mjs',hasAdaptivePreviewHeight]]),
  }),
  'dashboard-data-freshness':Object.freeze({
   requirement:'data-freshness',priority:1,
@@ -116,6 +128,11 @@ function applyPatches(kind,sources,patches){
      !taskLinksCss.test(patch.replace.slice(taskLinksAnchor.length+1))||
      /[\r\n]/.test(patch.replace.slice(taskLinksAnchor.length+1))||
      hasMobileTaskLinks(source??'')))throw Error('invalid_dashboard_patch');
+  if(kind==='dashboard-preview-adaptive-height' &&
+    (patch.find!==previewHeightAnchor||!patch.replace.startsWith(previewHeightAnchor+'\n')||
+     !previewHeightCss.test(patch.replace.slice(previewHeightAnchor.length+1))||
+     /[\r\n]/.test(patch.replace.slice(previewHeightAnchor.length+1))||
+     hasAdaptivePreviewHeight(source??'')))throw Error('invalid_dashboard_patch');
   if(typeof source!=='string'||Buffer.byteLength(source)>300000||source.split(patch.find).length!==2)throw Error('dashboard_anchor_mismatch');
   output[patch.path]=source.replace(patch.find,()=>patch.replace);
  }
@@ -175,6 +192,7 @@ export function deterministicDashboardCandidate(kind,sources){
 const contextAnchors=Object.freeze({
  'dashboard-mobile-send-affordance':Object.freeze({'preview/chat-page.mjs':[mobileSendAnchor]}),
  'dashboard-mobile-task-links':Object.freeze({'preview/chat-page.mjs':[taskLinksAnchor]}),
+ 'dashboard-preview-adaptive-height':Object.freeze({'preview/chat-page.mjs':[previewHeightAnchor]}),
  'dashboard-composer-hint-contrast':Object.freeze({'preview/chat-page.mjs':[composerHintAnchor]}),
  'dashboard-task-cards':Object.freeze({'preview/chat-page.mjs':[taskCardsAnchor]}),
  'dashboard-data-freshness':Object.freeze({

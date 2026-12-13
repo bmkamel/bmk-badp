@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
-import {nativeLocalDigest,nativeLocalEnvelope,nativeLocalPath} from '../src/native-open-weight.mjs';
+import {nativeLocalDigest,nativeLocalEnvelope,nativeLocalPath,selectNativeLocalKind} from '../src/native-open-weight.mjs';
 import {openWeightProbeSource,qualifyOpenModel} from '../src/open-weight-models.mjs';
 const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:5000}).trim();
 import {cpuProfile,llamaResponseFormat} from './open-weight-cpu-manifest.mjs';
@@ -25,10 +25,12 @@ try{
   process.env.GITHUB_REPOSITORY!=='bmkamel/bmk-badp'||process.env.GITHUB_REF!=='refs/heads/main'||
   process.env.GITHUB_SHA!==revision||!process.env.RUNNER_TEMP))throw Error('native_proposal_scope_denied');
  const source=live?execFileSync('git',['show',revision+':'+nativeLocalPath],{encoding:'utf8',timeout:5000,maxBuffer:350000}):openWeightProbeSource;
- const proof=await qualifyOpenModel({id:profile.id,revision,source,infer});
+ const kind=live?selectNativeLocalKind(source):undefined;
+ if(live&&!kind)throw Error('no_scoped_native_task');
+ const proof=await qualifyOpenModel({id:profile.id,revision,source,infer,kind});
  if(live){
-  const packet=nativeLocalEnvelope({base:revision,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,source,proposal:candidate});
+  const packet=nativeLocalEnvelope({base:revision,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,source,kind,proposal:candidate});
   writeFileSync(process.env.RUNNER_TEMP+'/native-open-weight.json',JSON.stringify(packet),{flag:'wx'});
  }
- console.log(JSON.stringify({...proof,digest:profile.digest,fixture:!live,backend:'llama-cpp-loopback'}));
+ console.log(JSON.stringify({...proof,digest:profile.digest,fixture:!live,...(live?{kind}:{}),backend:'llama-cpp-loopback'}));
 }catch(error){console.error(error instanceof Error&&/^[a-z_]+$/.test(error.message)?error.message:'local_proof_failed');process.exitCode=1;}

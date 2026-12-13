@@ -8,7 +8,7 @@ import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
-import {nativeLocalKind,nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
+import {nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
 import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
@@ -151,7 +151,7 @@ async function discoverAndClaim(localCandidate) {
   }
   assert.equal(discoveryReport.base,base,'discovery evidence is stale');
   const [dynamicSchema]=await query("SELECT name FROM sqlite_master WHERE type='index' AND name='engineering_model_tasks_dynamic_kind'");
-  for(const opportunity of dynamicSchema?eligibleDashboardTasks(discoveryReport.dashboardOpportunities).filter(o=>!localCandidate||o.kind===nativeLocalKind):[]){
+  for(const opportunity of dynamicSchema?eligibleDashboardTasks(discoveryReport.dashboardOpportunities).filter(o=>!localCandidate||o.kind===localCandidate.kind):[]){
     if((await query("SELECT id FROM engineering_model_tasks WHERE owner=? AND kind=? AND (status IN ('queued','running','paused') OR base_sha=?) LIMIT 1",previous.owner,opportunity.kind,base)).length)continue;
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
@@ -162,12 +162,12 @@ async function discoverAndClaim(localCandidate) {
   }
   if(intake) await query("UPDATE engineering_intake SET status='inspected',run_id=?,summary=? WHERE id=? AND status='queued' AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)",run,JSON.stringify(findings),intake.id);
   await query("UPDATE engineering_model_tasks SET status='blocked',lease_until=0,reason='attempts_exhausted' WHERE status='running' AND attempts>=3 AND lease_until<unixepoch()");
-  const [task] = localCandidate?await query(claimNativeLocalTask,run,base,previous.owner):await query("UPDATE engineering_model_tasks SET status='running',attempts=attempts+1,run_id=?,lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_model_tasks WHERE attempts<3 AND available_at<=unixepoch() AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,kind DESC LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING *",run);
+  const [task] = localCandidate?await query(claimNativeLocalTask,run,localCandidate.kind,base,previous.owner):await query("UPDATE engineering_model_tasks SET status='running',attempts=attempts+1,run_id=?,lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_model_tasks WHERE attempts<3 AND available_at<=unixepoch() AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,kind DESC LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING *",run);
   if (!task) return;
   safeTask(task);
   if (task.pr || (task.proposal && task.base_sha===base)) return task;
   if(localCandidate){
-    assert.equal(task.kind,nativeLocalKind);
+    assert.equal(task.kind,localCandidate.kind);
     const updated=await query("UPDATE engineering_model_tasks SET proposal=?,provider=?,reason=NULL WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING *",localCandidate.proposal,nativeLocalProvider,task.id,run);
     assert.equal(updated.length,1);
     return updated[0];

@@ -1,4 +1,4 @@
-import {nativeLocalDigest,nativeLocalKind,nativeLocalProvider} from './native-open-weight.mjs';
+import {nativeLocalDigest,isNativeLocalKind,nativeLocalProvider} from './native-open-weight.mjs';
 // Only the trusted host supplies evidence read from GitHub and Cloudflare.
 // A green audit is an observation, never authority to merge or publish.
 export function auditNativeRelease(input) {
@@ -17,7 +17,7 @@ export function auditNativeRelease(input) {
  const marks=lines(prepareLog,prepare).filter(l=>l.startsWith(prefix));
  let mark;try{if(marks.length===1)mark=JSON.parse(marks[0].slice(prefix.length));}catch{}
  if(!mark||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(mark.taskId??'')||!/^dashboard-[a-z0-9-]{1,70}$/.test(mark.kind??'')||mark.base!==run.head_sha||!['BADP-reviewed-transform','openrouter-free','groq',nativeLocalProvider].includes(mark.provider)||!Array.isArray(mark.paths)||mark.paths.length<1||mark.paths.length>2||new Set(mark.paths).size!==mark.paths.length||mark.paths.some(p=>!['preview/chat-page.mjs','preview/engineering.mjs'].includes(p)))return fail('invalid_generation_provenance');
- if(mark.provider===nativeLocalProvider&&(mark.modelDigest!==nativeLocalDigest||mark.kind!==nativeLocalKind||mark.paths.length!==1||mark.paths[0]!=='preview/chat-page.mjs'))return fail('invalid_local_model_digest');
+ if(mark.provider===nativeLocalProvider&&(mark.modelDigest!==nativeLocalDigest||!isNativeLocalKind(mark.kind)||mark.paths.length!==1||mark.paths[0]!=='preview/chat-page.mjs'))return fail('invalid_local_model_digest');
  const branch='badp/engineering-'+mark.taskId;
  if(!gid(pr?.number)||pr.merged!==true||!sha(pr.head?.sha)||!sha(pr.merge_commit_sha)||new Set([mark.base,pr.head.sha,pr.merge_commit_sha]).size!==3||pr.head.ref!==branch||pr.base?.ref!=='main'||pr.base.repo?.full_name!==repo||pr.head.repo?.full_name!==repo)return fail('invalid_pull_request');
  const ci=(Array.isArray(ciRuns)?ciRuns:[]).filter(x=>x?.name==='BADP CI'&&x.path==='.github/workflows/ci.yml'&&x.event==='pull_request'&&x.head_sha===pr.head.sha&&x.head_branch===branch&&x.repository?.full_name===repo&&x.head_repository?.full_name===repo&&gid(x.id)&&gid(x.run_attempt)).sort((a,b)=>b.id-a.id||b.run_attempt-a.run_attempt)[0];

@@ -6,6 +6,7 @@ const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:
 import {cpuProfile,llamaResponseFormat} from './open-weight-cpu-manifest.mjs';
 import {reviewCompanyCandidate,releaseDirectorDigest} from '../src/company-release-manager.mjs';
 import {mobileSendAnchor} from '../src/dashboard-task-engineering.mjs';
+import {previewFeaturePaths,reviewWorkspacePreview} from '../src/workspace-preview-release.mjs';
 const profile=cpuProfile(process.argv[2]??'qwen-coder-1.5b');
 let candidate;
 const infer=async({messages,schema})=>{
@@ -22,6 +23,30 @@ const infer=async({messages,schema})=>{
  return candidate;
 };
 try{
+ if(process.argv[3]==='--workspace-preview-director'){
+  const {GITHUB_REPOSITORY,GITHUB_EVENT_NAME,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,RUNNER_TEMP,REVIEW_BASE,REVIEW_HEAD,REVIEW_QA_HEAD,REVIEW_PR}=process.env;
+  if(GITHUB_REPOSITORY!=='bmkamel/bmk-badp'||GITHUB_EVENT_NAME!=='pull_request'||REVIEW_PR!=='176'||revision!==REVIEW_HEAD||
+   !RUNNER_TEMP||profile.id!=='gpt-oss-20b'||profile.digest!==releaseDirectorDigest||!(/^[a-f0-9]{40}$/.test(REVIEW_BASE??'')))
+   throw Error('workspace_preview_director_identity_mismatch');
+  const git=args=>execFileSync('git',args,{encoding:'utf8',timeout:5000,maxBuffer:420000});
+  const base=REVIEW_BASE,head=revision;
+  const changedPaths=git(['diff','--no-ext-diff','--name-only',base,head]).trim().split('\n');
+  const patch=git(['diff','--no-ext-diff','--binary',base,head,'--',...previewFeaturePaths]);
+  const page=git(['show',head+':preview/chat-page.mjs']);
+  const route=git(['show',head+':preview/chat.mjs']);
+  const worker=git(['show',head+':preview/worker.mjs']);
+  const lines=(text,choose)=>text.split('\n').filter(line=>choose.test(line)).join('\n');
+  const snippets=[
+   lines(page,/iframe id="workspace-preview-frame"|previewFrame\.src|link\.href = .*preview/),
+   route.slice(route.indexOf('const match = /^'),route.indexOf('const run = await store.getRun',route.indexOf('const match = /^'))).trim(),
+   'Worker protects chat routes before route dispatch: '+(worker.includes("!await authenticated(request,env)")&&worker.includes("return chatRoute(request,env,context,headers)"))+
+    '; dashboard frame-src self: '+worker.includes("frame-src 'self'")+'; top-level responses are cache no-store: '+worker.includes("'Cache-Control':'no-store'"),
+  ];
+  const approval=await reviewWorkspacePreview({base,head,qaHead:REVIEW_QA_HEAD,run:GITHUB_RUN_ID,attempt:GITHUB_RUN_ATTEMPT,changedPaths,patch,snippets,infer});
+  writeFileSync(RUNNER_TEMP+'/workspace-preview-approval.json',JSON.stringify(approval),{flag:'wx'});
+  console.log('BADP_WORKSPACE_PREVIEW_DIRECTOR '+JSON.stringify(approval));
+  process.exit(0);
+ }
  const managerMode=['--director-review','--director-fixture'].includes(process.argv[3]);
  if(managerMode){
   const sandbox=process.argv[3]==='--director-fixture';

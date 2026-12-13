@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync, readdirSync} from 'node:fs';
 import {chatRoute} from '../preview/chat.mjs';
+import worker from '../preview/worker.mjs';
+import {authStore, schema as authSchema} from '../preview/auth-state.mjs';
 import {chatPage} from '../preview/chat-page.mjs';
 
 test('Arabic chat request runs the real engine and saves safe preview and checks', async () => {
@@ -47,9 +49,40 @@ test('Arabic chat request runs the real engine and saves safe preview and checks
     assert.match(markup, /dir="rtl"/);
     assert.match(markup, /&lt;script&gt;/);
     assert.doesNotMatch(markup, /<script>/);
+    assert.match(preview.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+    assert.equal(preview.headers.get('X-Frame-Options'), 'DENY');
+    const inlineUrl = origin + '/api/chat/' + id + '/preview/inline';
+    const authDb = new DatabaseSync(':memory:');
+    try {
+      for (const query of authSchema) authDb.exec(query);
+      const authEnv = {...env, GITHUB_CLIENT_ID: 'fixture', GITHUB_CLIENT_SECRET: 'fixture',
+        SESSION_SECRET: 'only-a-local-fixture-and-not-a-secret', AUTH_DB: {
+          prepare(query) {return {bind(...args) {return {
+            run: async () => authDb.prepare(query).run(...args),
+            first: async () => authDb.prepare(query).get(...args) ?? null,
+          }; }}; },
+        }};
+      const session = await authStore(authEnv.AUTH_DB).createSession('123');
+      const privateRequest = url => new Request(url, {headers:{Cookie:'__Host-badp-session='+session}});
+      const anonymous = await worker.fetch(new Request(inlineUrl), authEnv);
+      assert.equal(anonymous.status, 401);
+      const framed = await worker.fetch(privateRequest(inlineUrl), authEnv);
+      assert.equal(framed.status, 200);
+      assert.equal(framed.headers.get('Cache-Control'), 'no-store');
+      assert.equal(framed.headers.get('X-Frame-Options'), 'SAMEORIGIN');
+      assert.equal(framed.headers.get('Content-Security-Policy'),
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+      assert.equal(await framed.text(), markup);
+      const dashboard = await worker.fetch(privateRequest(origin+'/dashboard'),authEnv);
+      assert.match(dashboard.headers.get('Content-Security-Policy'), /frame-src 'self'/);
+      assert.match(dashboard.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+    } finally { authDb.close(); }
+    assert.equal((await run('/not-a-task/preview/inline')).status, 404);
+    assert.equal((await run('/'+id+'/preview/inline', 'POST')).status, 405);
     const parked = crypto.randomUUID();
     sqlite.prepare("INSERT INTO chat_tasks (id,owner,prompt,state) VALUES (?,?,?,'queued')")
       .run(parked, '123', 'Create an HTML preview');
+    assert.equal((await run('/'+parked+'/preview/inline')).status, 404);
     assert.equal((await run('/'+parked+'/pause', 'POST')).status, 202);
     assert.equal((await (await run('/'+parked)).json()).state, 'paused');
     assert.equal((await run('/'+parked+'/resume', 'POST')).status, 202);
@@ -86,6 +119,7 @@ test('Arabic chat request runs the real engine and saves safe preview and checks
     }
     env.GITHUB_ALLOWED_ID = '456';
     assert.equal((await run('/'+id)).status, 404);
+    assert.equal((await run('/'+id+'/preview/inline')).status, 404);
     assert.match(chatPage('ar'), /dir="rtl"/);
   } finally {
     sqlite.close();

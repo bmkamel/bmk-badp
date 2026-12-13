@@ -161,18 +161,20 @@ export async function chatRoute(request, env, context, headers) {
       await start(id);
       return reply({id}, 202);
     }
-    const match = /^\/api\/chat\/([^/]+)(?:\/(pause|resume|preview))?$/.exec(url.pathname);
+    const match = /^\/api\/chat\/([^/]+)(?:\/(pause|resume|preview(?:\/inline)?))?$/.exec(url.pathname);
     if (!match || !uuid.test(match[1])) return reply({error: 'not_found'}, 404);
     const [, id, action] = match;
     const task = await internal(db, owner, id);
     if (!task) return reply({error: 'not_found'}, 404);
-    if (request.method === 'GET' && (!action || action === 'preview')) {
+    const inlinePreview = action === 'preview/inline';
+    if (request.method === 'GET' && (!action || action === 'preview' || inlinePreview)) {
       const store = d1RunStore(db);
-      if (action === 'preview') {
+      if (action === 'preview' || inlinePreview) {
         const preview = task.state === 'review' && await store.latestArtifact(id, projectId, 'preview');
         if (!preview) return reply({error: 'not_found'}, 404);
         return new Response(preview.html, {headers: {...headers, 'Content-Type': 'text/html; charset=utf-8',
-          'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"}});
+          'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors " + (inlinePreview ? "'self'" : "'none'"),
+          'X-Frame-Options': inlinePreview ? 'SAMEORIGIN' : 'DENY'}});
       }
       const run = await store.getRun(id, projectId);
       const test = await store.latestArtifact(id, projectId, 'test');

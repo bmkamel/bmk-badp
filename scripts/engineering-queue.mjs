@@ -8,6 +8,7 @@ import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
 import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
+import {nativeLocalKind,nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
 import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
@@ -118,13 +119,13 @@ async function isPaused() {
   const [state]=await query('SELECT paused FROM engineering_control WHERE id=1');
   return !state || state.paused!==0;
 }
-async function discoverAndClaim() {
+async function discoverAndClaim(localCandidate) {
   const [previous] = await query("SELECT owner FROM engineering_queue WHERE status='verified' LIMIT 1");
   if (!previous) return;
   const [intake]=await query("SELECT id FROM engineering_intake WHERE owner=? AND status='queued' ORDER BY requested_at,id LIMIT 1",previous.owner);
   const findings=[];
   await query(blockStaleDashboardTasks,base);
-  for (const [kind,target] of Object.entries(targets)) {
+  for (const [kind,target] of localCandidate?[]:Object.entries(targets)) {
     const original = execFileSync('git',['show',base+':'+target.path],{encoding:'utf8'});
     if (!hasGap(kind,original)) continue;
     findings.push(kind);
@@ -150,7 +151,7 @@ async function discoverAndClaim() {
   }
   assert.equal(discoveryReport.base,base,'discovery evidence is stale');
   const [dynamicSchema]=await query("SELECT name FROM sqlite_master WHERE type='index' AND name='engineering_model_tasks_dynamic_kind'");
-  for(const opportunity of dynamicSchema?eligibleDashboardTasks(discoveryReport.dashboardOpportunities):[]){
+  for(const opportunity of dynamicSchema?eligibleDashboardTasks(discoveryReport.dashboardOpportunities).filter(o=>!localCandidate||o.kind===nativeLocalKind):[]){
     if((await query("SELECT id FROM engineering_model_tasks WHERE owner=? AND kind=? AND (status IN ('queued','running','paused') OR base_sha=?) LIMIT 1",previous.owner,opportunity.kind,base)).length)continue;
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
@@ -161,10 +162,16 @@ async function discoverAndClaim() {
   }
   if(intake) await query("UPDATE engineering_intake SET status='inspected',run_id=?,summary=? WHERE id=? AND status='queued' AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)",run,JSON.stringify(findings),intake.id);
   await query("UPDATE engineering_model_tasks SET status='blocked',lease_until=0,reason='attempts_exhausted' WHERE status='running' AND attempts>=3 AND lease_until<unixepoch()");
-  const [task] = await query("UPDATE engineering_model_tasks SET status='running',attempts=attempts+1,run_id=?,lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_model_tasks WHERE attempts<3 AND available_at<=unixepoch() AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,kind DESC LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING *",run);
+  const [task] = localCandidate?await query(claimNativeLocalTask,run,base,previous.owner):await query("UPDATE engineering_model_tasks SET status='running',attempts=attempts+1,run_id=?,lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_model_tasks WHERE attempts<3 AND available_at<=unixepoch() AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,kind DESC LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING *",run);
   if (!task) return;
   safeTask(task);
   if (task.pr || (task.proposal && task.base_sha===base)) return task;
+  if(localCandidate){
+    assert.equal(task.kind,nativeLocalKind);
+    const updated=await query("UPDATE engineering_model_tasks SET proposal=?,provider=?,reason=NULL WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING *",localCandidate.proposal,nativeLocalProvider,task.id,run);
+    assert.equal(updated.length,1);
+    return updated[0];
+  }
   const db = {prepare: sql => ({bind: (...params) => ({run: () => statement(sql,...params)})})};
   const tokens = n => Number.isSafeInteger(n) && n>=0 ? n : null;
   const record = (provider,outcome,usage) => query(
@@ -209,7 +216,15 @@ if (mode === 'prepare') {
     console.log('Engineering claims paused by owner');
     process.exit(0);
   }
-  const recipe=discoverDashboardRecipe(readBase());
+  const localFile=process.env.RUNNER_TEMP+'/native-open-weight.json';
+  let localCandidate;
+  if(process.env.BADP_NATIVE_LOCAL_READY==='true'){
+    const body=readFileSync(localFile,'utf8');
+    assert.ok(Buffer.byteLength(body)<=15000,'native artifact too large');
+    const source=execFileSync('git',['show',base+':'+nativeLocalPath],{encoding:'utf8'});
+    localCandidate=readNativeLocalCandidate(JSON.parse(body),{base,run,attempt:process.env.GITHUB_RUN_ATTEMPT,source});
+  }
+  const recipe=localCandidate?null:discoverDashboardRecipe(readBase());
   if (recipe) {
     const inserted=await query("INSERT OR IGNORE INTO engineering_queue(id,owner,kind,recipe) SELECT ?,owner,'dashboard-theme',? FROM engineering_queue WHERE kind='dashboard-theme' AND recipe IS NULL AND status='verified' AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) LIMIT 1 RETURNING id",randomUUID(),recipe);
     if(inserted.length) console.log('Discovered missing explicit dashboard theme control and queued '+recipe);
@@ -217,8 +232,8 @@ if (mode === 'prepare') {
   // A cancelled runner cannot execute its recovery step. Reconcile exhausted leases.
   await query("UPDATE engineering_queue SET status='blocked',lease_until=0 WHERE status='running' AND attempts>=3 AND lease_until<unixepoch()");
   let task;
-    [task] = await query("UPDATE engineering_queue SET status='running', attempts=attempts+1, run_id=?, lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_queue WHERE attempts<3 AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,id LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING id,kind,recipe,pr,merge_sha",run);
-  if (!task && !await isPaused()) task=await discoverAndClaim();
+    if(!localCandidate) [task] = await query("UPDATE engineering_queue SET status='running', attempts=attempts+1, run_id=?, lease_until=unixepoch()+600 WHERE id=(SELECT id FROM engineering_queue WHERE attempts<3 AND (status='queued' OR (status='running' AND lease_until<unixepoch())) ORDER BY requested_at,id LIMIT 1) AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0) RETURNING id,kind,recipe,pr,merge_sha",run);
+  if (!task && !await isPaused()) task=await discoverAndClaim(localCandidate);
   if (!task) {
     if (!await isPaused()) await inspectIdleRepository();
     console.log('No eligible engineering task');
@@ -226,7 +241,7 @@ if (mode === 'prepare') {
   }
   safeTask(task);
   const {id,kind,pr,merge_sha,proposal,research:recordedResearch}=task;
-  writeFileSync(file,JSON.stringify({id,kind,recipe:task.recipe,pr,merge_sha,proposal,research:recordedResearch,base,paths}));
+  writeFileSync(file,JSON.stringify({id,kind,recipe:task.recipe,pr,merge_sha,proposal,research:recordedResearch,base,paths,provider:task.provider??null}));
   if (!task.pr) {
     if (task.kind === 'dashboard-theme') {
       const evidence = await fetch(source,{redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -235,7 +250,7 @@ if (mode === 'prepare') {
     for(const [filePath,content] of Object.entries(expected(task)))writeFileSync(filePath,content);
     verify(task);
   }
-  if(dashboardTaskContract(task.kind))console.log('BADP_NATIVE_SELF_CHANGE '+JSON.stringify({taskId:id,kind,base,provider:task.provider??null,paths}));
+  if(dashboardTaskContract(task.kind))console.log('BADP_NATIVE_SELF_CHANGE '+JSON.stringify({taskId:id,kind,base,provider:task.provider??null,paths,...(task.provider===nativeLocalProvider?{modelDigest:nativeLocalDigest}:{})}));
   console.log('Claimed '+(task.recipe??task.kind)+' in '+workflowUrl);
 } else if (mode === 'materialize' || mode === 'publish') {
   const task=JSON.parse(readFileSync(file,'utf8'));
@@ -248,7 +263,7 @@ if (mode === 'prepare') {
   if (mode === 'materialize') process.exit(0);
   const [owned]=await query("SELECT * FROM "+table+" WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch()",task.id,run);
   assert.ok(owned,'lost task lease');
-  for(const field of ['kind','pr','merge_sha','recipe','proposal','research']) assert.equal(owned[field]??null,task[field]??null,'task changed after verification');
+  for(const field of ['kind','pr','merge_sha','recipe','proposal','research','provider']) assert.equal(owned[field]??null,task[field]??null,'task changed after verification');
   let pr=task.pr, merged=task.merge_sha;
   if (!merged) assert.equal(await isPaused(),false,'engineering claims paused');
   if (!pr) {
@@ -335,7 +350,7 @@ if (mode === 'prepare') {
     await query("INSERT INTO engineering_queue(id,owner,kind) SELECT ?,owner,'composer-keyboard' FROM engineering_queue WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() AND NOT EXISTS(SELECT 1 FROM engineering_queue WHERE kind='composer-keyboard')",randomUUID(),task.id,run);
   }
   const evidence=JSON.stringify({taskId:task.id,kind:task.kind,runId:run,runUrl:workflowUrl,sourceBase:base,allowedFiles:paths,
-    generatedBy:task.provider??'BADP-reviewed-transform',isolatedTests:{dashboardContainer:dashboardTaskContract(task.kind)?'passed':'not-applicable',localeContainer:Object.hasOwn(targets,task.kind)?'passed':'not-applicable',repositorySuite:'passed'},
+    generatedBy:task.provider??'BADP-reviewed-transform',...(task.provider===nativeLocalProvider?{modelDigest:nativeLocalDigest}:{}),isolatedTests:{dashboardContainer:dashboardTaskContract(task.kind)?'passed':'not-applicable',localeContainer:Object.hasOwn(targets,task.kind)?'passed':'not-applicable',repositorySuite:'passed'},
     independentReview:{status:'passed',method:'trusted task-specific verifier plus matching pull-request CI'},pullRequest:pr,mergeSha:merged,
     deployment:{status:'verified',sourceSha:merged,healthEndpoint:'https://badp-r1-preview.bmkamel.workers.dev/api/health'}});
   const saved=await query("UPDATE "+table+" SET status='verified',lease_until=0,evidence=? WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING id",evidence,task.id,run);

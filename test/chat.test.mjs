@@ -43,6 +43,12 @@ test('Arabic chat request runs the real engine and saves safe preview and checks
     const detail = await (await run('/'+id)).json();
     assert.equal(detail.checks.length, 4);
     assert.ok(detail.checks.every(check => check.passed));
+    assert.equal(detail.state, 'review');
+    assert.equal(detail.stage, 'review');
+    assert.deepEqual(detail.checks.map(check => check.name), [
+      'entrypoint','document_title','main_landmark','offline_static_only',
+    ]);
+    assert.equal(Object.hasOwn(detail,'deployment'), false);
     const preview = await run('/'+id+'/preview');
     assert.match(preview.headers.get('Content-Security-Policy'), /sandbox/);
     const markup = await preview.text();
@@ -77,6 +83,12 @@ test('Arabic chat request runs the real engine and saves safe preview and checks
       assert.equal(framed.headers.get('Content-Security-Policy'),
         "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
       assert.equal(await framed.text(), markup);
+      const detailUrl = origin + '/api/chat/' + id;
+      assert.equal((await worker.fetch(new Request(detailUrl), authEnv)).status, 401);
+      const response = await worker.fetch(privateRequest(detailUrl), authEnv);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.deepEqual(await response.json(), detail);
       const dashboard = await worker.fetch(privateRequest(origin+'/dashboard'),authEnv);
       assert.match(dashboard.headers.get('Content-Security-Policy'), /frame-src 'self'/);
       assert.match(dashboard.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);

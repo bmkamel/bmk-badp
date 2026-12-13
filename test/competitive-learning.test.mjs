@@ -38,13 +38,14 @@ test('dynamic CSS only preserves the fallback and cannot expand scope',async()=>
  assert.equal(satisfied.proposedKind,null);
 });
 
-test('real preview candidate schema gives the model distinct valid options without substituting an edit',async()=>{
- const output=await qualifyOpenModel({kind:competitiveKind,source,id:'qwen-coder-7b',revision:context.base,infer:async({schema})=>{
-  const props=schema.properties.patches.items.properties;
-  assert.equal(props.replace.enum.length,11);
-  assert.equal(new Set(props.replace.enum).size,11);
-  return JSON.stringify({patches:[{path:props.path.enum[0],find:props.find.enum[0],replace:props.replace.enum[8]}]});
+test('competitive benchmark choice is bound to the emitted candidate, not a default',async()=>{
+ let patch;
+ const output=await qualifyOpenModel({kind:competitiveKind,source,id:'qwen-coder-7b',revision:context.base,onProposal:p=>{patch=p;},infer:async({schema})=>{
+  assert.equal(schema.properties.viewportPercent.minimum,55);
+  assert.equal(schema.properties.viewportPercent.maximum,65);
+  return JSON.stringify({viewportPercent:63});
  }});
+ assert.match(patch,/63dvh/);
  assert.equal(output.verificationPassed,true);
  assert.equal(output.productionAuthorized,false);
 });

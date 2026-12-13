@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import test from 'node:test';
-import {mobileSendAnchor} from '../src/dashboard-task-engineering.mjs';
+import {mobileSendAnchor,previewHeightAnchor} from '../src/dashboard-task-engineering.mjs';
 import {openModelProfiles,createLocalOllamaProbe,qualifyOpenModel} from '../src/open-weight-models.mjs';
 
 const source=mobileSendAnchor+'\n';
@@ -96,4 +96,20 @@ test('CPU qualification uses canonical pinned checkpoints, refuses unknown input
  assert.throws(()=>cpuProfile('https://example.com'),/unknown_cpu_profile/);
  const schema={type:'object',properties:{patches:{type:'array'}}};
  assert.deepEqual(llamaResponseFormat(schema).json_schema.schema,schema);
+});
+
+test('benchmark asks Qwen for one bounded decision and emits the exact verified patch',async()=>{
+ const id='qwen-coder-7b',kind='dashboard-preview-adaptive-height';
+ const source=previewHeightAnchor+'\n';
+ let valid;
+ for(const value of [55,65]){
+  await qualifyOpenModel({id,revision,source,kind,onProposal:patch=>{valid=JSON.parse(patch);},infer:async({schema})=>{
+   assert.deepEqual(Object.keys(schema.properties),['viewportPercent']);
+   return JSON.stringify({viewportPercent:value});
+  }});
+  assert.deepEqual(valid,{patches:[{path,find:previewHeightAnchor,replace:previewHeightAnchor+'\n#workspace-preview-frame { height: clamp(280px, '+value+'dvh, 640px); }'}]});
+ }
+ for(const reply of ['', '{"viewportPercent":75}', '{"viewportPercent":"60"}', '{"viewportPercent":60,"patches":[]}', '{"viewportPercent":60.5}']){
+  await assert.rejects(qualifyOpenModel({id,revision,source,kind,infer:async()=>reply,onProposal:()=>assert.fail('rejected decision must not produce a patch')}));
+ }
 });

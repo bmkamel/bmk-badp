@@ -57,7 +57,8 @@ export function planCompanyShift({requestId,revision,discipline='frontend',speci
   ['test-plan','unit-test-specialist',['design']],
   ['verify','quality-lead',['implement','test-plan']],
   ['release-review','release-verifier',['verify']],
-  ['observe','release-observer',['release-review']],
+  ['approve-release','company-director',['release-review']],
+  ['observe','release-observer',['approve-release']],
   ['repair-triage','maintenance-engineer',['observe']],
  ].map(([id,member,dependsOn])=>({id,member:role(member).id,team:role(member).team,access:role(member).access,dependsOn,status:'planned'}));
  const implementation=stages.find(stage=>stage.id==='implement');

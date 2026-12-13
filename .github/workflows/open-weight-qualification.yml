@@ -14,6 +14,8 @@ on:
       - 'scripts/open-weight-cpu-manifest.mjs'
       - 'scripts/qualify-open-weight-model.mjs'
       - 'src/open-weight-models.mjs'
+      - 'src/company-release-manager.mjs'
+      - 'test/company-release-manager.test.mjs'
       - 'test/open-weight-models.test.mjs'
 permissions:
   contents: read
@@ -50,3 +52,16 @@ jobs:
         env:
           BADP_CPU_PROFILE: ${{ matrix.model }}
         run: bash scripts/open-weight-cpu-run.sh "$BADP_CPU_PROFILE"
+
+  company-director-fixture:
+    if: github.repository == 'bmkamel/bmk-badp' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dot/director-release-gate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exercise manager evidence binding and rejection
+        run: node --test test/company-release-manager.test.mjs
+      - name: Ask the pinned local company director to review known passing and failing fixtures
+        run: bash scripts/open-weight-cpu-run.sh gpt-oss-20b --director-fixture

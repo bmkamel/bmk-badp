@@ -6,6 +6,7 @@ on:
       - '.github/workflows/engineering-queue.yml'
       - 'scripts/engineering-queue.mjs'
       - 'src/native-open-weight.mjs'
+      - 'src/company-release-manager.mjs'
       - 'src/model-queue-schedule.mjs'
       - 'scripts/locale-engineering.mjs'
       - 'src/dashboard-task-engineering.mjs'
@@ -75,6 +76,7 @@ jobs:
     outputs:
       ready: ${{ steps.candidate.outputs.ready }}
       digest: ${{ steps.candidate.outputs.digest }}
+      director: ${{ steps.candidate.outputs.director }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -103,6 +105,7 @@ jobs:
           if test -f "$RUNNER_TEMP/engineering-candidate.json"; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
             sha256sum "$RUNNER_TEMP/engineering-candidate.json" | awk '{print "digest="$1}' >> "$GITHUB_OUTPUT"
+            node --input-type=module -e "import {readFileSync} from 'node:fs'; import {requiresCompanyDirector} from './src/company-release-manager.mjs'; console.log('director='+requiresCompanyDirector(JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/engineering-candidate.json','utf8')).kind));" >> "$GITHUB_OUTPUT"
           fi
           if test -f "$RUNNER_TEMP/engineering-candidate.json"; then
             echo 'Candidate produced; independent verification and publication gates still required.' >> "$GITHUB_STEP_SUMMARY"
@@ -154,8 +157,37 @@ jobs:
           node scripts/check-locale-sandbox.mjs
           node scripts/check-dashboard-sandbox.mjs
           npm test
-  publish:
+  director-review:
     needs: [prepare, verify]
+    if: needs.prepare.outputs.director == 'true' && needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Independent company director reviews and authorizes only this checked artifact
+        env:
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: |
+          echo "$DIGEST  $RUNNER_TEMP/engineering-candidate.json" | sha256sum --check --status
+          bash scripts/open-weight-cpu-run.sh gpt-oss-20b --director-review
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: director-approval-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/company-director-approval.json
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: [prepare, verify, director-review]
+    if: always() && !cancelled() && needs.prepare.outputs.ready == 'true' && needs.verify.result == 'success' && ((needs.prepare.outputs.director == 'true' && needs.director-review.result == 'success') || (needs.prepare.outputs.director == 'false' && needs.director-review.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -173,6 +205,11 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - if: needs.prepare.outputs.director == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: director-approval-${{ github.run_attempt }}
           path: ${{ runner.temp }}
       # The installation token is scoped to PR creation only. No provider or
       # repository-write token is exposed to candidate generation or verification.
@@ -203,7 +240,7 @@ jobs:
           echo "$DIGEST  $RUNNER_TEMP/engineering-candidate.json" | sha256sum --check --status
           node scripts/engineering-queue.mjs publish
   recover:
-    needs: [prepare, verify, publish]
+    needs: [prepare, verify, director-review, publish]
     if: failure() && github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2

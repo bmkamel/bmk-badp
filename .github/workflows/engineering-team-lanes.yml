@@ -8,6 +8,8 @@ on:
       - '.github/workflows/engineering-team-lanes.yml'
       - 'scripts/team-release-observation.mjs'
       - 'test/team-release-observation.test.mjs'
+      - 'scripts/team-checkpoint.mjs'
+      - 'test/team-checkpoint.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -59,12 +61,37 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   team-checkpoint:
+    if: ${{ always() && !cancelled() }}
     needs: [research, quality, release-observer]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions: {}
+    timeout-minutes: 3
+    permissions:
+      contents: read
     steps:
-      - name: Record role boundaries
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.research.result == 'success'
+        with:
+          name: team-research
+          path: ${{ runner.temp }}/team-research
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.release-observer.result == 'success'
+        with:
+          name: team-release-observation
+          path: ${{ runner.temp }}/team-release
+      - name: Reconcile research, independent tests and live deployment
+        env:
+          TEAM_QUALITY_RESULT: ${{ needs.quality.result }}
         run: |
-          echo 'Research, independent tests and the release observer ran separately and concurrently.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'These jobs are read-only and cannot authorize tools, execute a repository patch or publish. The native BADP engineering queue owns the independent edit and publication gates.' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/team-checkpoint.mjs \
+            "$RUNNER_TEMP/team-research/team-research.json" \
+            "$RUNNER_TEMP/team-release/team-release.json" \
+            "$RUNNER_TEMP/team-checkpoint.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: team-checkpoint
+          path: ${{ runner.temp }}/team-checkpoint.json
+          retention-days: 7
+          if-no-files-found: error

@@ -28,3 +28,22 @@ test('task grid retains its existing engineering verifier and avoids crowded car
   assert.ok(hasDashboardTaskCards(source));
   assert.match(source,/@container \(max-width:480px\)\{#engineering-history\{grid-template-columns:minmax\(0,1fr\)/);
 });
+
+
+test('the bilingual workspace initializes one private preview with no default navigation or sandbox permissions',()=>{
+  for(const lang of ['en','ar']){
+    const html=chatPage(lang,'light');
+    assert.match(html,/<section id="workspace-preview" class="panel" hidden aria-labelledby="workspace-preview-heading">/);
+    const frame=[...html.matchAll(/<iframe\b[^>]*>/g)].map(([tag])=>tag);
+    assert.equal(frame.length,1);
+    assert.match(frame[0],/id="workspace-preview-frame"/);
+    assert.match(frame[0],/sandbox=""/);
+    assert.match(frame[0],/referrerpolicy="no-referrer"/);
+    assert.doesNotMatch(frame[0],/\s(?:src|srcdoc)=|allow-(?:scripts|forms|same-origin)/);
+    assert.match(html,/#workspace-preview-frame\{display:block;width:100%/);
+  }
+  assert.match(chatScript,/previewFrame\.src = '\/api\/chat\/' \+ id \+ '\/preview\/inline'/);
+  assert.match(chatScript,/link\.href = '\/api\/chat\/'\+task\.id\+'\/preview'/);
+  assert.match(chatScript,/link\.target = '_blank'/);
+  assert.match(chatScript,/previewFrame\.removeAttribute\('src'\)/);
+});

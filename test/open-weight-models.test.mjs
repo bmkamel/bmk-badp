@@ -82,3 +82,16 @@ test('native HTTP adapter talks to an actual loopback fixture and refuses tool c
  const infer=createLocalOllamaProbe({id,expectedDigest:pinned,port:server.address().port});
  await assert.rejects(qualifyOpenModel({id,revision,source,infer}),/invalid_local_model_output/);
 });
+
+test('CPU qualification uses canonical pinned checkpoints, refuses unknown input and checks resources first', async()=>{
+ const {cpuProfile,verifyCapacity}=await import('../scripts/open-weight-cpu-manifest.mjs');
+ for(const id of Object.keys(openModelProfiles)){
+  const profile=cpuProfile(id);
+  assert.match(profile.digest,/^[a-f0-9]{64}$/);
+  assert.match(profile.url,/^https:\/\/huggingface\.co\/[A-Za-z0-9.-]+\/[A-Za-z0-9.-]+\/resolve\/[a-f0-9]{40}\/[A-Za-z0-9_.-]+\.gguf$/);
+  assert.doesNotThrow(()=>verifyCapacity(profile,{diskBytes:profile.bytes+536870912,memKiB:profile.memoryMiB*1024}));
+  assert.throws(()=>verifyCapacity(profile,{diskBytes:profile.bytes-1,memKiB:profile.memoryMiB*1024}),/insufficient/);
+  assert.throws(()=>verifyCapacity(profile,{diskBytes:profile.bytes+536870912,memKiB:profile.memoryMiB*1024-1}),/insufficient/);
+ }
+ assert.throws(()=>cpuProfile('https://example.com'),/unknown_cpu_profile/);
+});

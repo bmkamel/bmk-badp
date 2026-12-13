@@ -1,11 +1,17 @@
 name: BADP Open-weight Qualification
 on:
   workflow_dispatch:
+    inputs:
+      additional_models:
+        description: Also try 7B and 20B on separate standard CPU runners
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/open-weight-qualification.yml'
       - 'scripts/open-weight-cpu-run.sh'
       - 'scripts/open-weight-cpu-probe.mjs'
+      - 'scripts/open-weight-cpu-manifest.mjs'
       - 'scripts/qualify-open-weight-model.mjs'
       - 'src/open-weight-models.mjs'
       - 'test/open-weight-models.test.mjs'
@@ -27,3 +33,20 @@ jobs:
         run: node --test test/open-weight-models.test.mjs
       - name: Run pinned Qwen Coder 1.5B weights on CPU and verify the bounded proposal
         run: bash scripts/open-weight-cpu-run.sh
+
+  expanded-cpu-fixtures:
+    if: github.repository == 'bmkamel/bmk-badp' && ((github.event_name == 'workflow_dispatch' && inputs.additional_models) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dot/open-weight-cpu-matrix'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwen-coder-7b, gpt-oss-20b]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run real pinned weights without a model-service key
+        env:
+          BADP_CPU_PROFILE: ${{ matrix.model }}
+        run: bash scripts/open-weight-cpu-run.sh "$BADP_CPU_PROFILE"

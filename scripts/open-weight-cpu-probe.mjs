@@ -19,8 +19,7 @@ const infer=async({messages,schema})=>{
  const result=data.choices?.[0];
  if(data.model!==profile.alias||result?.finish_reason!=='stop'||result.message?.tool_calls?.length||
     typeof result.message?.content!=='string')throw Error('invalid_local_proof_output');
- candidate=result.message.content;
- return candidate;
+ return result.message.content;
 };
 try{
  if(process.argv[3]==='--workspace-preview-director'){
@@ -72,7 +71,7 @@ try{
  const source=live?execFileSync('git',['show',revision+':'+nativeLocalPath],{encoding:'utf8',timeout:5000,maxBuffer:350000}):openWeightProbeSource;
  const kind=live?selectNativeLocalKind(source):undefined;
  if(live&&!kind)throw Error('no_scoped_native_task');
- const proof=await qualifyOpenModel({id:profile.id,revision,source,infer,kind});
+ const proof=await qualifyOpenModel({id:profile.id,revision,source,infer,kind,onProposal:proposal=>{candidate=proposal;}});
  if(live){
   const packet=nativeLocalEnvelope({base:revision,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,source,kind,proposal:candidate});
   writeFileSync(process.env.RUNNER_TEMP+'/native-open-weight.json',JSON.stringify(packet),{flag:'wx'});

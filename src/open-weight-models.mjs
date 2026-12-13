@@ -72,7 +72,7 @@ const parse=text=>{
  try{return JSON.parse(text);}catch{throw Error('invalid_local_model_output');}
 };
 
-export async function qualifyOpenModel({id,revision,source,infer,kind=defaultKind}={}) {
+export async function qualifyOpenModel({id,revision,source,infer,onProposal,kind=defaultKind}={}) {
  const profile=profileFor(id);
  const anchor=kind===defaultKind?mobileSendAnchor:profile?.role==='ui-patch'?(kind==='dashboard-mobile-task-links'?taskLinksAnchor:kind==='dashboard-preview-adaptive-height'?previewHeightAnchor:null):null;
  if(!anchor||!profile||!sha.test(revision??'')||typeof source!=='string'||Buffer.byteLength(source)>300000||
@@ -102,18 +102,25 @@ export async function qualifyOpenModel({id,revision,source,infer,kind=defaultKin
       !Number.isInteger(choice.height)||choice.height<48||choice.height>56)throw Error('invalid_open_model_dimensions');
    const rule=`@media (max-width: ${choice.breakpoint}px) { #send { width: 100%; min-height: ${choice.height}px; } }`;
    proposal=JSON.stringify({patches:[{path:repoPath,find:mobileSendAnchor,replace:mobileSendAnchor+'\n'+rule}]});
+  }else if(kind==='dashboard-preview-adaptive-height'){
+   // Ask the model for a bounded design decision, not escaped source code.
+   // No default: malformed, out-of-range, or missing decisions still fail closed.
+   const schema=obj({viewportPercent:{...integer,minimum:55,maximum:65}});
+   const reply=parse(await infer({schema,messages:input('Return JSON with one integer field viewportPercent and nothing else.',
+    'Choose a dynamic viewport height percentage between 55 and 65. Balance reading space for the preview on a phone against leaving the surrounding task and chat controls visible. The preview has a 280px minimum and a 640px maximum.')}));
+   if(!keys(reply,'viewportPercent')||!Number.isInteger(reply.viewportPercent)||reply.viewportPercent<55||reply.viewportPercent>65)
+    throw Error('invalid_open_model_viewport_choice');
+   const rule='#workspace-preview-frame { height: clamp(280px, '+reply.viewportPercent+'dvh, 640px); }';
+   proposal=JSON.stringify({patches:[{path:repoPath,find:anchor,replace:anchor+'\n'+rule}]});
   }else{
-   // Constrain exact syntax for this benchmark while leaving the viewport
-   // percentage to the model. Every choice still needs independent acceptance.
-   const replacement=kind==='dashboard-preview-adaptive-height'?{type:'string',
-    enum:Array.from({length:11},(_,i)=>anchor+'\n#workspace-preview-frame { height: clamp(280px, '+(55+i)+'dvh, 640px); }')} : string;
-   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[anchor]},replace:replacement})}});
+   const schema=obj({patches:{type:'array',minItems:1,maxItems:1,items:obj({path:{type:'string',enum:[repoPath]},find:{type:'string',enum:[anchor]},replace:string})}});
    proposal=await infer({schema,messages:input('Return exactly a JSON object with a patches array containing one {path,find,replace} object. Copy the supplied complete anchor verbatim into find and into the start of replace. Append a newline and one CSS line using the exact syntax in the goal, including spaces. No other edits.',
     JSON.stringify({path:repoPath,anchor,goal:dashboardTaskContract(kind).goal}))});
    parse(proposal);
   }
   const result=materializeDashboardCandidate(kind,{[repoPath]:source},proposal);
   if(!verifyDashboardCandidate(kind,result))throw Error('local_model_patch_not_qualified');
+  onProposal?.(proposal);
  }
  return Object.freeze({id,model:profile.model,role:profile.role,revision,samples,
   elapsedMs:Math.round(performance.now()-started),verificationPassed:true,productionAuthorized:false});

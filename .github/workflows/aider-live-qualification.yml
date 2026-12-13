@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/aider-live-qualification.yml'
       - 'scripts/aider-live-qualification.mjs'
+      - 'scripts/qualification-budget-preflight.mjs'
 permissions:
   contents: read
 concurrency:
@@ -13,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_GROQ_FREE_VERIFIED == 'true' && vars.BADP_ENGINEERING_PAUSED != 'true'
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -24,6 +25,9 @@ jobs:
         id: quota
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
         run: node scripts/qualification-budget-preflight.mjs
       - name: Build isolated guest without credentials
         if: steps.quota.outputs.ready == 'true'
@@ -48,5 +52,7 @@ jobs:
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_QUALIFICATION_PROVIDER: ${{ steps.quota.outputs.provider }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
         run: node scripts/aider-live-qualification.mjs

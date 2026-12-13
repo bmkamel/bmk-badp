@@ -61,3 +61,20 @@ test('private preview offers bilingual responsive controls without changing its 
   assert.match(chatScript,/new ResizeObserver\(updatePreviewWidth\)\.observe\(previewFrame\)/);
   assert.match(chatScript,/activePreviewId \+ '\/preview\/inline'/);
 });
+
+
+test('private preview identifies the selected task and keeps review evidence separate from deployment',()=>{
+  for(const [lang,back,note] of [
+    ['en','Back to task','Private preview. Deployment is not verified here.'],
+    ['ar','الرجوع للمهمة','دي معاينة خاصة. النشر مش متحقق منه هنا.'],
+  ]){
+    const html=chatPage(lang);
+    assert.ok(html.includes(back) && html.includes(note));
+    assert.match(html,/<p id="workspace-preview-prompt" dir="auto"><\/p>/);
+    assert.match(html,/<p id="workspace-preview-status" role="status"><\/p>/);
+    assert.match(html,/<details id="workspace-preview-checks" hidden>/);
+  }
+  assert.match(chatScript,/api\('\/' \+ id, \{signal: request.signal\}\)/);
+  assert.match(chatScript,/activePreviewId === id && evidenceRequest === request/);
+  assert.match(chatScript,/result.state !== 'review'\) \{ closePreview\(false\)/);
+});

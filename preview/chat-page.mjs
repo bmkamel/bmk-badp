@@ -53,6 +53,60 @@ function client() {
   const previewPanel = $('workspace-preview');
   const previewFrame = $('workspace-preview-frame');
   let activePreviewId = null;
+  const previewPrompt = $('workspace-preview-prompt');
+  const previewStatus = $('workspace-preview-status');
+  const previewChecks = $('workspace-preview-checks');
+  const previewChecksSummary = $('workspace-preview-checks-summary');
+  const previewCheckList = $('workspace-preview-check-list');
+  let evidenceRequest = null;
+  const checkLabels = {
+    entrypoint: t('HTML entry page', 'صفحة HTML الرئيسية'),
+    document_title: t('Page title', 'عنوان الصفحة'),
+    main_landmark: t('Main content landmark', 'معلم المحتوى الرئيسي'),
+    offline_static_only: t('Static result with no external resources', 'نتيجة ثابتة من غير موارد خارجية'),
+  };
+  function clearPreviewEvidence(status = '') {
+    evidenceRequest?.abort();
+    evidenceRequest = null;
+    previewStatus.textContent = status;
+    previewChecks.hidden = true;
+    previewChecks.open = false;
+    previewChecksSummary.textContent = '';
+    previewCheckList.replaceChildren();
+  }
+  async function loadPreviewEvidence(id) {
+    clearPreviewEvidence(t('Loading review evidence…', 'بنجلب نتيجة الفحوص…'));
+    const request = evidenceRequest = new AbortController();
+    const current = () => activePreviewId === id && evidenceRequest === request;
+    try {
+      const result = await api('/' + id, {signal: request.signal});
+      if (!current()) return;
+      if (result.state !== 'review') { closePreview(false); return; }
+      previewStatus.textContent = labels.review;
+      const checks = Array.isArray(result.checks) ? result.checks.filter(check =>
+        check && typeof check.name === 'string' && typeof check.passed === 'boolean') : [];
+      if (!checks.length) {
+        previewStatus.textContent += ' · ' + t('No check evidence recorded', 'مفيش دليل فحوص مسجّل');
+        return;
+      }
+      const passed = checks.filter(check => check.passed).length;
+      const formatter = new Intl.NumberFormat(ar ? 'ar' : 'en');
+      previewChecksSummary.textContent = t(
+        'Static checks passed: ' + formatter.format(passed) + ' of ' + formatter.format(checks.length),
+        'نجح من الفحوص الثابتة ' + formatter.format(passed) + ' من ' + formatter.format(checks.length)
+      );
+      for (const check of checks) {
+        const item = node('li', (Object.hasOwn(checkLabels, check.name) ? checkLabels[check.name] : check.name) +
+          ' · ' + (check.passed ? t('Passed','نجح') : t('Failed','لم ينجح')));
+        item.dir = 'auto';
+        previewCheckList.append(item);
+      }
+      previewChecks.hidden = false;
+    } catch (err) {
+      if (current() && err.name !== 'AbortError') previewStatus.textContent =
+        t('Could not load review evidence. Reload the preview to retry.', 'تعذّر تحميل نتيجة الفحوص. أعد تحميل المعاينة للمحاولة تاني.');
+    }
+  }
   const previewSizes = Array.from($('workspace-preview-sizes').querySelectorAll('button[data-size]'));
   const previewWidth = $('workspace-preview-width');
   function updatePreviewWidth() {
@@ -69,7 +123,9 @@ function client() {
   if (typeof ResizeObserver === 'function') new ResizeObserver(updatePreviewWidth).observe(previewFrame);
   else window.addEventListener('resize', updatePreviewWidth);
   $('workspace-preview-refresh').onclick = () => {
-    if (activePreviewId) previewFrame.src = '/api/chat/' + activePreviewId + '/preview/inline';
+    if (!activePreviewId) return;
+    previewFrame.src = '/api/chat/' + activePreviewId + '/preview/inline';
+    void loadPreviewEvidence(activePreviewId);
   };
   function previewTrigger(id) {
     return id && $('history').querySelector('[data-preview-task="' + id + '"]');
@@ -77,24 +133,30 @@ function client() {
   function closePreview(restoreFocus = true) {
     const trigger = previewTrigger(activePreviewId);
     activePreviewId = null;
+    clearPreviewEvidence();
+    previewPrompt.textContent = '';
     previewPanel.hidden = true;
     previewFrame.removeAttribute('src');
     trigger?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger?.focus();
   }
   $('workspace-preview-close').onclick = () => closePreview();
-  function togglePreview(id, trigger) {
+  function togglePreview(task, trigger) {
+    const {id} = task;
     if (id === activePreviewId) {
       closePreview();
       return;
     }
     previewTrigger(activePreviewId)?.setAttribute('aria-expanded', 'false');
     activePreviewId = id;
+    const prompt = Array.from(task.prompt);
+    previewPrompt.textContent = prompt.length > 160 ? prompt.slice(0, 160).join('') + '…' : task.prompt;
     trigger.setAttribute('aria-expanded', 'true');
     previewFrame.src = '/api/chat/' + id + '/preview/inline';
     previewPanel.hidden = false;
     updatePreviewWidth();
     $('workspace-preview-heading').focus();
+    void loadPreviewEvidence(id);
   }
   async function refresh() {
     const {tasks} = await api('');
@@ -121,7 +183,7 @@ function client() {
         preview.dataset.previewTask = task.id;
         preview.setAttribute('aria-controls', 'workspace-preview');
         preview.setAttribute('aria-expanded', String(task.id === activePreviewId));
-        preview.onclick = () => togglePreview(task.id, preview);
+        preview.onclick = () => togglePreview(task, preview);
         actions.append(preview);
         const link = node('a', t('Open result', 'فتح النتيجة'));
         link.href = '/api/chat/'+task.id+'/preview';
@@ -412,6 +474,12 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 .preview-header h2{margin:0}
 #workspace-preview-frame{display:block;width:100%;height:clamp(280px,60vh,640px);border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 #workspace-preview-frame { height: clamp(280px, 60dvh, 640px); }
+.preview-evidence{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-block-end:12px}
+.preview-evidence p{margin-block:0 .4rem}.preview-evidence p:last-child{margin-block-end:0}
+#workspace-preview-prompt{font-weight:700;overflow-wrap:anywhere;white-space:pre-line}
+#workspace-preview-status{font-weight:600}
+#workspace-preview-checks summary{cursor:pointer;min-height:44px;padding-block:9px;color:var(--accent)}
+#workspace-preview-check-list{margin-block:0 .5rem;padding-inline-start:1.5rem}
 .preview-controls{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-block-end:8px}
 .preview-sizes{display:flex;gap:6px;flex-wrap:wrap}
 .preview-sizes button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
@@ -459,7 +527,11 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 <button id="send">${t('Send','إرسال')}</button></div><p id="error" role="status"></p></form>
 <section id="workspace-preview" class="panel" hidden aria-labelledby="workspace-preview-heading">
 <div class="preview-header"><h2 id="workspace-preview-heading" tabindex="-1">${t('Private task preview','معاينة المهمة الخاصة')}</h2>
-<button id="workspace-preview-close" type="button">${t('Close preview','إغلاق المعاينة')}</button></div>
+<button id="workspace-preview-close" type="button">${t('Back to task','الرجوع للمهمة')}</button></div>
+<div class="preview-evidence"><p id="workspace-preview-prompt" dir="auto"></p>
+<p id="workspace-preview-status" role="status"></p>
+<details id="workspace-preview-checks" hidden><summary id="workspace-preview-checks-summary"></summary><ul id="workspace-preview-check-list"></ul></details>
+<p class="muted">${t('Private preview. Deployment is not verified here.','دي معاينة خاصة. النشر مش متحقق منه هنا.')}</p></div>
 <div class="preview-controls"><div class="preview-sizes" id="workspace-preview-sizes" role="group" aria-label="${t('Preview size','مقاس المعاينة')}">
 <button type="button" data-size="phone" aria-controls="workspace-preview-frame" aria-pressed="false">${t('Phone','موبايل')}</button>
 <button type="button" data-size="tablet" aria-controls="workspace-preview-frame" aria-pressed="false">${t('Tablet','تابلت')}</button>

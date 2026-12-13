@@ -1,0 +1,29 @@
+name: BADP Open-weight Qualification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/open-weight-qualification.yml'
+      - 'scripts/open-weight-cpu-run.sh'
+      - 'scripts/open-weight-cpu-probe.mjs'
+      - 'scripts/qualify-open-weight-model.mjs'
+      - 'src/open-weight-models.mjs'
+      - 'test/open-weight-models.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: badp-open-weight-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-cpu-fixture:
+    if: github.repository == 'bmkamel/bmk-badp' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test profile gates and local-only routing for all four profiles
+        run: node --test test/open-weight-models.test.mjs
+      - name: Run pinned Qwen Coder 1.5B weights on CPU and verify the bounded proposal
+        run: bash scripts/open-weight-cpu-run.sh

@@ -40,7 +40,7 @@ jobs:
         run: |
           set -eu
           if git cat-file -e "$BASE_REF^{commit}" 2>/dev/null; then
-            if ! git diff --name-only "$BASE_REF" HEAD | grep -Eq '^(scripts/check-dashboard-sandbox\.mjs|scripts/locale-image\.txt|src/office-evidence-contract\.mjs|src/dashboard-task-engineering\.mjs|test/office-release-evidence\.test\.mjs|\.github/workflows/ci\.yml)$'; then
+            if ! git diff --name-only "$BASE_REF" HEAD | grep -Eq '^(scripts/check-dashboard-sandbox\.mjs|scripts/locale-image\.txt|src/office-evidence-contract\.mjs|src/dashboard-task-engineering\.mjs|test/office-release-evidence\.test\.mjs|src/director-evidence-contract\.mjs|src/upstream-edit-refinement\.mjs|test/director-evidence-contract\.test\.mjs|preview/office\.mjs|preview/office-state\.mjs|\.github/workflows/ci\.yml)$'; then
               exit 0
             fi
           fi

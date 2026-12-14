@@ -462,6 +462,17 @@ function client() {
     return li;
   }
   function renderShipped() {
+    const cycles = $('research-cycles');
+    cycles.replaceChildren();
+    for (const c of (state.cycles ?? []).slice(0, 5)) {
+      const row = el('li','task');
+      row.append(el('b',null,c.outcome),el('time',null,when(c.started)));
+      if (c.link) row.append(link(c.link));
+      cycles.append(row);
+    }
+    const proposals = $('research-gaps');
+    proposals.replaceChildren();
+    for (const p of state.proposals ?? []) proposals.append(el('li',null,p.gap+' · '+p.decision));
     const list = $('shipped-list');
     list.replaceChildren();
     $('shipped-empty').hidden = state.shipped.length > 0;
@@ -866,7 +877,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>
-<section id="shipped-board" role="tabpanel" aria-labelledby="tab-shipped" hidden><div><h2>${t('Shipped','تم شحنه')}</h2><p class="muted" id="shipped-empty" hidden>${t('Nothing shipped through the queue yet.','لم يُشحن شيء عبر القائمة بعد.')}</p><ul class="tasks" id="shipped-list"></ul></div>
+<section id="shipped-board" role="tabpanel" aria-labelledby="tab-shipped" hidden><div><h2>${t('Shipped','تم شحنه')}</h2><p class="muted" id="shipped-empty" hidden>${t('Nothing shipped through the queue yet.','لم يُشحن شيء عبر القائمة بعد.')}</p><ul class="tasks" id="shipped-list"></ul><h2>${t('Research and delivery','البحث والتنفيذ')}</h2><ul class="tasks" id="research-cycles"></ul><details><summary>${t('Proposals and decisions','المقترحات والقرارات')}</summary><ul id="research-gaps"></ul></details></div>
 <div><div class="side"><h2>${t('Free quota today','الحصة المجانية اليوم')}</h2><ul class="quota" id="quota"></ul></div>
 <div class="side"><h2>${t('Activity','النشاط')}</h2><p class="muted" id="feed-empty" hidden>${t('No work recorded yet.','لم يُسجَّل عمل بعد.')}</p><ul class="feed" id="feed"></ul><p class="muted" id="updated"></p></div></div></section>
 </main>

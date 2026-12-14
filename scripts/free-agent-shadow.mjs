@@ -1,3 +1,4 @@
+import {teamFeedback} from '../src/free-route-rotation.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -58,7 +59,7 @@ async function d1Infer(){
  };
  const db={prepare:sql=>({bind:(...params)=>({run:()=>statement(sql,...params)})})};
  const usage=[];
- const infer=createFreeAgentInfer({db,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
+ const infer=createFreeAgentInfer({db,feedback:teamFeedback(statement,process.env.GITHUB_RUN_ID),groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
   localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});

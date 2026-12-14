@@ -1,3 +1,4 @@
+import {rankRoutes} from './route-ranking.mjs';
 import {boundedJson} from './chat.mjs';
 import {officeRoster} from './office-roster.mjs';
 import {roleProfiles} from './office-roles.mjs';
@@ -55,13 +56,25 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
   let limited = 0, available = 0;
   // One deadline for the whole request so the owner never waits much past 25 s.
   const deadline = Date.now() + 25000;
-  for (const route of [cerebras, groq, openRouterFree, workersAi]) {
+  const routes = [['cerebras',cerebras],['groq',groq],['openrouter-free',openRouterFree],['workers-ai',workersAi]];
+  const kind = 'office:'+roleId;
+  const caps = {cerebras:30,groq:30,'openrouter-free':5,'workers-ai':10};
+  const ranked = await officeOrder(env.ENGINE_DB, routes, kind, caps);
+  for (const [provider,route] of ranked) {
+    const started = Date.now();
     const result = await route(env, messages, fetcher, deadline).catch(() => ({failed: true}));
+    if (!result.skipped) {
+      const outcome = result.reply ? 'accepted' : result.limited ? 'rate_limited' : 'unavailable';
+      try {
+        await env.ENGINE_DB.prepare('INSERT INTO director_routes(run_id,provider,kind,outcome,elapsed_ms,cost) VALUES (?,?,?,?,?,?)')
+          .bind(crypto.randomUUID(),provider,kind,outcome,Date.now()-started,result.cost ?? null).run();
+      } catch { /* Telemetry is separate from mandatory budget admission. */ }
+    }
     if (result.reply) return reply({roleId, reply: result.reply, provider: result.provider});
     if (!result.skipped) available++;
     if (result.limited) limited++;
   }
-  return available && limited === available ? reply({error: 'daily_limit'}, 429) : reply({error: 'model_unavailable'}, 503);
+  return (!ranked.length || (available && limited === available)) ? reply({error: 'daily_limit'}, 429) : reply({error: 'model_unavailable'}, 503);
 }
 
 // One permit per attempt from a provider's own row of ai_daily_budget.
@@ -88,7 +101,7 @@ async function openRouterFree(env, messages, fetcher, deadline) {
   if (!res.ok) return {failed: true};
   const data = await res.json();
   const answer = data.choices?.[0]?.message?.content;
-  return data.usage?.cost === 0 && validReply(answer) ? {reply: answer.trim(), provider: 'openrouter-free'} : {failed: true};
+  return data.usage?.cost === 0 && validReply(answer) ? {reply: answer.trim(), provider: 'openrouter-free', cost: 0} : {failed: true, cost: data.usage?.cost};
 }
 
 // Cloudflare Workers AI through the Worker's own AI binding: no API key leaves
@@ -145,3 +158,14 @@ const groq = compatible({provider: 'groq', key: 'GROQ_API_KEY', url: 'https://ap
   model: 'openai/gpt-oss-20b', cap: 30,
   // Same gate as the engine: Groq only when the operator verified a free-plan key.
   ready: env => typeof env.BADP_GROQ_FREE_VERIFIED === 'string' && env.BADP_GROQ_FREE_VERIFIED.trim().toLowerCase() === 'true', extra: {reasoning_effort: 'low', include_reasoning: false}});
+
+// Never persist conversation text. A missing telemetry table leaves the
+// original order intact. The atomic per-request permit is always required.
+async function officeOrder(db, routes, kind, caps) {
+  try {
+    const history = (await db.prepare("SELECT provider,kind,outcome,elapsed_ms,cost,recorded FROM director_routes WHERE kind LIKE 'office:%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 200").all()).results;
+    const budgets = (await db.prepare("SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER) AND provider LIKE '%-chat'").all()).results
+      .map(b=>({...b,provider:b.provider==='openrouter-chat'?'openrouter-free':b.provider.slice(0,-5)}));
+    return rankRoutes(routes,{history,budgets,caps,kind});
+  } catch { return routes; }
+}

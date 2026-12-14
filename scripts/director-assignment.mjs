@@ -129,7 +129,7 @@ if(stage==='assign'){
  summary('Technical director ('+expected.technical.actor+'): verified delegated paths '+expected.technical.paths.join(', '));
  const sources=Object.fromEntries(plan.allowedFiles.map(p=>[p,show(p)]));
  await assertOperating();
- const routing={history:await query('SELECT * FROM director_routes WHERE recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256'),
+ const routing={history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
   budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
  const audit=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
  const record=async(provider,status,usage,elapsed=0)=>{

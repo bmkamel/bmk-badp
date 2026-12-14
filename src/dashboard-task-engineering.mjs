@@ -1,4 +1,4 @@
-import {rankRoutes} from './director-routing.mjs';
+import {rankRoutes} from '../preview/route-ranking.mjs';
 import {controls,controlContracts} from './research-controls.mjs';
 import {createHash} from 'node:crypto';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';

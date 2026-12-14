@@ -50,6 +50,7 @@ test('scheduled claim checks pause, current decision, live roles and deduplicate
   assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),false,'old attempt cannot close the new one');
   db.exec("UPDATE agent_activity SET started_at=unixepoch()-5401 WHERE run_id='21'");
   assert.equal((await claimResearchShadow(statement,{...input,run:'22'})).gap,gap);
+  assert.equal(await finishResearchShadow(statement,{base,run:'21',gap,outcome:'handoff_ready'}),false,'a reclaimed lease cannot produce a handoff');
   assert.equal(await finishResearchShadow(statement,{base,run:'22',gap,outcome:'handoff_ready'}),true);
   assert.equal(await claimResearchShadow(statement,{...input,run:'23'}),null);
   assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);

@@ -10,15 +10,20 @@ export async function officeRoute(request, env, headers) {
  if (!db) return reply({error: 'storage_unavailable'}, 503);
  const all = async (sql, ...params) => { try { return (await db.prepare(sql).bind(...params).all()).results ?? []; } catch { return []; } };
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
- const [qualifiedRows, activity, control, scope, tasks, budget] = await Promise.all([
+ const [qualifiedRows, activity, control, intake, tasks, budget] = await Promise.all([
   all('SELECT role_id,qualified FROM agent_roles'),
   all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 200'),
   first('SELECT paused FROM engineering_control WHERE id=1'),
-  first("SELECT COUNT(*) AS n FROM engineering_intake WHERE owner=? AND status='needs_scope'", owner),
-  first(`SELECT SUM(status='verified') AS verified,SUM(merge_sha IS NOT NULL) AS merged FROM (
-   SELECT status,merge_sha FROM engineering_queue WHERE owner=? UNION ALL SELECT status,merge_sha FROM engineering_model_tasks WHERE owner=?)`, owner, owner),
+  // Every open item is included so owner-action counts stay exact; closed history is capped.
+  all(`SELECT id,command,status,run_id,requested_at FROM engineering_intake WHERE owner=? AND (status<>'inspected' OR id IN
+   (SELECT id FROM engineering_intake WHERE owner=? AND status='inspected' ORDER BY requested_at DESC LIMIT 10)) ORDER BY requested_at DESC LIMIT 200`, owner, owner),
+  all(`SELECT * FROM (SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason FROM engineering_queue WHERE owner=?
+   UNION ALL SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,reason FROM engineering_model_tasks WHERE owner=?) AS t
+   WHERE status<>'verified' OR id IN (SELECT id FROM (SELECT id,requested_at FROM engineering_queue WHERE owner=? AND status='verified'
+    UNION ALL SELECT id,requested_at FROM engineering_model_tasks WHERE owner=? AND status='verified') ORDER BY requested_at DESC LIMIT 20)
+   ORDER BY requested_at DESC LIMIT 300`, owner, owner, owner, owner),
   all('SELECT provider,model,requests,tokens FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)'),
  ]);
- return reply(officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false, needsScope: scope?.n ?? 0,
-  budget, caps: freeModelCaps(), tasks: tasks ?? {}}));
+ return reply(officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
+  intake, tasks, budget, caps: freeModelCaps()}));
 }

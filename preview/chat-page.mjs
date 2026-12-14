@@ -530,6 +530,7 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 .tools input[type=file]{max-width:100%;min-width:0}
 .attach-tools{min-width:0;flex:1 1 100%;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
 .consent{display:flex;align-items:baseline;gap:6px}
+#allow-ai { inline-size: 24px; block-size: 24px; accent-color: var(--accent); }
 #send{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700;padding-inline:1.25rem}
 @media (max-width: 480px) { #send { width: 100%; min-height: 48px; } }
 #error{color:var(--failure);margin:0}#error:empty{display:none}

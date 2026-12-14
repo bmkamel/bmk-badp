@@ -2,9 +2,13 @@ import {boundedJson} from './chat.mjs';
 import {officeRoster} from './office-roster.mjs';
 import {roleProfiles} from './office-roles.mjs';
 
-const secretLike = /(?:BEGIN [A-Z ]*PRIVATE KEY|github_pat_|gh[pousr]_|sk-(?:or-|proj-)?|gsk_|Bearer\s+\S+|(?:password|api[_ -]?key|secret|كلمة المرور)\s*[:=])/iu;
+const secretLike = /(?:BEGIN [A-Z ]*PRIVATE KEY|github_pat_|gh[pousr]_|sk-(?:or-|proj-)?|gsk_|csk-|Bearer\s+\S+|(?:password|api[_ -]?key|secret|كلمة المرور)\s*[:=])/iu;
 function validText(value) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
+}
+// Model replies may be longer than an owner message; an over-long or empty one is not shown.
+function validReply(value) {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 6000;
 }
 
 // Called only after owner authentication by the Worker. Role chat cannot invoke tools
@@ -45,9 +49,9 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
   // Free routes in order. Each spends only its own daily allowance, so one
   // provider's outage, slowness or spent quota no longer silences role chat.
   let limited = 0, available = 0;
-  // One deadline for the whole request so the owner never waits much past 20 s.
-  const deadline = Date.now() + 20000;
-  for (const route of [openRouterFree, workersAi]) {
+  // One deadline for the whole request so the owner never waits much past 25 s.
+  const deadline = Date.now() + 25000;
+  for (const route of [cerebras, groq, openRouterFree, workersAi]) {
     const result = await route(env, messages, fetcher, deadline).catch(() => ({failed: true}));
     if (result.reply) return reply({roleId, reply: result.reply, provider: result.provider});
     if (!result.skipped) available++;
@@ -70,7 +74,7 @@ async function openRouterFree(env, messages, fetcher, deadline) {
   if (!env.OPENROUTER_API_KEY) return {skipped: true};
   if (!await permit(env, 'openrouter-chat', 5, 10240)) return {limited: true};
   const res = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(Math.min(10000, Math.max(1000, deadline - Date.now()))),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(Math.min(8000, Math.max(1000, deadline - Date.now()))),
     headers: {Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json'},
     body: JSON.stringify({model: 'openrouter/free', max_tokens: 300, usage: {include: true},
       provider: {max_price: {prompt: 0, completion: 0, request: 0}, data_collection: 'deny'}, messages}),
@@ -80,7 +84,7 @@ async function openRouterFree(env, messages, fetcher, deadline) {
   if (!res.ok) return {failed: true};
   const data = await res.json();
   const answer = data.choices?.[0]?.message?.content;
-  return data.usage?.cost === 0 && validText(answer) ? {reply: answer.trim(), provider: 'openrouter-free'} : {failed: true};
+  return data.usage?.cost === 0 && validReply(answer) ? {reply: answer.trim(), provider: 'openrouter-free'} : {failed: true};
 }
 
 // Cloudflare Workers AI through the Worker's own AI binding: no API key leaves
@@ -102,5 +106,36 @@ async function workersAi(env, messages, fetcher, deadline) {
     new Promise((_, reject) => { timer = setTimeout(() => reject(Error('timeout')), Math.max(5000, deadline - Date.now())); }),
   ]).finally(() => clearTimeout(timer));
   const answer = typeof out?.response === 'string' ? out.response : out?.choices?.[0]?.message?.content;
-  return validText(answer) ? {reply: answer.trim(), provider: 'workers-ai'} : {failed: true};
+  return validReply(answer) ? {reply: answer.trim(), provider: 'workers-ai'} : {failed: true};
 }
+
+// Owner-approved free routes over OpenAI-compatible APIs. Keys come only from
+// Worker secrets (copied from the GitHub secrets at deploy) and are never logged.
+// Each has its own small chat cap and adds its units, not a request slot, to the
+// engine's shared row for that provider. Neither provider trains on API data
+// (Groq: https://console.groq.com/docs/your-data, Cerebras: https://www.cerebras.ai/privacy-policy).
+function compatible({provider, key, url, model, cap, extra}) {
+  return async (env, messages, fetcher, deadline) => {
+    const apiKey = env[key];
+    if (typeof apiKey !== 'string' || !apiKey.trim()) return {skipped: true};
+    const cost = new TextEncoder().encode(JSON.stringify(messages)).byteLength + 600;
+    if (!await permit(env, provider + '-chat', cap, cap * 4096, cost)) return {limited: true};
+    await env.ENGINE_DB.prepare("INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES (?1,CAST(unixepoch()/86400 AS INTEGER),0,?2) " +
+      'ON CONFLICT(provider,day) DO UPDATE SET units=units+excluded.units').bind(provider, cost).run();
+    const res = await fetcher(url, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(Math.min(8000, Math.max(1000, deadline - Date.now()))),
+      headers: {Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json'},
+      body: JSON.stringify({model, messages, max_completion_tokens: 600, temperature: 0.3, stream: false, ...extra}),
+    });
+    // 429 is a rate limit; 402 is spent free credit. Both mean "not today", never "pay".
+    if (res.status === 429 || res.status === 402) return {limited: true};
+    if (!res.ok) return {failed: true};
+    const data = await res.json();
+    const choice = data.choices?.[0];
+    return choice?.finish_reason === 'stop' && validReply(choice.message?.content) ? {reply: choice.message.content.trim(), provider} : {failed: true};
+  };
+}
+const cerebras = compatible({provider: 'cerebras', key: 'CEREBRAS_API_KEY', url: 'https://api.cerebras.ai/v1/chat/completions',
+  model: 'gpt-oss-120b', cap: 30, extra: {reasoning_effort: 'low'}});
+const groq = compatible({provider: 'groq', key: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1/chat/completions',
+  model: 'openai/gpt-oss-20b', cap: 30, extra: {reasoning_effort: 'low', include_reasoning: false}});

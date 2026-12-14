@@ -552,6 +552,7 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 #workspace-preview[data-size=tablet] #workspace-preview-frame{max-width:642px}
 #workspace-edit-form{display:grid;gap:.4rem;margin-block-start:var(--gutter)}#workspace-edit-form label{font-weight:700}
 .edit-row{display:flex;flex-wrap:wrap;gap:8px}.edit-row input{flex:1 1 220px;min-width:0;min-height:44px}.edit-row button{min-height:44px}
+@media (max-width: 600px) { #workspace-edit-send { width: 100%; min-height: 48px; } }
 .hint{margin:0;color:var(--muted);font-size:.9rem}
 .version-of{display:block;color:var(--muted);overflow-wrap:anywhere}
 #workspace-preview-width{margin-block:0 .6rem;font-size:.82rem;color:var(--muted)}

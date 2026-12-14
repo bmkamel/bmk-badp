@@ -9,6 +9,7 @@ import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
+import {createActivityRecorder} from '../src/agent-activity.mjs';
 
 // Roles the owner has admitted after a qualification run (repository variable).
 // Unknown names are ignored; the core wave-1 roles are the default.
@@ -63,7 +64,10 @@ async function d1Infer(){
   openrouterApiKey:process.env.OPENROUTER_API_KEY,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
   localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
- return {infer,usage};
+ // The virtual office reads these records; writing them never affects the run.
+ const activity=createActivityRecorder({db,runId:process.env.GITHUB_RUN_ID??null,onError:()=>{}});
+ await activity.syncQualified(qualifiedRoles);
+ return {infer,usage,activity};
 }
 
 if(mode==='propose'){
@@ -75,7 +79,8 @@ if(mode==='propose'){
   ...discoverDashboardOpportunities({base,read}).map(o=>({title:o.title,requirement:o.requirement})),
   ...report.findings.filter(f=>isImplementationPath(f.path)).map(f=>({title:f.evidence,path:f.path})),
  ].slice(0,5);
- const {infer,usage}=await d1Infer();
+ const {infer:raw,usage,activity}=await d1Infer();
+ const infer=activity.wrapInfer(raw,{usage});
  const sources=await fetchSources();
  try{
   const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer,
@@ -87,8 +92,10 @@ if(mode==='propose'){
 }else if(mode==='qualify'){
  const wave=Number(inputs[0]);
  assert.ok([1,2,3,4].includes(wave),'wave must be 1-4');
- const {infer,usage}=await d1Infer();
- const result=await qualifyWave(wave,{infer});
+ const {infer:raw,usage,activity}=await d1Infer();
+ activity.setTask('Qualification, wave '+wave);
+ const result=await qualifyWave(wave,{infer:activity.wrapInfer(raw,{phase:'qualify',usage})});
+ await activity.recordQualification(result.results,qualifiedRoles);
  save({status:'qualified',summary:activationSummary(),...result,
   admitHint:'After review, add qualified roles to the BADP_QUALIFIED_ROLES repository variable.',usage});
 }else if(mode==='verify'){
@@ -103,8 +110,17 @@ if(mode==='propose'){
  const proposed=load(inputs[0]);const verified=load(inputs[1]);
  if(proposed.status!=='proposed'||verified.status!=='verified')save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
  else{
-  const {infer,usage}=await d1Infer();
-  try{save({status:'reviewed',contract:proposed.proposal.contract.id,evidence:verified.evidence,review:await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer}),usage:[...proposed.usage,...usage]});}
+  const {infer:raw,usage,activity}=await d1Infer();
+  const contract=proposed.proposal.contract;
+  activity.setTask(contract.title??contract.id);
+  const ok=verified.evidence?.accepted===true;
+  for(const role of ['quality-lead','scope-reviewer'])await activity.note({role,phase:'verify',state:ok?'done':'failed',task:contract.title??contract.id,
+   summary:ok?'Locked test failed on base, passed on the candidate, and the suite passed':'Independent verification did not accept the candidate'});
+  try{
+   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:activity.wrapInfer(raw,{phase:'review',usage})});
+   await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
+   save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,usage:[...proposed.usage,...usage]});
+  }
   catch(error){save({status:'stopped',reason:String(error.message).slice(0,120),usage});}
  }
 }

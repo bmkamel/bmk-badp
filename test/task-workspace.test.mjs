@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 import {taskWorkspace, taskStages} from '../preview/task-workspace.mjs';
 import {engineeringRoute} from '../preview/engineering.mjs';
 import {chatPage, chatScript} from '../preview/chat-page.mjs';
@@ -63,13 +63,10 @@ test('the task monitor API returns the workspace view for every record', async (
  const db = new DatabaseSync(':memory:');
  try {
   db.function('unixepoch', () => 100);
-  for (const n of ['0010_engineering_queue', '0011_engineering_controls', '0012_engineering_recipes', '0013_engineering_model_tasks', '0017_reusable_model_task_kinds'])
-   try { db.exec(readFileSync(new URL(`../db/${n}.sql`, import.meta.url), 'utf8')); } catch {}
-  const adapter = {prepare: sql => {
-   const safe = (fn, empty) => { try { return fn(); } catch { return empty; } };
-   return {first: () => safe(() => db.prepare(sql).get(), null), all: () => ({results: safe(() => db.prepare(sql).all(), [])}),
-    bind: (...p) => ({first: () => safe(() => db.prepare(sql).get(...p), null), all: () => ({results: safe(() => db.prepare(sql).all(...p), [])}), run: () => ({meta: db.prepare(sql).run(...p)})})};
-  }};
+  for (const n of readdirSync(new URL('../db/', import.meta.url)).filter(n => /^00(1[0-7]|19)_.+\.sql$/.test(n)).sort())
+   db.exec(readFileSync(new URL(`../db/${n}`, import.meta.url), 'utf8'));
+  const adapter = {prepare: sql => ({first: () => db.prepare(sql).get() ?? null, all: () => ({results: db.prepare(sql).all()}),
+   bind: (...p) => ({first: () => db.prepare(sql).get(...p) ?? null, all: () => ({results: db.prepare(sql).all(...p)}), run: () => ({meta: db.prepare(sql).run(...p)})})})};
   db.prepare("INSERT INTO engineering_queue(id,owner,kind,status,run_id,pr,merge_sha,evidence) VALUES ('t1','owner','dashboard-theme','verified','900',77,?,?)").run(sha, verifiedEvidence);
   const response = await engineeringRoute(new Request('https://badp.test/api/engineering'), {ENGINE_DB: adapter, GITHUB_ALLOWED_ID: 'owner'}, {});
   assert.equal(response.status, 200);
@@ -87,6 +84,25 @@ test('task cards label owner, stage, tests and preview in Arabic and English', (
   for (const w of words) assert.ok(page.includes(w) || chatScript.includes(w), `${lang}: ${w}`);
  }
  assert.match(chatScript, /task-facts/);
- assert.match(chatScript, /views\.get\(task\.id\)/);
+ assert.match(chatScript, /viewOf\(task\)/);
  assert.match(chatPage('en', 'dark'), /data-state="active"/);
+});
+
+test('review fixes: retries, inspected requests, older releases, unknown results and shared ids', () => {
+ const older = {id: 'old', kind: 'k', status: 'verified', merge_sha: sha, evidence: verifiedEvidence, requested_at: 1};
+ const newer = {...older, id: 'new', requested_at: 2};
+ const views = taskWorkspace({tasks: [older, newer,
+  {id: 'retry', kind: 'k', status: 'running', reason: 'workflow_failure', evidence: 'https://github.com/bmkamel/bmk-badp/actions/runs/7', requested_at: 0},
+  {id: 'skip', kind: 'k', status: 'verified', evidence: JSON.stringify({isolatedTests: {suite: 'skipped'}}), requested_at: 0},
+  {id: 'same', kind: 'k', status: 'verified', merge_sha: sha, evidence: verifiedEvidence, requested_at: 3}],
+  intake: [{id: 'done', command: 'x', status: 'inspected'}, {id: 'same', command: 'y', status: 'needs_scope'}]});
+ const pick = (id, source = 'task') => views.find(v => v.id === id && v.source === source);
+ assert.equal(pick('retry').tests.state, 'unverified', 'a retry in progress is not shown as failed');
+ assert.equal(pick('done', 'intake').stage.key, 'inspected');
+ assert.equal(pick('done', 'intake').stage.step, null);
+ assert.equal(pick('same').preview, 'https://badp-r1-preview.bmkamel.workers.dev/');
+ assert.equal(pick('new').preview, null, 'only the newest verified release links to the live host');
+ assert.equal(pick('new').deployment.state, 'verified');
+ assert.equal(pick('skip').tests.state, 'unverified');
+ assert.equal(pick('same', 'intake').stage.key, 'request');
 });

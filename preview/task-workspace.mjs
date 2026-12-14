@@ -9,7 +9,7 @@ const L = (en, ar) => Object.freeze({en, ar});
 export const taskStages = Object.freeze(['request', 'queued', 'build', 'review', 'deployed']);
 const stageNames = {
  request: L('Request', 'الطلب'), queued: L('Queued', 'في الانتظار'), build: L('Build and test', 'التنفيذ والاختبار'),
- review: L('Review and CI', 'المراجعة وCI'), deployed: L('Deployed', 'تم النشر'), blocked: L('Blocked', 'متعذرة'), paused: L('Paused', 'متوقفة'),
+ review: L('Review and CI', 'المراجعة وCI'), inspected: L('Inspected, no change needed', 'تم الفحص، لا تغيير مطلوب'), deployed: L('Deployed', 'تم النشر'), blocked: L('Blocked', 'متعذرة'), paused: L('Paused', 'متوقفة'),
 };
 const activeStatuses = new Set(['queued', 'running', 'paused', 'blocked', 'needs_scope']);
 const text = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
@@ -27,7 +27,7 @@ function ownerOf(id) {
 
 function stageOf(row) {
  let key;
- if (row.source === 'intake') key = row.status === 'inspected' ? 'queued' : row.status === 'paused' ? 'paused' : 'request';
+ if (row.source === 'intake') key = row.status === 'inspected' ? 'inspected' : row.status === 'paused' ? 'paused' : 'request';
  else if (row.status === 'verified') key = 'deployed';
  else if (row.status === 'blocked' || row.status === 'paused') key = row.status;
  else if (row.status === 'running') key = row.pr ? 'review' : 'build';
@@ -40,28 +40,33 @@ function testsOf(row, data, failureRun) {
  const recorded = data?.isolatedTests && typeof data.isolatedTests === 'object' ? data.isolatedTests : null;
  const items = recorded ? Object.entries(recorded).filter(([, v]) => typeof v === 'string').map(([name, result]) => Object.freeze({name: name.slice(0, 60), result: result.slice(0, 30)})) : [];
  if (items.length) {
-  const failed = items.some(i => !['passed', 'not-applicable'].includes(i.result));
-  return Object.freeze({state: failed ? 'failed' : 'passed', items, url: null});
+  // Only an explicit failure is a failure; any unknown wording stays unverified.
+  const state = items.some(i => i.result === 'failed') ? 'failed' : items.every(i => ['passed', 'not-applicable'].includes(i.result)) && items.some(i => i.result === 'passed') ? 'passed' : 'unverified';
+  return Object.freeze({state, items, url: null});
  }
  if (failureRun) return Object.freeze({state: 'failed', items, url: failureRun});
  return Object.freeze({state: 'unverified', items, url: null});
 }
 
 export function taskWorkspace({tasks = [], intake = [], paused = false} = {}) {
- const source = new Map([...(Array.isArray(tasks) ? tasks : []), ...(Array.isArray(intake) ? intake : [])].map(r => [r?.id, r]));
+ const source = new Map([...(Array.isArray(tasks) ? tasks : []).map(r => ['task:' + r?.id, r]), ...(Array.isArray(intake) ? intake : []).map(r => ['intake:' + r?.id, r])]);
+ let latestShown = false;
+ // Assignments arrive newest first, so only the newest verified deployment can still be what the host serves.
  return buildAssignments(tasks, intake, {paused}).map(a => {
-  const row = {...source.get(a.id), source: a.source};
+  const row = {...source.get(a.source + ':' + a.id), source: a.source};
   const data = parse(row.evidence);
-  const failureRun = row.status === 'blocked' || row.reason === 'workflow_failure' ? a.evidence.find(e => e.kind === 'run' && e.url === text(row.evidence, 200))?.url ?? null : null;
+  const failureRun = row.status === 'blocked' ? a.evidence.find(e => e.kind === 'run' && e.url === text(row.evidence, 200))?.url ?? null : null;
   const deployment = data?.deployment;
   const sha = typeof deployment?.sourceSha === 'string' && /^[a-f0-9]{40}$/u.test(deployment.sourceSha) ? deployment.sourceSha : null;
   const deployed = row.status === 'verified' && deployment?.status === 'verified' && deployment.healthEndpoint === liveHost + '/api/health' && sha !== null && (!row.merge_sha || row.merge_sha === sha);
+  const current = deployed && !latestShown;
+  if (deployed) latestShown = true;
   return Object.freeze({
    id: a.id, source: a.source, status: a.status, title: a.title, active: activeStatuses.has(a.status),
    owner: ownerOf(a.owner), next: a.next, stage: stageOf(row), tests: testsOf(row, data, failureRun),
    review: data?.independentReview?.status === 'passed' ? 'passed' : data?.independentReview?.status === 'failed' ? 'failed' : 'unverified',
-   deployment: Object.freeze({state: deployed ? 'verified' : 'unverified', sha: deployed ? sha : null}),
-   preview: deployed ? liveHost + '/' : null, evidence: a.evidence,
+   deployment: Object.freeze({state: deployed ? 'verified' : 'unverified', sha: deployed ? sha : null, current}),
+   preview: current ? liveHost + '/' : null, evidence: a.evidence,
   });
  });
 }

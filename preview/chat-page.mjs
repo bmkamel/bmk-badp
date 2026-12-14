@@ -307,8 +307,9 @@ function client() {
   function renderEngineering(data) {
     engineeringRecords=data;
     const {tasks,intake,usage,workspace=[]}=data;
-    const views=new Map(workspace.map(view=>[view.id,view]));
-    const isActive=task=>views.get(task.id)?.active??['queued','running','paused','blocked','needs_scope'].includes(task.status);
+    const views=new Map(workspace.map(view=>[view.source+':'+view.id,view]));
+    const viewOf=task=>views.get((typeof task.command==='string'?'intake:':'task:')+task.id);
+    const isActive=task=>viewOf(task)?.active??['queued','running','paused','blocked','needs_scope'].includes(task.status);
     const filter=$('engineering-filter').value;
     const query=$('engineering-search').value.trim().toLowerCase();
     const records=[...intake,...tasks].sort((a,b)=>Number(isActive(b))-Number(isActive(a)));
@@ -333,7 +334,7 @@ function client() {
       const title=task.command||({'theme-actions':t('Arabic theme controls','تعريب زر المظهر'),'language-names':t('Language names','أسماء اللغات'),'dashboard-data-freshness':t('Dashboard data freshness','حداثة بيانات اللوحة'),'dashboard-retry-visibility':t('Task retry visibility','إظهار محاولات المهام')}[task.kind])||(task.recipe==='dashboard-theme-selector'?t('Dashboard theme selector','اختيار مظهر اللوحة'):task.kind==='dashboard-theme'?t('Dashboard theme','مظهر اللوحة'):t('Composer keyboard shortcut','اختصار لوحة المفاتيح'));
       const stage=status[task.status]||({inspected:t('Inspected','تم الفحص'),needs_scope:t('Requires engineering review','تحتاج مراجعة النطاق')}[task.status]);
       line.append(node('span',title+' · '+stage+' '));
-      const view=views.get(task.id);
+      const view=viewOf(task);
       if(view){
         line.classList.add('task-card');
         if(view.active) line.dataset.active='true';
@@ -363,7 +364,8 @@ function client() {
           link.href=view.preview;link.target='_blank';link.rel='noopener noreferrer';
           if(view.deployment.sha) link.append(' ',node('small',view.deployment.sha.slice(0,7)));
           fact(t('Preview','المعاينة'),link,'verified');
-        } else fact(t('Preview','المعاينة'),view.active?t('Not available yet','غير متاحة بعد'):unverified,'unverified');
+        } else if(view.deployment.state==='verified') fact(t('Preview','المعاينة'),t('Replaced by a later release','استُبدلت بإصدار أحدث')+' · '+view.deployment.sha.slice(0,7));
+        else fact(t('Preview','المعاينة'),view.active?t('Not available yet','غير متاحة بعد'):unverified,'unverified');
         if(view.next?.[lang]) fact(t('Next','التالي'),view.next[lang]);
         line.append(facts);
       }

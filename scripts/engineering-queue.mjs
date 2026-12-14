@@ -6,7 +6,8 @@ import {discoverDashboardRecipe, path as dashboardPath, source, transform} from 
 import {candidate, generate, hasGap, research, targets} from './locale-engineering.mjs';
 import {dashboardTaskContract,eligibleDashboardTasks,generateDashboardCandidate,deterministicDashboardCandidate,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {authorizeDashboardTask,validateDashboardAuthorization} from '../src/engineering-authorization.mjs';
-import {waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
+import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
+import {previewRuntimePaths} from '../src/workspace-preview-release.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
 import {requiresCompanyDirector,validateCompanyApproval} from '../src/company-release-manager.mjs';
@@ -329,6 +330,15 @@ if (mode === 'prepare') {
       await waitForPullRequestWorkflow({
         commitSha:record.head.sha, repository, branch:record.head.ref,
         workflowRunsForCommit:sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100'),
+        pause:delay,
+      });
+      // A queue PR that touches the private preview also waits for the
+      // independent workspace preview director to approve this exact head.
+      if(paths.some(p=>previewRuntimePaths.includes(p))) await waitForPullRequestWorkflow({
+        commitSha:record.head.sha, repository, branch:record.head.ref, maxAttempts:60, interval:10000,
+        workflow:trustedPullRequestWorkflows.workspacePreview,
+        workflowRunsForCommit:sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100'),
+        jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),
         pause:delay,
       });
       // CI may take time: recheck authority immediately before merging.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {waitForPullRequestCheck,waitForPullRequestWorkflow} from '../src/pull-request-gate.mjs';
+import {waitForPullRequestCheck,waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
 
 const sha='a'.repeat(40);
 
@@ -45,4 +45,17 @@ test('publication gate refuses approval-required, failed, unrelated or supersede
   await assert.rejects(gate([{...workflow,...change}]),/required_check_timeout/);
  }
  await assert.rejects(gate([workflow,{...workflow,run_attempt:3,status:'in_progress',conclusion:null}]),/required_check_timeout/);
+});
+
+test('a queue merge that touches the preview also waits for the workspace director job to succeed',async()=>{
+ const preview={...workflow,name:'BADP Workspace Preview Release',path:'.github/workflows/workspace-preview-release.yml'};
+ const wait=(runs,jobs)=>waitForPullRequestWorkflow({commitSha:sha,repository:repo,branch,maxAttempts:1,workflow:trustedPullRequestWorkflows.workspacePreview,
+  workflowRunsForCommit:async()=>({workflow_runs:runs}),jobsForRun:async()=>({jobs})});
+ const approved=[{name:'independent-qa',status:'completed',conclusion:'success'},{name:'director-approval',status:'completed',conclusion:'success'}];
+ assert.equal((await wait([preview],approved)).name,'BADP Workspace Preview Release');
+ await assert.rejects(wait([preview],[{...approved[1],conclusion:'skipped'}]),/required_review_missing/,'a skipped director never counts');
+ await assert.rejects(wait([preview],[]),/required_review_missing/);
+ await assert.rejects(wait([workflow],approved),/required_check_timeout/,'CI cannot stand in for the preview review');
+ await assert.rejects(waitForPullRequestWorkflow({commitSha:sha,repository:repo,branch,workflow:{name:'BADP CI',path:'.github/workflows/ci.yml'},workflowRunsForCommit:async()=>({})}),/invalid_check_gate/,'only the frozen trusted workflows are accepted');
+ await assert.rejects(waitForPullRequestWorkflow({commitSha:sha,repository:repo,branch,workflow:trustedPullRequestWorkflows.workspacePreview,workflowRunsForCommit:async()=>({})}),/invalid_check_gate/,'the director job must be checked');
 });

@@ -38,6 +38,13 @@ export function hasAdaptivePreviewHeight(source){
  return after.length===2&&previewHeightCss.test(after[1].split('\n')[0]);
 }
 
+export const editSendAnchor='.edit-row{display:flex;flex-wrap:wrap;gap:8px}.edit-row input{flex:1 1 220px;min-width:0;min-height:44px}.edit-row button{min-height:44px}';
+const editSendCss=/^@media \(max-width: (?:4[89][0-9]|5[0-9]{2}|6[0-3][0-9]|640)px\) \{ #workspace-edit-send \{ width: 100%; min-height: (?:4[8-9]|5[0-6])px; \} \}$/;
+export function hasMobileEditSend(source){
+ const after=source.split(editSendAnchor+'\n');
+ return after.length===2&&editSendCss.test(after[1].split('\n')[0]);
+}
+
 const contracts=Object.freeze({
  'dashboard-task-cards':Object.freeze({
   requirement:'task-cards',priority:0,
@@ -62,6 +69,12 @@ const contracts=Object.freeze({
   files:Object.freeze(['preview/chat-page.mjs']),
   goal:'Make the task history links easier to tap on phones; leave desktop and card text unchanged. Add exactly one CSS line under the supplied anchor, with this exact syntax: @media (max-width: Npx) { #engineering-history a { display: inline-flex; align-items: center; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 44 to 52. Keep the anchor verbatim in find, and the anchor followed by a newline and the single media rule in replace.',
   checks:Object.freeze([['preview/chat-page.mjs',hasMobileTaskLinks]]),
+ }),
+ 'dashboard-mobile-edit-send':Object.freeze({
+  requirement:'mobile-edit-send',priority:7,
+  files:Object.freeze(['preview/chat-page.mjs']),
+  goal:'Make the "Save as new version" button in the preview edit form easier to tap on phones, leaving desktop unchanged. Append exactly one CSS line after the supplied .edit-row anchor, with this exact syntax: @media (max-width: Npx) { #workspace-edit-send { width: 100%; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 48 to 56. Copy the anchor verbatim into find, and supply the anchor plus one newline plus the single media rule in replace.',
+  checks:Object.freeze([['preview/chat-page.mjs',hasMobileEditSend]]),
  }),
  'dashboard-preview-adaptive-height':Object.freeze({
   requirement:'preview-adaptive-height',priority:6,files:Object.freeze(['preview/chat-page.mjs']),
@@ -128,6 +141,11 @@ function applyPatches(kind,sources,patches){
      !taskLinksCss.test(patch.replace.slice(taskLinksAnchor.length+1))||
      /[\r\n]/.test(patch.replace.slice(taskLinksAnchor.length+1))||
      hasMobileTaskLinks(source??'')))throw Error('invalid_dashboard_patch');
+  if(kind==='dashboard-mobile-edit-send' &&
+    (patch.find!==editSendAnchor||!patch.replace.startsWith(editSendAnchor+'\n')||
+     !editSendCss.test(patch.replace.slice(editSendAnchor.length+1))||
+     /[\r\n]/.test(patch.replace.slice(editSendAnchor.length+1))||
+     hasMobileEditSend(source??'')))throw Error('invalid_dashboard_patch');
   if(kind==='dashboard-preview-adaptive-height' &&
     (patch.find!==previewHeightAnchor||!patch.replace.startsWith(previewHeightAnchor+'\n')||
      !previewHeightCss.test(patch.replace.slice(previewHeightAnchor.length+1))||
@@ -193,6 +211,7 @@ const contextAnchors=Object.freeze({
  'dashboard-mobile-send-affordance':Object.freeze({'preview/chat-page.mjs':[mobileSendAnchor]}),
  'dashboard-mobile-task-links':Object.freeze({'preview/chat-page.mjs':[taskLinksAnchor]}),
  'dashboard-preview-adaptive-height':Object.freeze({'preview/chat-page.mjs':[previewHeightAnchor]}),
+ 'dashboard-mobile-edit-send':Object.freeze({'preview/chat-page.mjs':[editSendAnchor]}),
  'dashboard-composer-hint-contrast':Object.freeze({'preview/chat-page.mjs':[composerHintAnchor]}),
  'dashboard-task-cards':Object.freeze({'preview/chat-page.mjs':[taskCardsAnchor]}),
  'dashboard-data-freshness':Object.freeze({

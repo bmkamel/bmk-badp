@@ -17,6 +17,13 @@ export function directorCapacityAvailable(kind,routing={}){
 }
 
 
+// A local generation failure before implementation is recoverable on a later
+// eligible cycle. Validation, QA and publication failures remain hard holds.
+export function localGenerationBlock({localProfile,localResult,implementResult,qaResult,releaseResult}={}){
+ return ['auto','qwen-coder-1.5b','qwen-coder-7b'].includes(localProfile)&&localResult==='failure'&&implementResult==='skipped'&&qaResult==='skipped'&&releaseResult==='skipped';
+}
+export const triedKindsSql="SELECT kind FROM director_assignments WHERE base_sha=? AND NOT(status='blocked' AND pr IS NULL AND (reason LIKE 'all_routes_unavailable:%' OR reason LIKE 'local_generation_failed:%') AND updated_at<=unixepoch()-900)";
+
 // Direct self-development. The BADP director assigns one bounded task per run
 // from current repository evidence, without the legacy engineering queue.
 // Each stage has its own owner from the existing roster, runs in its own job,

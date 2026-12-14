@@ -38,3 +38,50 @@ test('a queue PR that only adds one CSS media rule is reviewed without a new tes
   diff(css)+"-removed line\n",diff(css)+"+"+css+"\n",diff(css).replaceAll('preview/chat-page.mjs','preview/chat.mjs')])
   await assert.rejects(reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch,infer:async()=>assert.fail('reached model')}),/review_scope/);
 });
+
+test('the API director never shares provider or model family with the implementer, and holds when none is left',async()=>{
+ const {implementerOf,independentReviewers,reviewerRoutes,badpEngineeringBot}=await import('../src/workspace-preview-release.mjs');
+ const body=route=>'Direct director assignment x.\n\n- Implementation: frontend-engineer via free route '+route+'; attempts: '+route+':accepted.\n';
+ const branch='badp/engineering-'+'1'.repeat(8)+'-1111-1111-1111-'+'1'.repeat(12);
+ assert.equal(implementerOf({author:badpEngineeringBot,branch,body:body('cerebras')}),'cerebras');
+ assert.equal(implementerOf({author:'bmkamel',branch:'claude/x',body:''}),null,'a person wrote it');
+ for(const bad of [{author:'someone',branch,body:body('cerebras')},{author:badpEngineeringBot,branch,body:'no route'},{author:badpEngineeringBot,branch,body:body('paid-route')},{author:badpEngineeringBot,branch:'claude/x',body:''}])
+  assert.throws(()=>implementerOf(bad),/implementer_unknown/);
+ assert.deepEqual(independentReviewers('cerebras').map(r=>r.provider),['workers-ai'],'not Cerebras, not gpt-oss');
+ assert.deepEqual(independentReviewers('groq').map(r=>r.provider),['cerebras','workers-ai']);
+ assert.deepEqual(independentReviewers('workers-ai').map(r=>r.provider),['cerebras','groq']);
+ assert.deepEqual(independentReviewers('openrouter-free'),[],'unknown model family: held');
+ assert.equal(independentReviewers(null).length,reviewerRoutes.length);
+ for(const implementer of ['cerebras','groq','workers-ai'])for(const r of independentReviewers(implementer))assert.notEqual(r.provider,implementer);
+ const approve=async()=> '{"verdict":"approve"}';
+ const gemma=reviewerRoutes.find(r=>r.provider==='workers-ai'),qwen=reviewerRoutes.find(r=>r.provider==='cerebras');
+ const result=await reviewWorkspacePreview({...context,infer:approve,reviewer:gemma,implementer:'cerebras'});
+ assert.deepEqual(result.reviewer,{provider:'workers-ai',model:gemma.model,family:'gemma'});
+ assert.equal(result.implementer,'cerebras');assert.equal(result.decision,'approve');
+ await assert.rejects(reviewWorkspacePreview({...context,infer:approve,reviewer:qwen,implementer:'cerebras'}),/not_independent/,'same provider');
+ await assert.rejects(reviewWorkspacePreview({...context,infer:approve,reviewer:{...gemma},implementer:'cerebras'}),/not_independent/,'only the listed routes');
+ await assert.rejects(reviewWorkspacePreview({...context,infer:approve,reviewer:gemma}),/not_independent/,'the implementer must be known');
+ let seen;await reviewWorkspacePreview({...context,infer:async({messages})=>{seen=messages;return '{"verdict":"approve"}';},reviewer:gemma,implementer:'cerebras'});
+ assert.equal(JSON.parse(seen[1].content).change,context.patch,'the reviewer sees the exact diff');
+});
+
+test('a single plain CSS rule with a theme variable is in scope; anything else still needs a test',async()=>{
+ const approve=async()=> '{"verdict":"approve"}';
+ const diff=line=>"diff --git a/preview/chat-page.mjs b/preview/chat-page.mjs\nindex 1..2 100644\n--- a/preview/chat-page.mjs\n+++ b/preview/chat-page.mjs\n@@ -532,0 +533 @@\n+"+line+"\n";
+ const rule='#allow-ai { inline-size: 24px; block-size: 24px; accent-color: var(--accent); }';
+ assert.equal((await reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(rule),infer:approve})).decision,'approve');
+ for(const bad of [rule.replace('var(--accent)','var(--accent) url(x)'),rule.replace('var(--accent)','expression(alert(1))'),rule+' #send { display: none; }','#allow-ai { background: url(https://x) }'])
+  await assert.rejects(reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(bad),infer:async()=>assert.fail('reached model')}),/review_scope/,bad);
+});
+
+test('the gate job runs the reviewer from the base revision with model keys only',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const wf=readFileSync(new URL('../.github/workflows/workspace-preview-release.yml',import.meta.url),'utf8');
+ const job=wf.slice(wf.indexOf('  director-approval:'));
+ assert.match(job,/git worktree add --detach "\$RUNNER_TEMP\/trusted-director" "\$REVIEW_BASE"/);
+ assert.match(job,/node "\$RUNNER_TEMP\/trusted-director\/scripts\/workspace-preview-api-director\.mjs"/);
+ assert.deepEqual([...job.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort(),['CEREBRAS_API_KEY','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY']);
+ assert.ok(!/open-weight-cpu-run/.test(job),'no memory-bound local model');
+ assert.match(wf,/^permissions:\n  contents: read$/m);
+ assert.ok(!/\$\{\{ github\.event\.pull_request\.body \}\}[^\n]*\n[^\n]*run:/.test(job)&&/REVIEW_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/.test(job),'the body only reaches the script as an environment value');
+});

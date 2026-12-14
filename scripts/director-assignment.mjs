@@ -138,7 +138,8 @@ if(stage==='assign'){
  const workspace=trustedPullRequestWorkflows.workspacePreview;
  const director=()=>waitForPullRequestWorkflow({commitSha:commit.sha,repository,branch:plan.branch,maxAttempts:60,interval:15000,
   workflow:workspace,workflowRunsForCommit:runs,jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),pause:delay});
- if(plan.allowedFiles.some(p=>previewRuntimePaths.includes(p)))try{await director();}catch(error){
+ let review=null;
+ if(plan.allowedFiles.some(p=>previewRuntimePaths.includes(p)))try{review=await director();}catch(error){
   if(error?.message!=='required_check_failed')throw error;
   // Same trust filter as the gate: this repository's own pull_request run.
   const trusted=r=>r?.name===workspace.name&&r.path===workspace.path&&r.event==='pull_request'&&r.head_sha===commit.sha&&r.head_branch===plan.branch&&
@@ -158,7 +159,7 @@ if(stage==='assign'){
   let started=false;
   for(let i=0;i<30&&!started;i++){await delay(10000);started=((await latest())?.run_attempt??1)>1;}
   if(!started)throw error;
-  await director();
+  review=await director();
  }
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'base changed during review');
  const record=await github('/pulls/'+pr.number);
@@ -177,7 +178,7 @@ if(stage==='assign'){
  }
  assert.ok(live,'deployed revision not verified');
  const evidence={assignment:plan.id,kind:plan.kind,roles:plan.roles,pr:pr.number,mergeSha:merged,provider:candidate.provider,attempts:candidate.attempts,
-  qaDigest:process.env.QA_DIGEST,run:runUrl,deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
+  qaDigest:process.env.QA_DIGEST,run:runUrl,review:review&&{workflow:review.name,run:'https://github.com/'+repository+'/actions/runs/'+review.runId,attempt:review.runAttempt},deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
  await advance(plan.id,'deployed',assignmentRoles.release,{evidence:JSON.stringify(evidence)});
  summary('Deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified at https://badp-r1-preview.bmkamel.workers.dev/api/health');
  // The deploy above was dispatched by the workflow token, which may not start

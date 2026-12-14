@@ -257,6 +257,7 @@ export function materializeDashboardCandidate(kind,sources,proposal){
  // Reviewed transformations for the two exact, low-risk dashboard contracts.
  // No provider calls, no credentials, no changes outside the existing verifier.
 export function deterministicDashboardCandidate(kind,sources){
+ if(kind===officeEvidenceKind){const proposal=officeEvidenceProposal(sources?.[officeEvidencePath]);return proposal?{proposal,provider:'BADP-reviewed-transform',result:materializeDashboardCandidate(kind,sources,proposal)}:null;}
  const apiPath='preview/engineering.mjs',uiPath='preview/chat-page.mjs';
  const api=sources?.[apiPath],ui=sources?.[uiPath];
  const contract=dashboardTaskContract(kind);

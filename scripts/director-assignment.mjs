@@ -81,14 +81,13 @@ async function assertOperating(){
 if(stage==='assign'){
  if((await github('/commits/main')).sha!==base){summary('Director: superseded revision, nothing assigned.');process.exit(0);}
  await assertOperating();
- const batch=await runBatch(query,{base,run});
+ // Discovery is independent of the role-check batch; both can use the same read-only revision.
+ const [batch,sources]=await Promise.all([runBatch(query,{base,run}),discoverSources()]);
  const failed=batch.filter(item=>item.state==='failed');
  summary('Parallel verification at '+base+' · '+batch.length+' suites, '+failed.length+' failed');
  for(const item of batch)summary(item.role_id+' · '+item.summary);
- if(failed.length)throw Error('team_verification_failed');
  await assertOperating();
  await start('public-researcher','research','BADP discovery');
- const sources=await discoverSources();
  const {goals,opportunities}=compare({sources,read:show,base,inventory:discoverDashboardOpportunities({base,read:show})});
  const charter=show('docs/operating-charter.md');
  const active=await query("SELECT id,kind,status,stage_owner FROM director_assignments WHERE status NOT IN ('deployed','blocked') AND created_at>unixepoch()-?",activeAssignmentSeconds);
@@ -103,8 +102,13 @@ if(stage==='assign'){
  goals.browserBaselines=recordBrowserBaseline(proposals,{base,run,verified:process.env.BROWSER_VERIFIED_SHA});
  summary('Generated view benchmarks verified at '+base+': '+goals.browserBaselines);
  goals.staffing=await departmentReview({query,base,read:show,activity,proposals});
+ goals.teamChecks={checked:batch.length,failed:failed.map(item=>item.role_id)};
  await persist(query,{proposals,sources,goals,base,run});
- if(goals.staffing.outcomes.some(o=>!o.passed)){await outcome('blocked');throw Error('specialist_check_failed');}
+ if(failed.length||goals.staffing.outcomes.some(o=>!o.passed)){
+  await outcome('blocked');
+  await activity('public-researcher','research','BADP discovery','Research recorded; engineering held by failed independent checks');
+  throw Error(failed.length?'team_verification_failed':'specialist_check_failed');
+ }
  assert.equal((await github('/commits/main')).sha,base,'superseded during intake review');
  const inspected=await inspectRoutine(query,run,goals.verifiedKinds,proposals.length);
  if(inspected)await activity('company-director','plan','Office intake','Reviewed '+inspected+' coordination requests without changing execution permissions');
@@ -114,7 +118,12 @@ if(stage==='assign'){
  const report='Research cycle '+run+': '+available+' sources, '+proposals.length+' gaps, '+proposals.filter(p=>p.decision==='qualification_required').length+' awaiting qualification';
  summary(report);
  await activity('public-researcher','research','BADP discovery',report,available?'done':'failed');
- if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
+ if(process.env.RELEASE_WINDOW_OPEN!=='true'){
+  await outcome(available?'research-only':'blocked');
+  summary('Director: research recorded while the release window is closed; no assignment or publication.');
+  process.exit(0);
+ }
+  if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
  const approved=opportunities.filter(o=>proposals.some(p=>p.gap===o.requirement&&p.decision==='approved'));
  const requested=requests.map(r=>approved.find(o=>o.requirement===r.requirement)).find(Boolean);
  const plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds}):null;
@@ -283,12 +292,12 @@ if(stage==='assign'){
  }catch(error){summary('Next cycle not dispatched ('+String(error?.message??error).slice(0,120)+'); the schedule will start it.');}
 }else if(stage==='pace'){
  // Every run, whatever started it (self-dispatch, deploy, schedule), passes the
- // same hourly release cap before any research or assignment. The database
+ // same hourly release cap before implementation admission. Research continues. The database
  // clock is used for both sides of the window.
  const [clock]=await query('SELECT unixepoch() AS now');
  const deployedAt=(await query("SELECT updated_at FROM director_assignments WHERE status='deployed' AND updated_at>unixepoch()-3600")).map(r=>Number(r.updated_at));
  const next=nextCyclePlan({deployedAt,now:Number(clock.now)});
- if(next.waitSeconds>0)summary('Director: hourly release cap reached ('+next.recent+' in the last hour); next window in '+next.waitSeconds+'s, the schedule resumes it.');
+ if(next.waitSeconds>0)summary('Director: hourly release cap reached ('+next.recent+' in the last hour); next window in '+next.waitSeconds+'s, research continues; the schedule resumes implementation.');
  output('open',next.waitSeconds>0?'false':'true');
 }else if(stage==='block'){
  if(!existsSync(files.plan))process.exit(0);

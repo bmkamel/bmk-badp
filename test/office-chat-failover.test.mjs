@@ -90,5 +90,90 @@ test('Workers AI has its own small daily cap and nothing is invented when every 
 test('the preview Worker gets the Workers AI binding without any new secret', () => {
   const deploy = readFileSync(new URL('../.github/workflows/preview-deploy.yml', import.meta.url), 'utf8');
   assert.match(deploy, /\{type:"ai", name:"AI"\}/);
-  assert.doesNotMatch(deploy, /CEREBRAS_API_KEY|GROQ_API_KEY|CLOUDFLARE_WORKERS_AI_TOKEN/);
+  assert.doesNotMatch(deploy, /CLOUDFLARE_WORKERS_AI_TOKEN/);
+});
+
+// Owner-approved: Cerebras and Groq join the failover, keys only from Worker secrets.
+function full(responders) {
+  const f = setup(responders.openrouter ?? (() => new Response('down', {status: 502})));
+  f.env.CEREBRAS_API_KEY = 'cerebras-test';
+  f.env.GROQ_API_KEY = 'groq-test';
+  f.env.BADP_GROQ_FREE_VERIFIED = 'true';
+  const calls = [];
+  f.fetcher = async (target, init) => {
+    const body = JSON.parse(init.body);
+    const name = target.includes('cerebras') ? 'cerebras' : target.includes('groq') ? 'groq' : 'openrouter';
+    calls.push(name);
+    assert.equal(body.tools, undefined);
+    assert.equal(body.messages.at(-1).content, payload.message);
+    if (name === 'cerebras') assert.equal(init.headers.Authorization, 'Bearer cerebras-test');
+    if (name === 'groq') assert.equal(init.headers.Authorization, 'Bearer groq-test');
+    return (responders[name] ?? (() => new Response('down', {status: 503})))(body);
+  };
+  return {...f, calls};
+}
+const answer = text => () => Response.json({choices: [{finish_reason: 'stop', message: {content: text}}]});
+
+test('Cerebras answers first, then Groq, then OpenRouter, then Workers AI', async () => {
+  let f = full({cerebras: answer('From Cerebras.')});
+  let r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.deepEqual(await r.json(), {roleId: 'browser-qa', reply: 'From Cerebras.', provider: 'cerebras'});
+  assert.deepEqual(f.calls, ['cerebras']);
+  f = full({groq: answer('From Groq.')});
+  r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.deepEqual(await r.json(), {roleId: 'browser-qa', reply: 'From Groq.', provider: 'groq'});
+  assert.deepEqual(f.calls, ['cerebras', 'groq']);
+  f = full({cerebras: () => new Response('trial credit used', {status: 402}), groq: () => new Response('slow down', {status: 429}), openrouter: ok});
+  r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal((await r.json()).provider, 'openrouter-free');
+  f = full({});
+  r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal((await r.json()).provider, 'workers-ai');
+  assert.deepEqual(f.calls, ['cerebras', 'groq', 'openrouter']);
+});
+
+test('a truncated reply is not used, a long complete reply is', async () => {
+  const f = full({cerebras: () => Response.json({choices: [{finish_reason: 'length', message: {content: 'cut'}}]}), groq: answer('ن'.repeat(2500))});
+  const r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  const body = await r.json();
+  assert.equal(body.provider, 'groq');
+  assert.equal(body.reply.length, 2500);
+});
+
+test('each new provider keeps its own small daily chat cap', async () => {
+  const f = full({cerebras: answer('ok')});
+  for (let i = 0; i < 30; i++) await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal(f.calls.filter(c => c === 'cerebras').length, 30);
+  await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal(f.calls.filter(c => c === 'cerebras').length, 30, 'the 31st chat skips Cerebras');
+  assert.equal(f.calls[30], 'groq', 'it moves on to Groq');
+  assert.equal(f.sql.prepare("SELECT count(*) AS n FROM ai_daily_budget WHERE provider IN ('cerebras','groq')").get().n, 0, 'chat leaves the engine rows alone');
+});
+
+test('provider keys reach the Worker only as secrets copied from GitHub secrets', () => {
+  const deploy = readFileSync(new URL('../.github/workflows/preview-deploy.yml', import.meta.url), 'utf8');
+  for (const key of ['CEREBRAS_API_KEY', 'GROQ_API_KEY']) {
+    assert.match(deploy, new RegExp(key + ': \\$\\{\\{ secrets\\.' + key + ' \\}\\}'));
+    assert.match(deploy, new RegExp('\\{type:"secret_text", name:"' + key + '", text:env\\.' + key + '\\}'));
+  }
+  assert.doesNotMatch(deploy, /CLOUDFLARE_WORKERS_AI_TOKEN/);
+});
+
+test('Groq is used only with the free-plan flag; Cerebras alone is enough to chat', async () => {
+  const f = full({groq: answer('From Groq.')});
+  delete f.env.BADP_GROQ_FREE_VERIFIED;
+  delete f.env.AI;
+  const r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal(r.status, 503);
+  assert.ok(!f.calls.includes('groq'), 'an unverified Groq key is never called');
+  const only = full({cerebras: answer('Only Cerebras.')});
+  delete only.env.OPENROUTER_API_KEY; delete only.env.AI; delete only.env.GROQ_API_KEY;
+  assert.equal((await (await officeChatRoute(request(payload), only.env, {}, only.fetcher)).json()).reply, 'Only Cerebras.');
+});
+
+test('a long earlier reply never blocks the next turn', async () => {
+  const f = full({cerebras: answer('ok')});
+  const long = {...payload, history: [{role: 'user', content: 'first'}, {role: 'assistant', content: 'ن'.repeat(5000) + ' a risk-based plan'}]};
+  const r = await officeChatRoute(request(long), f.env, {}, f.fetcher);
+  assert.equal(r.status, 200);
 });

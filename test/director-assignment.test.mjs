@@ -73,8 +73,8 @@ test('release waits for BADP CI and the independent workspace director on the ex
  const next=script.indexOf("/actions/workflows/director-assignments.yml/dispatches");
  assert.ok(deployed>0&&next>deployed,'the next cycle starts only after a verified deploy');
  assert.match(workflow,/cancel-in-progress: false/,'the next cycle queues instead of cancelling this one');
- assert.match(script,/recent>=nextCycleHourlyCap/,'the direct chain is capped per hour');
- const tail=script.slice(next-400,next+400);
+ assert.match(script,/nextCyclePlan\(\{deployedAt,now:/,'the direct chain is capped per hour');
+ const tail=script.slice(next-1000,next+400);
  assert.match(tail,/try\{[\s\S]*catch\(error\)\{summary\(/,'a refused dispatch never fails a verified release');
 });
 
@@ -113,4 +113,17 @@ test('the release reruns the workspace director once only when its runner lacked
  const script=read('scripts/director-assignment.mjs');
  assert.match(script,/if\(error\?\.message!=='required_check_failed'\)throw error;/);
  assert.match(script,/if\(!retried\)throw error;/);
+});
+
+test('at the hourly cap the next cycle is paced, not dropped; a long wait is left to the schedule',async()=>{
+ const {nextCyclePlan,nextCycleHourlyCap,nextCycleMaxWaitSeconds}=await import('../src/director-assignment.mjs');
+ const now=100000;
+ assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200],now}),{dispatch:true,waitSeconds:0,recent:2});
+ const capped=nextCyclePlan({deployedAt:[now-100,now-200,now-3000],now});
+ assert.equal(capped.dispatch,true);assert.equal(capped.waitSeconds,605,'waits until the oldest counted release leaves the hour');
+ const far=nextCyclePlan({deployedAt:[now-60,now-120,now-180],now});
+ assert.equal(far.dispatch,false);assert.ok(far.waitSeconds>nextCycleMaxWaitSeconds);
+ assert.equal(nextCyclePlan({deployedAt:[now-4000,now-5000,now-6000],now}).waitSeconds,0,'old releases do not count');
+ assert.equal(nextCycleHourlyCap,3);
+ assert.match(workflow,/cron: '11,41 \* \* \* \*'/,'the schedule is a 30-minute safety net');
 });

@@ -9,7 +9,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCycleHourlyCap,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -270,11 +270,16 @@ if(stage==='assign'){
  // the workflow_run trigger, so the director queues its own next cycle. A second
  // pending run collapses into one (same concurrency group); the assign job still
  // honours BADP_ENGINEERING_PAUSED and idles when no authorized task is left.
- // At most nextCycleHourlyCap releases per hour chain directly; the cron picks up after.
+ // At most nextCycleHourlyCap releases per hour chain directly. At the cap the
+ // release waits (bounded) for the window to free instead of ending the chain.
  try{
-  const recent=(await query("SELECT COUNT(*) AS n FROM director_assignments WHERE status='deployed' AND updated_at>unixepoch()-3600"))[0]?.n??0;
-  if(recent>=nextCycleHourlyCap)summary('Next cycle left to the schedule: '+recent+' releases in the last hour.');
-  else{await github('/actions/workflows/director-assignments.yml/dispatches','POST',{ref:'main'});summary('Next director cycle dispatched.');}
+  const deployedAt=(await query("SELECT updated_at FROM director_assignments WHERE status='deployed' AND updated_at>unixepoch()-3600")).map(r=>Number(r.updated_at));
+  const next=nextCyclePlan({deployedAt,now:Math.floor(Date.now()/1000)});
+  if(!next.dispatch)summary('Next cycle left to the schedule: '+next.recent+' releases in the last hour, window frees in '+next.waitSeconds+'s.');
+  else{
+   if(next.waitSeconds>0){summary('Hourly release cap reached ('+next.recent+'); pacing the next cycle by '+next.waitSeconds+'s.');await delay(next.waitSeconds*1000);}
+   await github('/actions/workflows/director-assignments.yml/dispatches','POST',{ref:'main'});summary('Next director cycle dispatched.');
+  }
  }catch(error){summary('Next cycle not dispatched ('+String(error?.message??error).slice(0,120)+'); the schedule will start it.');}
 }else if(stage==='block'){
  if(!existsSync(files.plan))process.exit(0);

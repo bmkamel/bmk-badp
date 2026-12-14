@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {researchShadowPlans,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
-import {proposeCandidate,reviewProposal,independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
 const qualified=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
@@ -120,4 +120,10 @@ test('automated review excludes the implementer provider and model family and ho
  await assert.rejects(()=>reviewProposal({proposal,evidence,requireIndependent:true,infer:async()=>({...stage,content:'{"verdict":"approve","reasons":["checked"]}'})}),/independent_reviewer_mismatch/);
  const unknown={...proposal,stages:[{route:'openrouter-free',provider:'openrouter-free',model:'openrouter/free'}]};
  await assert.rejects(()=>reviewProposal({proposal:unknown,evidence:{...evidence,proposalDigest:sha256(JSON.stringify(unknown))},requireIndependent:true,infer:async()=>{throw Error('must not call');}}),/independent_reviewer_unavailable/);
+});
+
+test('scheduled coding avoids spending quota on candidates that cannot be independently reviewed',()=>{
+ assert.deepEqual(shadowImplementationRoutes(['groq-20b','cerebras-120b','openrouter-free']),[]);
+ assert.deepEqual(shadowImplementationRoutes(['groq-20b','workers-ai-gemma','openrouter-free']),['groq-20b','workers-ai-gemma']);
+ assert.deepEqual(shadowImplementationRoutes(['local-qwen-7b','cerebras-qwen']),[]);
 });

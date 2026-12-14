@@ -1,3 +1,4 @@
+import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
 import {admissions} from './roster.mjs';
 import {compare,discoverSources,decisions,persist} from '../src/research-cycle.mjs';
 import assert from 'node:assert/strict';
@@ -88,8 +89,13 @@ if(stage==='assign'){
  const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE (status='running' AND lease_until>unixepoch()) OR (status IN ('queued','running') AND pr IS NOT NULL)")).map(r=>r.kind);
  const tried=(await query("SELECT kind FROM director_assignments WHERE base_sha=? AND NOT(status='blocked' AND pr IS NULL AND reason LIKE 'all_routes_unavailable:%' AND updated_at<=unixepoch()-900)",base)).map(r=>r.kind);
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
+ goals.verifiedKinds=await verifyOpenKinds(query,show);
  const proposals=decisions({opportunities,charter,base,openKinds});
  await persist(query,{proposals,sources,goals,base,run});
+ assert.equal((await github('/commits/main')).sha,base,'superseded during intake review');
+ const inspected=await inspectRoutine(query,run,goals.verifiedKinds,proposals.length);
+ if(inspected)await activity('company-director','plan','Office intake','Reviewed '+inspected+' coordination requests without changing execution permissions');
+ summary('Office review: '+inspected+' routine requests inspected, '+goals.verifiedKinds.length+' previously blocked contracts satisfied at '+base);
  const available=sources.filter(s=>!s.unavailable).length;
  const report='Research cycle '+run+': '+available+' sources, '+proposals.length+' gaps, '+proposals.filter(p=>p.decision==='qualification_required').length+' awaiting qualification';
  summary(report);

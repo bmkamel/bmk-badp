@@ -8,7 +8,7 @@ const liveHost = 'https://badp-r1-preview.bmkamel.workers.dev';
 const L = (en, ar) => Object.freeze({en, ar});
 export const taskStages = Object.freeze(['request', 'queued', 'build', 'review', 'deployed']);
 const stageNames = {
- request: L('Request', 'الطلب'), queued: L('Queued', 'في الانتظار'), build: L('Build and test', 'التنفيذ والاختبار'),
+ historical:L('Past attempt','محاولة سابقة'),transferred:L('Transferred','أُحيلت للمدير'),request: L('Request', 'الطلب'), queued: L('Queued', 'في الانتظار'), build: L('Build and test', 'التنفيذ والاختبار'),
  review: L('Review and CI', 'المراجعة وCI'), inspected: L('Inspected, no change needed', 'تم الفحص، لا تغيير مطلوب'), deployed: L('Deployed', 'تم النشر'), blocked: L('Blocked', 'متعذرة'), paused: L('Paused', 'متوقفة'),
 };
 const activeStatuses = new Set(['queued', 'running', 'paused', 'blocked', 'needs_scope']);
@@ -28,6 +28,7 @@ function ownerOf(id) {
 function stageOf(row) {
  let key;
  if (row.source === 'intake') key = row.status === 'inspected' ? 'inspected' : row.status === 'paused' ? 'paused' : 'request';
+ else if (['historical','transferred'].includes(row.status)) key=row.status;
  else if (row.status === 'verified') key = 'deployed';
  else if (row.status === 'blocked' || row.status === 'paused') key = row.status;
  else if (row.status === 'running') key = row.pr ? 'review' : 'build';

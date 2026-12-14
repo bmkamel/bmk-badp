@@ -1,3 +1,4 @@
+import {officeProof,reconcileAttempts,routineRequest} from './office-disposition.mjs';
 import {boundedJson} from './chat.mjs';
 import {taskWorkspace} from './task-workspace.mjs';
 
@@ -26,7 +27,7 @@ export async function engineeringRoute(request, env, headers) {
       const usage=await db.prepare(`SELECT u.task_id,u.run_id,u.provider,u.outcome,u.prompt_tokens,u.completion_tokens,u.reported_cost
         FROM engineering_usage u JOIN engineering_model_tasks t ON t.id=u.task_id
         WHERE t.owner=? ORDER BY u.recorded_at DESC LIMIT 30`).bind(owner).all();
-      const workspace=taskWorkspace({tasks:results,intake:intake.results,paused:control?.paused!==0});
+      const workspace=taskWorkspace({tasks:reconcileAttempts(results,await officeProof(db,env.SOURCE_SHA)),intake:intake.results,paused:control?.paused!==0});
       return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery,workspace});
     }
     if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) return reply({error:'origin_not_allowed'}, 403);
@@ -48,7 +49,7 @@ export async function engineeringRoute(request, env, headers) {
         .bind(data.id,owner,command,status,owner).run();
       const record=await db.prepare('SELECT id,command,status FROM engineering_intake WHERE owner=? AND id=?').bind(owner,data.id).first();
       if(!record) return reply({error:'daily_limit'},429);
-      return record.command===command ? reply({id:record.id,status:record.status},202) : reply({error:'invalid_state'},409);
+      return record.command===command ? reply({id:record.id,status:record.status,...(record.status==='needs_scope'&&routineRequest(command)?{delegated:true}:{})},202) : reply({error:'invalid_state'},409);
     }
     if (data.action === 'pause' || data.action === 'resume') {
       const from = data.action === 'pause' ? 'queued' : 'paused';

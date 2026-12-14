@@ -49,3 +49,18 @@ test('an invalid model response does not produce an accepted candidate or fallba
  await assert.rejects(proposeLocalDirector({plan:p,run,attempt,profile,source,fetcher:async()=>Response.json({model:'unknown',choices:[{finish_reason:'stop',message:{content:fixture()}}]})}),/invalid_local_director_output/);
  await assert.rejects(proposeLocalDirector({plan:{...p,kind:'dashboard-data-freshness'},run,attempt,profile,source,fetcher:()=>{throw Error('network forbidden');}}),/invalid_local_director_scope/);
 });
+
+test('auto selects only an admitted pinned profile and records its actual identity',async()=>{
+ assert.equal(localDirectorProfile(kind,'auto'),'auto');
+ const p=plan('auto');
+ for(const profile of ['qwen-coder-7b','qwen-coder-1.5b']){
+  const packet=await proposeLocalDirector({plan:p,run,attempt,profile,source,fetcher:async()=>response(profile)});
+  assert.equal(acceptLocalDirector({packet,plan:p,run,attempt,source}).provider,'llama-cpp-'+profile);
+  assert.throws(()=>acceptLocalDirector({packet:{...packet,profile:'gpt-oss-20b'},plan:p,run,attempt,source}));
+  assert.throws(()=>acceptLocalDirector({packet,plan:plan(profile==='qwen-coder-7b'?'qwen-coder-1.5b':'qwen-coder-7b'),run,attempt,source}));
+ }
+ const workflow=readFileSync(new URL('../.github/workflows/director-assignments.yml',import.meta.url),'utf8');
+ assert.match(workflow,/vars\.BADP_DIRECTOR_LOCAL_PROFILE \|\| 'auto'/);
+ const shell=readFileSync(new URL('../scripts/open-weight-cpu-run.sh',import.meta.url),'utf8');
+ assert.ok(shell.indexOf('qwen-coder-7b "$disk" "$memory"')<shell.indexOf('curl -fsSL'));
+});

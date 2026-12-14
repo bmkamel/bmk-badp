@@ -28,3 +28,13 @@ test('a rejection or ambiguous verdict is never a release approval',async()=>{
  await assert.rejects(reviewWorkspacePreview({...context,infer:async()=> '{"verdict":"reject"}'}),/director_rejected/);
  await assert.rejects(reviewWorkspacePreview({...context,infer:async()=> '{"verdict":"approve","note":"unbound"}'}),/director_verdict/);
 });
+test('a queue PR that only adds one CSS media rule is reviewed without a new test; anything more still needs one',async()=>{
+ const approve=async()=> '{"verdict":"approve"}';
+ const diff=line=>"diff --git a/preview/chat-page.mjs b/preview/chat-page.mjs\nindex 1..2 100644\n--- a/preview/chat-page.mjs\n+++ b/preview/chat-page.mjs\n@@ -516,0 +517 @@\n+"+line+"\n";
+ const css='@media (max-width: 560px) { #workspace-edit-send { width: 100%; min-height: 48px; } }';
+ const result=await reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(css),infer:approve});
+ assert.equal(result.decision,'approve');
+ for(const patch of [diff(css.replace('width: 100%','background: url(x)')),diff("@media (max-width: 560px) { #send { width: 100%; } } </style><script>"),
+  diff(css)+"-removed line\n",diff(css)+"+"+css+"\n",diff(css).replaceAll('preview/chat-page.mjs','preview/chat.mjs')])
+  await assert.rejects(reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch,infer:async()=>assert.fail('reached model')}),/review_scope/);
+});

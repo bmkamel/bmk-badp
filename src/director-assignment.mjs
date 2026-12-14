@@ -20,6 +20,24 @@ export const assignmentRoles=Object.freeze({
  review:'scope-reviewer',
  release:'release-verifier',
 });
+// Scope is derived exclusively from the registered contract, never model output.
+// General architecture can cover all registered direct tasks; specialists
+// cover only the kinds for which their role is appropriate.
+export const technicalDirectors=Object.freeze(['solution-architect','design-systems-specialist','integration-architect','reliability-architect']);
+export function technicalCandidates(kind){
+ const contract=dashboardTaskContract(kind);
+ if(!contract||!directKind(kind))return [];
+ const paths=contract.files;
+ if(kind==='dashboard-retry-visibility')return ['reliability-architect','integration-architect','solution-architect'];
+ if(paths.includes('preview/engineering.mjs'))return ['integration-architect','solution-architect'];
+ if(paths.length===1&&paths[0]==='preview/chat-page.mjs')return ['design-systems-specialist','solution-architect'];
+ return ['solution-architect'];
+}
+export function selectTechnicalDirector(kind,{qualified=technicalDirectors,load={}}={}){
+ const eligible=technicalCandidates(kind).filter(id=>qualified.includes(id));
+ const count=id=>Number.isSafeInteger(load[id])&&load[id]>=0?load[id]:0;
+ return eligible.sort((a,b)=>count(a)-count(b))[0]??null;
+}
 export const assignmentStatuses=Object.freeze(['assigned','implemented','qa_passed','pr_open','merged','deployed','blocked']);
 // An assignment that is neither finished nor older than this holds the director.
 export const activeAssignmentSeconds=3*3600;
@@ -44,7 +62,7 @@ export function assertDistinctRoster(roles=assignmentRoles){
 export const directKind=kind=>kind!==competitiveKind&&!requiresCompanyDirector(kind);
 // The director picks the highest-priority authorized task that is not excluded:
 // open PRs, legacy work still in progress, and kinds already tried at this base.
-export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID()}={}){
+export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID(),technicalCapacity={}}={}){
  assertDistinctRoster();
  requireLeadershipDecision(assignmentRoles.director,'prioritize-intake');
  requireLeadershipDecision(assignmentRoles.director,'approve-department-work');
@@ -53,7 +71,11 @@ export function planAssignment({opportunities,charter,base,openKinds=[],id=rando
   if(opportunity.base!==base||openKinds.includes(opportunity.kind)||!directKind(opportunity.kind))continue;
   const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
   if(!authorization)continue;
-  return Object.freeze({id,kind:opportunity.kind,base,branch:'badp/engineering-'+id,roles:assignmentRoles,
+  const technical=selectTechnicalDirector(opportunity.kind,technicalCapacity);
+  if(!technical)continue;
+  const roles=Object.freeze({...assignmentRoles,technical});
+  assertDistinctRoster(roles);
+  return Object.freeze({id,kind:opportunity.kind,base,branch:'badp/engineering-'+id,roles,
    allowedFiles:[...dashboardTaskContract(opportunity.kind).files],opportunity,authorization});
  }
  return null;
@@ -64,6 +86,7 @@ export function planAssignment({opportunities,charter,base,openKinds=[],id=rando
 export function researchAssignment(plan,{charter,base}={}){
  if(!plan||plan.base!==base||!validateDashboardAuthorization({kind:plan.kind,opportunity:plan.opportunity,authorization:plan.authorization,charter,base}))throw Error('assignment_authorization_invalid');
  for(const [stage,actor] of Object.entries(assignmentRoles))if(plan.roles?.[stage]!==actor)throw Error('assignment_role_mismatch');
+ assertDistinctRoster(plan.roles);
  const technical=technicalMandate(plan);
  return Object.freeze({technical,opportunity:{title:plan.opportunity.title,requirement:plan.opportunity.requirement,evidence:plan.opportunity.evidence},
   policy:{path:plan.authorization.policyPath,sha256:plan.authorization.policySha256,rule:plan.authorization.ruleId},
@@ -73,7 +96,9 @@ export function researchAssignment(plan,{charter,base}={}){
 // The technical director's bounded contract is checked by trusted code before a
 // provider is called, not taken from a model or a user-controlled role field.
 export function technicalMandate(plan) {
- const actor=requireLeadershipDecision('solution-architect','set-technical-contract');
+ const actor=plan.roles?.technical;
+ if(!technicalCandidates(plan.kind).includes(actor))throw Error('technical_director_out_of_scope');
+ requireLeadershipDecision(actor,'set-technical-contract');
  const paths=dashboardTaskContract(plan.kind)?.files;
  if(!Array.isArray(paths)||!paths.length||JSON.stringify(plan.allowedFiles)!==JSON.stringify([...paths]))throw Error('technical_scope_mismatch');
  return Object.freeze({actor,paths:[...paths]});

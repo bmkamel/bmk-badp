@@ -139,3 +139,12 @@ test('release pacing preserves research and independent checks without admitting
  const claim=script.indexOf('INSERT INTO director_assignments');
  assert.ok(discovery>0&&discovery<persisted&&persisted<failed&&failed<gate&&gate<claim,'research is durable even when independent checks or release pacing prevent implementation');
 });
+
+test('routine assignment can proceed without the general technical director, but never with an ineligible technical actor',()=>{
+ const plan=planAssignment({opportunities,charter,base,id,technicalCapacity:{qualified:['design-systems-specialist']}});
+ assert.ok(plan);
+ assert.equal(plan.roles.technical,'design-systems-specialist');
+ assert.equal(researchAssignment(plan,{charter,base}).technical.actor,'design-systems-specialist');
+ assert.throws(()=>researchAssignment({...plan,roles:{...plan.roles,technical:plan.roles.implementation}},{charter,base}),/roles_not_distinct/);
+ assert.equal(planAssignment({opportunities,charter,base,id,technicalCapacity:{qualified:[]}}),null);
+});

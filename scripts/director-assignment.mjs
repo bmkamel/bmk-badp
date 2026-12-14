@@ -11,7 +11,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,technicalDirectors,technicalMandate,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -71,12 +71,14 @@ async function activity(role,phase,task,summary,state='done'){
 async function outcome(value,id=null){
  await query('UPDATE research_cycles SET outcome=?,assignment_id=COALESCE(?,assignment_id) WHERE run_id=?',value,id,run);
 }
-async function assertOperating(){
+async function assertOperating(plan){
  const admitted=admissions();
- const required=[...Object.values(assignmentRoles),'solution-architect'];
  const roles=await query('SELECT role_id FROM agent_roles WHERE qualified=1');
- assert.ok(required.every(id=>admitted.includes(id)&&roles.some(r=>r.role_id===id)),'withdrawn or unverified staff');
+ const qualified=admitted.filter(id=>roles.some(r=>r.role_id===id));
+ assert.ok(Object.values(assignmentRoles).every(id=>qualified.includes(id)),'withdrawn or unverified staff');
+ if(plan)assert.ok(qualified.includes(technicalMandate(plan).actor),'technical director withdrawn');
  assert.equal((await query('SELECT paused FROM engineering_control WHERE id=1'))[0]?.paused,0,'emergency stop');
+ return qualified;
 }
 
 if(stage==='assign'){
@@ -99,7 +101,11 @@ if(stage==='assign'){
  const tried=(await query("SELECT kind FROM director_assignments WHERE base_sha=? AND NOT(status='blocked' AND pr IS NULL AND reason LIKE 'all_routes_unavailable:%' AND updated_at<=unixepoch()-900)",base)).map(r=>r.kind);
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  goals.verifiedKinds=await verifyOpenKinds(query,show);
- const proposals=decisions({opportunities,charter,base,openKinds});
+ const technicalQualified=(await assertOperating()).filter(id=>technicalDirectors.includes(id));
+ const loads=await query("SELECT json_extract(roles,'$.technical') AS actor,count(*) AS n FROM director_assignments WHERE created_at>unixepoch()-3600 OR (status NOT IN ('deployed','blocked') AND created_at>unixepoch()-?) GROUP BY actor",activeAssignmentSeconds);
+ const technicalCapacity={qualified:technicalQualified,load:Object.fromEntries(loads.filter(r=>technicalDirectors.includes(r.actor)).map(r=>[r.actor,Number(r.n)]))};
+ goals.technicalCapacity=technicalCapacity;
+ const proposals=decisions({opportunities,charter,base,openKinds,technicalCapacity});
  goals.browserBaselines=recordBrowserBaseline(proposals,{base,run,verified:process.env.BROWSER_VERIFIED_SHA});
  summary('Generated view benchmarks verified at '+base+': '+goals.browserBaselines);
  goals.staffing=await departmentReview({query,base,read:show,activity,proposals});
@@ -136,7 +142,7 @@ if(stage==='assign'){
   if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
  const approved=opportunities.filter(o=>proposals.some(p=>p.gap===o.requirement&&p.decision==='approved'));
  const requested=requests.map(r=>approved.find(o=>o.requirement===r.requirement)).find(Boolean);
- const plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds}):null;
+ const plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds,technicalCapacity}):null;
  if(!plan){
   const status=!available?'blocked':proposals.length?'research-only':'idle';
   await outcome(status);
@@ -144,6 +150,7 @@ if(stage==='assign'){
   process.exit(0);
  }
  assert.equal((await github('/commits/main')).sha,base,'superseded during research');
+ await assertOperating(plan);
  await activity(assignmentRoles.director,'plan',plan.kind,'Department-approved under the R1 charter at '+base+'; periodic report to company-director');
  await outcome('assigned',plan.id);
  // Hand-off first, recorded on the legacy row (queued, or running with an expired
@@ -158,8 +165,9 @@ if(stage==='assign'){
  summary('Director assigned '+plan.kind+' ('+plan.id+') at '+base.slice(0,7)+': '+Object.entries(plan.roles).map(([k,v])=>k+'='+v).join(', '));
 }else if(stage==='research'){
  const plan=load(files.plan);
+ await assertOperating(plan);
  const research=researchAssignment(plan,{charter:show('docs/operating-charter.md'),base});
- await activity('solution-architect','plan',plan.kind,'Verified '+research.technical.paths.join(', '));
+ await activity(research.technical.actor,'plan',plan.kind,'Verified '+research.technical.paths.join(', '));
  writeFileSync(files.research,JSON.stringify(research));
  await advance(plan.id,'assigned',assignmentRoles.implementation,{research:JSON.stringify(research)});
  summary('Research ('+assignmentRoles.research+'): '+research.opportunity.title+' under '+research.policy.path+' @ '+research.policy.sha256.slice(0,12));
@@ -169,7 +177,7 @@ if(stage==='assign'){
  assert.deepEqual(research,expected,'implementation: technical mandate or research changed after authorization');
  summary('Technical director ('+expected.technical.actor+'): verified delegated paths '+expected.technical.paths.join(', '));
  const sources=Object.fromEntries(plan.allowedFiles.map(p=>[p,show(p)]));
- await assertOperating();
+ await assertOperating(plan);
  const routing={history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
   budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
  const audit=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
@@ -214,7 +222,7 @@ if(stage==='assign'){
 }else if(stage==='release'){
  const plan=load(files.plan),candidate=load(files.candidate),research=load(files.research);
  assert.equal(checkCandidate(candidate,plan),process.env.QA_DIGEST,'release: candidate differs from what QA tested');
- await assertOperating();
+ await assertOperating(plan);
  await activity(assignmentRoles.qa,'test',plan.kind,'Sandbox and full suite passed '+process.env.QA_DIGEST);
  await advance(plan.id,'qa_passed',assignmentRoles.release,{evidence:JSON.stringify({qaRun:runUrl,digest:process.env.QA_DIGEST})});
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'stale base');
@@ -228,6 +236,7 @@ if(stage==='assign'){
  const body=['Direct director assignment '+plan.id+' ('+runUrl+').','',
   '- Director: '+plan.roles.director+' selected '+plan.kind+' at '+base+'.',
   '- Research: '+plan.roles.research+': '+research.opportunity.title+' ('+research.opportunity.requirement+'); policy '+research.policy.path+' @ '+research.policy.sha256+'.',
+  '- Technical authority: '+research.technical.actor+' verified the registered contract and allowed paths.',
   '- Implementation: '+plan.roles.implementation+' via free route '+candidate.provider+'; attempts: '+candidate.attempts.map(a=>a.provider+':'+a.outcome).join(' -> ')+'.',
   '- QA: '+plan.roles.qa+': sandbox check and full suite passed on digest '+process.env.QA_DIGEST+'.',
   '- Review: BADP CI and the independent workspace preview director must pass on this exact head.',
@@ -267,7 +276,7 @@ if(stage==='assign'){
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'base changed during review');
  const record=await github('/pulls/'+pr.number);
  assert.equal(record.head.sha,commit.sha,'PR head changed during review');
- await assertOperating();
+ await assertOperating(plan);
  await activity(assignmentRoles.review,'review',plan.kind,'Independent review and CI passed for '+commit.sha);
  await start(assignmentRoles.release,'verify',plan.kind);
  const merged=(await github('/pulls/'+pr.number+'/merge','PUT',{sha:commit.sha,merge_method:'squash'})).sha;

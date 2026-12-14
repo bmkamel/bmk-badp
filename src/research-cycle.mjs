@@ -84,9 +84,9 @@ export function compare({sources,read,base,inventory}){
  return {goals,opportunities:findings};
 }
 
-export function decisions({opportunities,charter,base,openKinds}){
+export function decisions({opportunities,charter,base,openKinds,technicalCapacity}){
  return opportunities.map(o=>{
-  const plan=planAssignment({opportunities:[o],charter,base,openKinds:[]});
+  const plan=planAssignment({opportunities:[o],charter,base,openKinds:[],technicalCapacity});
   const contract=plan?technicalMandate(plan):null;
   const decision=o.baseline==='existing_baseline'?'reject_duplicate_baseline':!o.verifierAvailable?'qualification_required':!plan?'hold':openKinds.includes(plan.kind)?'deferred':'approved';
   return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:contract?'product-owner':'solution-architect',

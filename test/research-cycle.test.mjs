@@ -104,7 +104,7 @@ test('mobile link and evidence contracts need both public references and indepen
  const {anchorRuleProposal}=await import('../src/dashboard-task-engineering.mjs');
  const targets={name:'targets',enhanced:true},design={name:'lovable',features:['design system']};
  const find=sources=>compare({sources,base,inventory:[],read}).opportunities;
- for(const id of ['workspace-link','evidence-summary']){
+ for(const id of ['workspace-link','evidence-summary','evidence-links']){
   const c=controls.find(item=>item.id===id);
   const match=o=>o.requirement===c.requirement;
   assert.ok(!find([targets]).some(match)&&!find([design]).some(match));

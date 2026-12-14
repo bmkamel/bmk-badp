@@ -41,16 +41,20 @@ function exercise(){
   await new Promise(resolve=>{dashboard.onload=resolve;document.body.append(dashboard);});
   const page=dashboard.contentDocument;
   page.querySelector('#engineering-discovery').innerHTML='<ul><li><details><summary>Evidence</summary></details></li></ul>';
+  page.querySelector('#engineering-inspection').innerHTML='<a href="#logs">Logs</a>';
+  page.querySelector('#engineering-discovery').insertAdjacentHTML('beforeend','<a href="#source">Source</a>');
+  page.querySelector('#history').innerHTML='<article><div><a href="#result">Result</a></div></article>';
   for(const control of await (await fetch('/controls')).json()){
-   const target=page.querySelector(control.selector);
-   const height=()=>target.getBoundingClientRect().height;
+   const targets=[...page.querySelectorAll(control.selector)];
+   if(targets.length!==control.selector.split(',').length)throw Error('missing targets '+control.selector);
+   const heights=()=>targets.map(target=>target.getBoundingClientRect().height);
    if(control.pending){
-    if(!height()||height()>=44)throw Error('no measured gap '+control.selector+' '+height());
+    if(heights().some(h=>!h||h>=44))throw Error('no measured gap '+control.selector+' '+heights());
     const style=page.createElement('style');
     style.textContent=control.rule;
     page.head.append(style);
    }
-   if(height()<44)throw Error('undersized '+control.selector+' '+height());
+   if(heights().some(h=>h<44))throw Error('undersized '+control.selector+' '+heights());
   }
   dashboard.remove();
   for(const kind of ['design','report']){
@@ -104,7 +108,7 @@ const server=createServer(async(req,res)=>{
  }
  if(req.url==='/controls'){
   const ui=readFileSync('preview/chat-page.mjs','utf8');
-  return send('application/json',JSON.stringify(controls.filter(c=>['workspace-link','evidence-summary'].includes(c.id))
+  return send('application/json',JSON.stringify(controls.filter(c=>['workspace-link','evidence-summary','evidence-links'].includes(c.id))
    .map(c=>({selector:c.selector,rule:c.rule,pending:c.missing(ui)}))));
  }
  if(/^\/dashboard-fixture\/(ar|en)$/.test(req.url)){
@@ -142,7 +146,7 @@ try{
     await exit;
     await new Promise(resolve=>setTimeout(resolve,800));
    }
-   console.log('Mobile workspace link and evidence summary checks passed (pending rules simulated)',lang);
+   console.log('Mobile workspace, disclosure and all three evidence link groups passed (pending rules simulated)',lang);
    console.log('Generated design and report passed, 360/1024 light/dark',lang);
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}

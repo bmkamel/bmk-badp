@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Index approved BADP files without credentials
         run: node scripts/build-project-index.mjs
+      - name: Bind verified dashboard contracts to this Worker revision
+        run: node scripts/release-proof.mjs
       - name: Validate preview
         run: |
           node --check preview/worker.mjs

@@ -7,11 +7,14 @@ export const controls=[
  ['workspace-link','.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;white-space:nowrap}',
   '.topbar .brand','<a class="brand" href="#workspace">'],
  ['evidence-summary','#engineering-discovery{font-size:.875rem}',
-  '#engineering-discovery summary',"details.append(node('summary',t('Evidence excerpt','مقتطف الدليل')))"]
+  '#engineering-discovery summary',"details.append(node('summary',t('Evidence excerpt','مقتطف الدليل')))"],
+ ['evidence-links','#engineering-error{color:var(--failure)}',
+  '#engineering-inspection a, #engineering-discovery a, #history article a',"t('Open result', 'فتح النتيجة')"]
 ].map(([id,anchor,selector='#'+id,marker='<select id="'+id+'"'],i)=>{
- const rule=selector+' { min-height: 44px; }';
+ const rule=selector+(id==='evidence-links'?' { display: inline-flex; align-items: center; min-height: 44px; }':' { min-height: 44px; }');
  const requirement=id.replace(/^dashboard-/,'')+'-touch';
- const present=s=>s.includes(marker)&&(id!=='evidence-summary'||s.includes('<div id="engineering-discovery">'));
+ const present=s=>s.includes(marker)&&
+  (id!=='evidence-links'||(s.includes("t('View logs','عرض السجل')")&&s.includes("t('Open discovery run','فتح تشغيل الاكتشاف')")))&&(id!=='evidence-summary'||s.includes('<div id="engineering-discovery">'));
  return Object.freeze({id,selector,anchor,rule,requirement,kind:'dashboard-'+requirement,priority:10+i,
   missing:s=>present(s)&&s.split(anchor+'\n').length===2&&!s.includes(selector+' {')&&!s.includes(selector+'{'),
   check:s=>present(s)&&s.split(anchor+'\n'+rule+'\n').length===2});

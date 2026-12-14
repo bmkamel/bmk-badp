@@ -1,3 +1,4 @@
+import {runBatch} from './team-batch.mjs';
 import {departmentReview} from './department-review.mjs';
 import {reviewRequests,linkRequests} from './team-requests.mjs';
 import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
@@ -79,6 +80,12 @@ async function assertOperating(){
 
 if(stage==='assign'){
  if((await github('/commits/main')).sha!==base){summary('Director: superseded revision, nothing assigned.');process.exit(0);}
+ await assertOperating();
+ const batch=await runBatch(query,{base,run});
+ const failed=batch.filter(item=>item.state==='failed');
+ summary('Parallel verification at '+base+' · '+batch.length+' suites, '+failed.length+' failed');
+ for(const item of batch)summary(item.role_id+' · '+item.summary);
+ if(failed.length)throw Error('team_verification_failed');
  await assertOperating();
  await start('public-researcher','research','BADP discovery');
  const sources=await discoverSources();

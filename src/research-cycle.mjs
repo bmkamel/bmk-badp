@@ -43,11 +43,11 @@ export function compare({sources,read,base,inventory}){
  const goals={blueprint:hash(blueprint),mobile:/mobile/i.test(blueprint),ui:hash(ui)};
  const opportunities=[...inventory];
  if(goals.mobile&&sources.some(s=>s.enhanced))for(const c of controls.filter(c=>c.missing(ui))){
-  const design=['engineering-filter','workspace-link','evidence-summary'].includes(c.id);
+  const design=['engineering-filter','workspace-link','evidence-summary','evidence-links'].includes(c.id);
   const references=sources.filter(s=>s.features?.includes('design system')).map(s=>s.name);
   if(design&&!references.length)continue;
   opportunities.push({origin:design?['targets',...references].join(', '):'targets',id:hash(JSON.stringify([base,c.requirement,[[path,hash(ui)]]])),base,
-   requirement:c.requirement,title:'Give '+c.id+' a minimum 44 CSS pixel touch height',priority:c.priority,
+   requirement:c.requirement,title:c.id==='evidence-links'?'Improve touch access to inspection logs, discovery sources and generated results together':'Give '+c.id+' a minimum 44 CSS pixel touch height',priority:c.priority,
    evidence,allowedFiles:[path],acceptanceTest:c.kind,verifierAvailable:true,excludedReason:null,
    status:'review-required',executionAuthorized:false});
  }
@@ -77,7 +77,7 @@ export function decisions({opportunities,charter,base,openKinds}){
   return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:'company-director',
    owner:contract?'frontend-engineer':o.lead??'solution-architect',risk:contract?'low':'unclassified',
    acceptance:o.acceptanceTest,acceptanceAr:o.acceptanceAr,evidence:o.evidence,reason:o.excludedReason,
-   benefit:controls.some(c=>c.requirement===o.requirement)?'One more selector with 44px minimum height':'One verified capability against the documented baseline',
+   benefit:o.requirement==='evidence-links-touch'?'Three link groups with measured 44px minimum heights':controls.some(c=>c.requirement===o.requirement)?'One more selector with 44px minimum height':'One verified capability against the documented baseline',
    origin:o.origin??(controls.some(c=>c.requirement===o.requirement)?'targets':'inventory'),
    qualification:o.qualification};
  });

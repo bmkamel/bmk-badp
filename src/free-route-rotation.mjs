@@ -87,15 +87,17 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
  };
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
  const infer=async ({agent,messages})=>{
-  let last=Error('free_capacity_exhausted');let tried=0;
+  let last=Error('free_capacity_exhausted');
   const routes=routeOrder(agent.tier??'large');
+  // A configured route may be excluded by cooldown or persisted budget history.
+  // That is temporary capacity exhaustion, not missing configuration.
+  const configured=routes.some(route=>!!build({...route}));
   const ordered=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
   for(const route of ordered){
    if((blockedUntil.get(route.id)??0)>now())continue;
    const holder={...route};
    const call=build(holder);
    if(!call)continue;
-   tried++;
    const start=now();
    try{
     const content=await call({messages,jsonOutput:true});
@@ -113,7 +115,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    }
   }
   // Defer: the caller queues the work for the next window. There is no paid path.
-  throw Error(tried?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
+  throw Error(configured?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
  };
  return Object.freeze({infer,status});
 }

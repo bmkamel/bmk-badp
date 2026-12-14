@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {validateTestFirstContract,checkLockedTestSource,applyCandidatePatches,verifyTestFirstCandidate,isImplementationPath,sha256,runNodeTests} from '../src/test-first-verifier.mjs';
+import {validateTestFirstContract,checkLockedTestSource,applyCandidatePatches,verifyTestFirstCandidate,preflightLockedTest,isImplementationPath,sha256,runNodeTests} from '../src/test-first-verifier.mjs';
 
 const contract={id:'greeting-label',title:'Arabic greeting',objective:'Return an Arabic greeting for ar.',allowedPaths:['preview/greeting.mjs'],acceptance:['greet("ar") returns مرحبا'],risk:'low'};
 const testFile={path:'test/agent-greeting-label.test.mjs',content:"import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {greet} from '../preview/greeting.mjs';\ntest('arabic',()=>assert.equal(greet('ar'),'مرحبا'));\n"};
@@ -69,5 +69,25 @@ test('a candidate is accepted only when the locked test fails on base and the wh
    writeFileSync(join(dir,'test/env.test.mjs'),"import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('no env',()=>{assert.equal(process.env.BADP_FAKE_SECRET,undefined);});\n");
    assert.equal(runNodeTests(dir,['test/env.test.mjs']).passed,true);
   }finally{delete process.env.BADP_FAKE_SECRET;}
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('preflight rejects trivial tests, syntax errors, and broken baseline before coding',()=>{
+ const dir=fixture();
+ try{
+  const input={repoDir:dir,contract,test:testFile};
+  const ready=preflightLockedTest(input);
+  assert.equal(ready.ready,true,JSON.stringify(ready));
+  assert.equal(ready.reason,'ready');
+  assert.equal(ready.testDigest,sha256(testFile.content));
+  const trivial={...testFile,content:"import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('trivial',()=>assert.ok(true));"};
+  assert.equal(preflightLockedTest({...input,test:trivial}).reason,'test_already_passes');
+  const syntax={...testFile,content:"import test from 'node:test';\ntest('broken',()=>{"};
+  assert.equal(preflightLockedTest({...input,test:syntax}).reason,'invalid_red_test');
+  const missing={...testFile,content:"import test from 'node:test';\nimport {missing} from '../preview/greeting.mjs';\ntest('missing',()=>missing());"};
+  assert.equal(preflightLockedTest({...input,test:missing}).reason,'invalid_red_test');
+  let calls=0;
+  assert.equal(preflightLockedTest({...input,runTests:()=>{calls++;return {passed:false,assertionFailure:true};}}).reason,'base_suite_failed');
+  assert.equal(calls,1);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

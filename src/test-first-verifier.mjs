@@ -76,9 +76,12 @@ export function applyCandidatePatches(contract,files,patches){
 
 // Child processes receive no inherited environment: no tokens, keys or test context.
 export function runNodeTests(dir,files=[]){
- const result=spawnSync(process.execPath,['--test',...files],{cwd:dir,encoding:'utf8',timeout:testFirstLimits.timeoutMs,maxBuffer:2*1024*1024,
+ const result=spawnSync(process.execPath,['--test','--test-reporter=tap',...files],{cwd:dir,encoding:'utf8',timeout:testFirstLimits.timeoutMs,maxBuffer:2*1024*1024,
   env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:dir,NODE_ENV:'test'}});
- return {passed:result.status===0&&!result.error,output:String((result.stdout??'')+(result.stderr??'')).slice(-4000)};
+ const output=String((result.stdout??'')+(result.stderr??''));
+ const failures=Number(output.match(/^# fail (\d+)\s*$/m)?.[1]);
+ const assertionFailures=(output.match(/^\s+code: 'ERR_ASSERTION'\s*$/gm)??[]).length;
+ return {passed:result.status===0&&!result.error,assertionFailure:result.status===1&&!result.error&&failures>0&&assertionFailures===failures,output:output.slice(-4000)};
 }
 
 function stage(repoDir,label){
@@ -87,6 +90,27 @@ function stage(repoDir,label){
  return dir;
 }
 function write(dir,path,content){mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),content);}
+
+// This gate executes only on a credential-free, network-isolated runner.
+ // A syntax error, missing import, timeout, or test already passing is NOT a
+ // meaningful red test. No implementation may be requested for such a test.
+export function preflightLockedTest({repoDir,contract:raw,test,runTests=runNodeTests}={}){
+ const contract=validateTestFirstContract(raw);
+ const locked=checkLockedTestSource(contract,test);
+ if(typeof repoDir!=='string'||!existsSync(join(repoDir,'package.json')))throw Error('invalid_repository');
+ if(existsSync(join(repoDir,contract.testPath)))throw Error('locked_test_path_exists');
+ const base=stage(repoDir,'preflight');
+ try{
+  const suite=runTests(base,[]);
+  if(!suite.passed)return {ready:false,reason:'base_suite_failed',testDigest:locked.digest};
+  write(base,contract.testPath,locked.content);
+  const result=runTests(base,[contract.testPath]);
+  const unchanged=sha256(readFileSync(join(base,contract.testPath),'utf8'))===locked.digest;
+  return {ready:unchanged&&!result.passed&&result.assertionFailure===true,
+   reason:!unchanged?'test_changed':result.passed?'test_already_passes':result.assertionFailure===true?'ready':'invalid_red_test',
+   testDigest:locked.digest};
+ }finally{rmSync(base,{recursive:true,force:true});}
+}
 
 export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runTests=runNodeTests}={}){
  const contract=validateTestFirstContract(raw);

@@ -2,7 +2,7 @@ import {skillFor} from '../preview/team-skills.mjs';
 import {freeRoutes} from './free-route-rotation.mjs';
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
 import {validateAdvice} from './role-activation.mjs';
-import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-first-verifier.mjs';
+import {applyCandidatePatches,sha256,verifyTestFirstCandidate,preflightLockedTest,validateTestFirstContract,checkLockedTestSource} from './test-first-verifier.mjs';
 
 // Shadow pipeline: research -> plan -> locked test -> implementation, then an
 // offline verification job, then an independent review. It produces evidence
@@ -40,7 +40,7 @@ const ask=(infer,agentOrId,user,validate)=>askAgent(infer,typeof agentOrId==='st
 
 // The squad decides who implements and which advisors (at most two) comment
 // first. Roles come from the activation registry; the defaults are the core five.
-export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null,repairFeedback=null}={}){
+export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null,repairFeedback=null,prepareOnly=false}={}){
  assertIndependentAgents();
  if(!sha.test(base??'')||!Array.isArray(editableFiles)||!editableFiles.length||typeof readFile!=='function'||typeof infer!=='function')throw Error('invalid_pipeline_input');
  const stages=[];
@@ -67,6 +67,8 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  }
  const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateTestProposal(v,contract));
  record('test-author',test,{testDigest:test.value.digest});
+ if(prepareOnly)return Object.freeze({mode:'shadow-prepared',base,research,contract:{...contract,searchTerms},
+  test:{path:test.value.path,content:test.value.content,digest:test.value.digest},squad:pick,stages,advice,published:false});
  const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
  const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateImplementation(v,contract));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
@@ -75,6 +77,32 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  return Object.freeze({mode:'shadow',base,research,contract:{...contract,searchTerms},
   test:{path:test.value.path,content:test.value.content,digest:test.value.digest},
   patches:impl.value.patches,rationale:impl.value.rationale,squad:pick,stages,published:false});
+}
+
+export function preflightPrepared({prepared,base,repoDir,runTests}={}){
+ if(prepared?.mode!=='shadow-prepared'||prepared.base!==base||prepared.published!==false||sha256(prepared.test?.content??'')!==prepared.test?.digest)throw Error('preflight_provenance_mismatch');
+ return Object.freeze({...preflightLockedTest({repoDir,contract:prepared.contract,test:prepared.test,runTests}),base,preparedDigest:sha256(JSON.stringify(prepared))});
+}
+export async function implementPrepared({prepared,preflight,base,editableFiles,readFile,infer,squad,agentFor,repairFeedback=null}={}){
+ if(prepared?.mode!=='shadow-prepared'||prepared.base!==base||prepared.published!==false||
+  preflight?.ready!==true||preflight.reason!=='ready'||preflight.base!==base||preflight.preparedDigest!==sha256(JSON.stringify(prepared))||
+  preflight.testDigest!==prepared.test?.digest)throw Error('preflight_not_ready');
+ const {testPath,searchTerms,...raw}=prepared.contract;
+ const {contract}=validatePlan({...raw,searchTerms},editableFiles);
+ const locked=checkLockedTestSource(contract,prepared.test);
+ if(locked.digest!==prepared.test.digest)throw Error('preflight_test_changed');
+ const pick=squad(contract);
+ if(!pick||JSON.stringify(pick)!==JSON.stringify(prepared.squad))throw Error('no_qualified_squad');
+ const files=Object.fromEntries(contract.allowedPaths.map(p=>[p,readFile(p)]));
+ const context=excerptContext(files,searchTerms);
+ const implementer=pick.implementer==='frontend-engineer'?'implementer':agentFor(pick.implementer);
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,advice:prepared.advice,
+  ...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>{
+  const value=validateImplementation(v,contract);applyCandidatePatches(contract,files,value.patches);return value;
+ });
+ return Object.freeze({mode:'shadow',base,research:prepared.research,contract:{...contract,searchTerms},test:locked,
+  patches:impl.value.patches,rationale:impl.value.rationale,squad:pick,
+  stages:[...prepared.stages,{agent:pick.implementer,provider:impl.provider,model:impl.model,route:impl.route,patches:impl.value.patches.length}],published:false});
 }
 
 // Runs in a separate job with no provider keys or publication credentials.

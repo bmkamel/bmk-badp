@@ -24,10 +24,11 @@ const roster=new Set(companyRoster.map(r=>r.id));
 export const qualificationWip=3;
 export function planQualificationWork({proposals=[],qualified=[],previous=[]}={}){
  const available=new Set(qualified.filter(id=>roster.has(id)));
- const seen=new Set(previous.filter(p=>p.state==='baseline_passed').map(p=>p.gap));
+ const seen=new Map(previous.filter(p=>['baseline_passed','baseline_failed'].includes(p.state)).map(p=>[p.gap,p.state]));
  const occupied=new Set(),work=[],deferred=[];
  for(const p of [...proposals].sort((a,b)=>(a.priority??99)-(b.priority??99)||String(a.gap).localeCompare(String(b.gap)))){
-  if(p.decision!=='qualification_required'||p.contract||seen.has(p.gap))continue;
+  if(p.decision!=='qualification_required'||p.contract)continue;
+  if(seen.has(p.gap)){deferred.push({gap:p.gap,reason:seen.get(p.gap)==='baseline_passed'?'independent_fixture_required':'baseline_repair_required'});continue;}
   const entry=catalog.get(p.gap);
   if(!entry){deferred.push({gap:p.gap,reason:'reviewed_exercise_missing'});continue;}
   const [lead,reviewer,suite,next]=entry;
@@ -48,10 +49,14 @@ async function executeSuite(suite){
 }
 export async function runQualificationWork({proposals,qualified,previous,base,activity,execute=executeSuite}){
  if(!/^[a-f0-9]{40}$/.test(base)||typeof activity!=='function')throw Error('invalid_qualification_work');
- const plan=planQualificationWork({proposals,qualified,previous});
+ const plan=planQualificationWork({proposals,qualified,previous:(previous??[]).filter(p=>p.base===base)});
+ const exercised=new Map();
  const outcomes=await Promise.all(plan.work.map(async item=>{
   let passed=0;
-  try{const n=await execute(item.suite);if(Number.isSafeInteger(n)&&n>0)passed=n;}catch{}
+  try{
+   if(!exercised.has(item.suite))exercised.set(item.suite,Promise.resolve().then(()=>execute(item.suite)));
+   const n=await exercised.get(item.suite);if(Number.isSafeInteger(n)&&n>0)passed=n;
+  }catch{}
   const state=passed?'baseline_passed':'baseline_failed';
   await activity(item.lead,'verify',item.gap,(passed?passed+' baseline tests passed':'Baseline failed')+' · '+base.slice(0,8)+' · reviewer required: '+item.reviewer,passed?'done':'failed');
   return {...item,base,state,passed,reviewStatus:'required',executionAuthorized:false};

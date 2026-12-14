@@ -173,3 +173,33 @@ test('a transferred office request follows one recorded stage owner without coun
  assert.equal(make({...ticket,stage_owner:'unknown'}).progress.role,null);
  assert.equal(make({...ticket,assignment_id:null}).progress,undefined);
 });
+
+test('office API closes only owner-scoped requests with exact deployment receipts',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ try{
+  for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql','0019_engineering_usage.sql','0022_agent_activity.sql','0023_provider_usage_and_direct_assignments.sql','0025_team_requests.sql']){
+   sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
+  }
+  const role='release-verifier',sha='d'.repeat(40);
+  sql.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(role);
+  const add=(id,owner,receipt)=>{
+   sql.prepare("INSERT INTO engineering_intake(id,owner,command,status) VALUES (?,?,?,'queued')").run(id,owner,'Improve the office\n(@'+role+')');
+   sql.prepare("INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id,pr,merge_sha,evidence) VALUES (?,'test-kind',?,'test-branch','{}','{}','deployed',?,'123',271,?,?)").run('a-'+id,sha,role,sha,JSON.stringify({deployment:{sourceSha:receipt}}));
+   sql.prepare("INSERT INTO team_requests(intake_id,role_id,reviewed_sha,review_run,state,assignment_id) VALUES (?,?,?,'100','assigned',?)").run(id,role,sha,'a-'+id);
+  };
+  add('verified','1',sha);
+  add('mismatch','1','a'.repeat(40));
+  add('foreign','2',sha);
+  const db={prepare(q){return {bind(...a){return {all:async()=>({results:sql.prepare(q).all(...a)}),first:async()=>sql.prepare(q).get(...a)??null};}};}};
+  const r=await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1'},{});
+  const body=await r.json(),byId=id=>body.assignments.find(a=>a.id===id);
+  assert.equal(byId('verified').status,'transferred');
+  assert.equal(byId('verified').progress.verified,true);
+  assert.equal(byId('verified').owner,role);
+  assert.equal(byId('verified').shipped,false);
+  assert.equal(byId('mismatch').status,'queued');
+  assert.equal(byId('mismatch').progress.verified,false);
+  assert.equal(byId('foreign'),undefined);
+  assert.equal(sql.prepare("SELECT status FROM engineering_intake WHERE id='verified'").get().status,'queued');
+ }finally{sql.close();}
+});

@@ -43,7 +43,7 @@ export function compare({sources,read,base,inventory}){
  const goals={blueprint:hash(blueprint),mobile:/mobile/i.test(blueprint),ui:hash(ui)};
  const opportunities=[...inventory];
  if(goals.mobile&&sources.some(s=>s.enhanced))for(const c of controls.filter(c=>c.missing(ui))){
-  const design=c.id==='engineering-filter';
+  const design=['engineering-filter','workspace-link','evidence-summary'].includes(c.id);
   const references=sources.filter(s=>s.features?.includes('design system')).map(s=>s.name);
   if(design&&!references.length)continue;
   opportunities.push({origin:design?['targets',...references].join(', '):'targets',id:hash(JSON.stringify([base,c.requirement,[[path,hash(ui)]]])),base,

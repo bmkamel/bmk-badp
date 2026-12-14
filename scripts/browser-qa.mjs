@@ -7,6 +7,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
+import {chatPage} from '../preview/chat-page.mjs';
+import {controls} from '../src/research-controls.mjs';
 import {renderResult,taskKind} from '../preview/chat-result.mjs';
 import {officePage,officeScript} from '../preview/office-page.mjs';
 import {officeState} from '../preview/office-state.mjs';
@@ -32,6 +34,25 @@ function exercise(){
   find('#tab-shipped').click();
   if(find('#shipped-board').hidden)throw Error('missing delivery panel');
   const lang=document.documentElement.lang;
+  const dashboard=document.createElement('iframe');
+  dashboard.sandbox='allow-same-origin';
+  dashboard.src='/dashboard-fixture/'+lang;
+  dashboard.style='position:fixed;inset:0;height:700px;border:none;width:360px';
+  await new Promise(resolve=>{dashboard.onload=resolve;document.body.append(dashboard);});
+  const page=dashboard.contentDocument;
+  page.querySelector('#engineering-discovery').innerHTML='<ul><li><details><summary>Evidence</summary></details></li></ul>';
+  for(const control of await (await fetch('/controls')).json()){
+   const target=page.querySelector(control.selector);
+   const height=()=>target.getBoundingClientRect().height;
+   if(control.pending){
+    if(!height()||height()>=44)throw Error('no measured gap '+control.selector+' '+height());
+    const style=page.createElement('style');
+    style.textContent=control.rule;
+    page.head.append(style);
+   }
+   if(height()<44)throw Error('undersized '+control.selector+' '+height());
+  }
+  dashboard.remove();
   for(const kind of ['design','report']){
    const frame=document.createElement('iframe');
    frame.sandbox='allow-same-origin';
@@ -81,6 +102,15 @@ const server=createServer(async(req,res)=>{
   const reply=await handler(new Request(origin+req.url,{method:'POST',headers:req.headers,body:Buffer.concat(parts)}),env,{});
   res.statusCode=reply.status;return send('application/json',await reply.text());
  }
+ if(req.url==='/controls'){
+  const ui=readFileSync('preview/chat-page.mjs','utf8');
+  return send('application/json',JSON.stringify(controls.filter(c=>['workspace-link','evidence-summary'].includes(c.id))
+   .map(c=>({selector:c.selector,rule:c.rule,pending:c.missing(ui)}))));
+ }
+ if(/^\/dashboard-fixture\/(ar|en)$/.test(req.url)){
+  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'");
+  return send('text/html',chatPage(req.url.slice(-2),'light'));
+ }
  const fixture=/^\/generated\/(ar|en)\/(design|report)$/.exec(req.url);
  if(fixture){
   const prompt=fixture[1]==='ar'?(fixture[2]==='design'?'صمم صفحة':'تقرير المهام'):fixture[2];
@@ -112,6 +142,7 @@ try{
     await exit;
     await new Promise(resolve=>setTimeout(resolve,800));
    }
+   console.log('Mobile workspace link and evidence summary checks passed (pending rules simulated)',lang);
    console.log('Generated design and report passed, 360/1024 light/dark',lang);
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}

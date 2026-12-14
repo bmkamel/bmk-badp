@@ -227,7 +227,7 @@ export function verifyDashboardCandidate(kind,sources){
 // anchor is supplied by BADP, not copied by the model: free models often mangle
 // a long minified CSS line. Only the model's rule line is kept; the trusted
 // verifier then checks that line exactly. Anything else is left unchanged.
-const ruleStarts=Object.freeze({...Object.fromEntries(controls.map(c=>[c.kind,'#'+c.id+' '])),'dashboard-consent-target':'#allow-ai ','dashboard-file-target':'#file '});
+const ruleStarts=Object.freeze({...Object.fromEntries(controls.map(c=>[c.kind,c.selector+' '])),'dashboard-consent-target':'#allow-ai ','dashboard-file-target':'#file '});
 export function anchorRuleProposal(kind,proposal){
  const anchors=contextAnchors[kind];
  if(![...singleMediaRuleKinds,'dashboard-task-cards'].includes(kind)||!anchors||typeof proposal!=='string')return proposal;

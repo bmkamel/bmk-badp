@@ -10,13 +10,24 @@ const sha=/^[a-f0-9]{40}$/u;
 // output schema travels with every request and is enforced again on return.
 export const message=(agent,user)=>[{role:'system',content:agent.system+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...user,requiredOutputSchema:agent.schema})}];
 
-async function ask(infer,agentOrId,user,validate){
- const agent=typeof agentOrId==='string'?freeAgents[agentOrId]:agentOrId;
- const reply=await infer({agent,messages:message(agent,user),schema:agent.schema});
- if(!reply||typeof reply.content!=='string')throw Error('agent_no_output');
- const value=validate(parseAgentJSON(reply.content));
- return {value,provider:reply.provider,model:reply.model,route:reply.route};
+// One bounded repair turn: when a reply fails parsing or validation, the model
+// sees its own reply and the exact error once. A second failure is final.
+export async function askAgent(infer,agent,user,validate){
+ const messages=message(agent,user);
+ let lastError;
+ for(let attempt=0;attempt<2;attempt++){
+  const reply=await infer({agent,messages,schema:agent.schema});
+  if(!reply||typeof reply.content!=='string')throw Error('agent_no_output');
+  try{return {value:validate(parseAgentJSON(reply.content)),provider:reply.provider,model:reply.model,route:reply.route??reply.provider,repaired:attempt>0};}
+  catch(error){
+   lastError=error;
+   messages.push({role:'assistant',content:reply.content.slice(0,4000)},
+    {role:'user',content:'Your reply was rejected with error '+JSON.stringify(String(error.message).slice(0,200))+'. Reply again with one corrected JSON object that matches requiredOutputSchema exactly.'});
+  }
+ }
+ throw lastError;
 }
+const ask=(infer,agentOrId,user,validate)=>askAgent(infer,typeof agentOrId==='string'?freeAgents[agentOrId]:agentOrId,user,validate);
 
 // The squad decides who implements and which advisors (at most two) comment
 // first. Roles come from the activation registry; the defaults are the core five.

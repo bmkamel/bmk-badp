@@ -114,3 +114,20 @@ test('the qualified-role register names real roles, each with the run that prove
   assert.equal(entry.execution,role.execution,id);
  }
 });
+
+test('a rejected reply gets one repair turn with the exact error, and a second failure is final',async()=>{
+ const tooMany={summary:'Refresh stale running status on mobile cards.',recommendations:['a','b','c','d'],risks:[]};
+ let turns=[];
+ const fixesOnRepair=async({messages})=>{turns.push(messages.length);
+  return {content:JSON.stringify(messages.length===2?tooMany:good.advice),route:'groq-20b'};};
+ const r=await qualifyModelRole('interaction-designer',{infer:fixesOnRepair});
+ assert.equal(r.passed,true,r.error);assert.deepEqual(turns,[2,4]);
+ turns=[];
+ const neverFixes=async({messages})=>{turns.push(messages.length);
+  if(messages.length===4)assert.match(messages[3].content,/invalid_advice_recommendations/);
+  return {content:JSON.stringify(tooMany),route:'groq-20b'};};
+ const failed=await qualifyModelRole('interaction-designer',{infer:neverFixes});
+ assert.equal(failed.passed,false);assert.equal(failed.error,'invalid_advice_recommendations');assert.deepEqual(turns,[2,4],'exactly one repair');
+ assert.throws(()=>validateAdvice({summary:'s',recommendations:['r'],risks:['x'.repeat(301)]},['s']),/invalid_advice_item/);
+ assert.throws(()=>validateAdvice({summary:'s',recommendations:[{text:'r'}],risks:[]},['s']),/invalid_advice_item/);
+});

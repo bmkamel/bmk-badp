@@ -43,3 +43,27 @@ test('reports a missing HTTP response body with a safe code',async()=>{
  const run=createOpenRouterFreeTransport({...base,fetcher:async()=>new Response(null,{status:200})});
  await assert.rejects(run({messages}),/cloud_response_body_missing/);
 });
+
+test('backup key recovers only authentication rejection, using the same shared admission twice',async()=>{
+ const requests=[],reservations=[];
+ const run=createOpenRouterFreeTransport({...base,backupApiKey:'backup-test-only',admission:{reserve:async p=>{reservations.push(p.providerId);return {allowed:true};}},fetcher:async(url,opts)=>{
+  requests.push(opts.headers.authorization);
+  assert.equal(JSON.parse(opts.body).provider.max_price.completion,0);
+  return requests.length===1?new Response('',{status:401}):response(0);
+ }});
+ assert.equal(await run({messages}),'{}');
+ assert.deepEqual(requests,['Bearer test-only','Bearer backup-test-only']);
+ assert.deepEqual(reservations,['openrouter-free','openrouter-free']);
+});
+test('backup never bypasses rate, policy, credit, cost or quota restrictions',async()=>{
+ for(const status of [402,403,429,503]){
+  let calls=0;
+  const run=createOpenRouterFreeTransport({...base,backupApiKey:'backup-test-only',fetcher:async()=>{calls++;return new Response('',{status});}});
+  await assert.rejects(run({messages}));assert.equal(calls,1);
+ }
+ let reservations=0,calls=0;
+ const run=createOpenRouterFreeTransport({...base,backupApiKey:'backup-test-only',admission:{reserve:async()=>({allowed:++reservations===1})},fetcher:async()=>{calls++;return new Response('',{status:401});}});
+ await assert.rejects(run({messages}),/cloud_quota_denied/);assert.equal(calls,1);assert.equal(reservations,2);
+ const only=createOpenRouterFreeTransport({...base,apiKey:undefined,backupApiKey:'backup-test-only',fetcher:async(url,opts)=>{assert.equal(opts.headers.authorization,'Bearer backup-test-only');return response(0);}});
+ assert.equal(await only({messages}),'{}');
+});

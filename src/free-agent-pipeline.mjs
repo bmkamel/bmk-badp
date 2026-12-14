@@ -40,7 +40,7 @@ const ask=(infer,agentOrId,user,validate)=>askAgent(infer,typeof agentOrId==='st
 
 // The squad decides who implements and which advisors (at most two) comment
 // first. Roles come from the activation registry; the defaults are the core five.
-export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null}={}){
+export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null,repairFeedback=null}={}){
  assertIndependentAgents();
  if(!sha.test(base??'')||!Array.isArray(editableFiles)||!editableFiles.length||typeof readFile!=='function'||typeof infer!=='function')throw Error('invalid_pipeline_input');
  const stages=[];
@@ -65,10 +65,10 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
   const a=await ask(infer,agentFor(id),{task:'Advise the test author and implementer on this contract.',contract:{...contract},excerpts:context},v=>validateAdvice(v,words));
   advice.push({role:id,recommendations:a.value.recommendations});record(id,a);
  }
- const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice},v=>validateTestProposal(v,contract));
+ const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateTestProposal(v,contract));
  record('test-author',test,{testDigest:test.value.digest});
  const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
- const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice},v=>validateImplementation(v,contract));
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateImplementation(v,contract));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
  applyCandidatePatches(contract,files,impl.value.patches);
  record(pick?.implementer??'implementer',impl,{patches:impl.value.patches.length});

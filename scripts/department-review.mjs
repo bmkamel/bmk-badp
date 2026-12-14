@@ -1,4 +1,4 @@
-import {requireLeadershipDecision,reportsTo} from '../src/company-leadership.mjs';
+import {requireLeadershipDecision,reportsTo,departmentDecision,leadership} from '../src/company-leadership.mjs';
 import {companyRoster} from '../src/company-roster.mjs';
 import {validateD1,checkSourcePrivacy,checkRoleBoundary} from '../src/specialist-checks.mjs';
 import {projectContext} from '../preview/project-reader.mjs';
@@ -9,10 +9,11 @@ import {admissions} from './roster.mjs';
 // qualification and activity trail. No decision here writes the admission ledger.
 export function staffReview({ledger,qualified,previous=[],requests=[]}){
  const valid=new Set(admissions(ledger).filter(id=>qualified.includes(id)));
- const gm='company-director';
- for(const id of [gm,'staffing-scout','skills-assessor'])if(!valid.has(id))throw Error('staffing_reviewer_missing');
+ const hr='staffing-scout';
+ for(const id of [hr,'skills-assessor'])if(!valid.has(id))throw Error('staffing_reviewer_missing');
  requireLeadershipDecision('staffing-scout','staff-qualified-sandbox-role');
- requireLeadershipDecision(gm,'approve-evidenced-skill');
+ // The reviewed ledger plus independent assessor is the qualification evidence.
+ // HR allocates already-qualified staff; no GM approval or self-qualification.
  const known=new Map(companyRoster.map(r=>[r.id,r]));
  const appointed=[],held=[],released=[];
  const seen=new Set();
@@ -24,16 +25,17 @@ export function staffReview({ledger,qualified,previous=[],requests=[]}){
   }
   requireLeadershipDecision(manager,'coordinate-specialists');
   if(seen.has(request.work)){held.push({id:request.id,reason:'duplicate_assignment'});continue;}
-  requireLeadershipDecision(gm,'appoint-qualified-specialist');
+  departmentDecision({actor:manager,roles:[role]});
+  requireLeadershipDecision(hr,'appoint-qualified-specialist');
   seen.add(request.work);
   appointed.push({id:role.id,manager,work:request.work,evidence:ledger.roles[role.id].run});
  }
  for(const prior of previous){
   if(appointed.some(a=>a.work===prior.work&&a.id===prior.id))continue;
-  requireLeadershipDecision(gm,'release-surplus-assignment');
+  requireLeadershipDecision(hr,'release-surplus-assignment');
   released.push({id:prior.id,work:prior.work,reason:valid.has(prior.id)?'work_ended':'qualification_withdrawn'});
  }
- return {approvedBy:gm,assessor:'skills-assessor',appointed,held,released};
+ return {approvedBy:hr,assessor:'skills-assessor',appointed,held,released};
 }
 
 export async function departmentReview({query,base,read,activity,proposals}){
@@ -62,6 +64,14 @@ export async function departmentReview({query,base,read,activity,proposals}){
   return {id:a.id,passed};
  }));
  staffing.outcomes=outcomes;
+ // Durable per-cycle departmental progress reports, not approval requests.
+ staffing.reports=[...new Set(staffing.appointed.map(a=>a.manager))].map(manager=>{
+  requireLeadershipDecision(manager,'report-department-progress');
+  const assigned=staffing.appointed.filter(a=>a.manager===manager);
+  const passed=outcomes.filter(o=>o.passed&&assigned.some(a=>a.id===o.id)).length;
+  return {manager,reportTo:leadership[manager].reportsTo,assigned:assigned.length,passed,failed:assigned.length-passed,base};
+ });
+ for(const report of staffing.reports)await activity(report.manager,'plan','Department progress',report.passed+'/'+report.assigned+' independent checks passed; report to '+report.reportTo);
  if(qualified.includes('competitive-analyst')&&ledger.roles['competitive-analyst']){
   requireLeadershipDecision('competitive-analyst','rank-gaps');
   proposals.sort((a,b)=>a.priority-b.priority);

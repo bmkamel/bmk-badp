@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leadership,requireLeadershipDecision} from '../src/company-leadership.mjs';
+import {leadership,requireLeadershipDecision,departmentDecision} from '../src/company-leadership.mjs';
+import {companyRoster} from '../src/company-roster.mjs';
 import {officeState} from '../preview/office-state.mjs';
 import {technicalMandate} from '../src/director-assignment.mjs';
 import {dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
@@ -23,11 +24,21 @@ test('technical director locks allowed paths, even when the assignment is modifi
  assert.throws(()=>technicalMandate({kind,allowedFiles:[...allowedFiles,'.github/workflows/injected.yml']}),/technical_scope_mismatch/);
 });
 
-test('owner office lists eleven scoped mandates without inventing qualification',()=>{
+test('owner office lists fifteen scoped mandates without inventing qualification',()=>{
  const state=officeState();
  const leaders=state.colleagues.filter(role=>role.mandate);
- assert.equal(leaders.length,11);
- assert.deepEqual(leaders.map(role=>role.qualification),Array(11).fill('not_verified'));
+ assert.equal(leaders.length,15);
+ assert.deepEqual(leaders.map(role=>role.qualification),Array(15).fill('not_verified'));
  assert.equal(leaders.find(role=>role.id==='solution-architect').titleAr,'المدير التقني');
  assert.equal(leaders.find(role=>role.id==='staffing-scout').mandate.reportsTo,'company-director');
+});
+
+test('department managers can decide local work, but shared conflicts require general coordination',()=>{
+ const role=id=>companyRoster.find(r=>r.id===id);
+ assert.deepEqual(departmentDecision({actor:'integration-architect',roles:[role('integration-engineer')]}),{actor:'integration-architect',decision:'department',reportTo:'solution-architect'});
+ assert.throws(()=>departmentDecision({actor:'integration-architect',roles:[role('database-administrator')]}),/department_scope_mismatch/);
+ assert.throws(()=>departmentDecision({actor:'integration-architect',roles:[role('integration-engineer')],coordinationRequired:true}),/not_delegated/);
+ assert.equal(departmentDecision({actor:'company-director',roles:[role('integration-engineer'),role('database-administrator')],coordinationRequired:true}).decision,'cross-department');
+ assert.throws(()=>departmentDecision({actor:'integration-architect',roles:[{id:'fake',team:'architecture'}]}),/invalid_department_scope/);
+ assert.equal(requireLeadershipDecision('staffing-scout','appoint-qualified-specialist'),'staffing-scout');
 });

@@ -14,10 +14,12 @@ const charter=read('docs/operating-charter.md');
 const opportunities=discoverDashboardOpportunities({base,read:fixtureRead});
 const id='0b0e0f00-0000-4000-8000-000000000001';
 
-test('the director assigns one authorized task with five distinct roster roles and one branch',()=>{
+test('the product manager assigns one authorized task with five distinct roster roles and one branch',()=>{
  assert.equal(assertDistinctRoster(),true);
  const plan=planAssignment({opportunities,charter,base,id});
  assert.ok(plan,'an eligible task exists on the current repository');
+ assert.equal(plan.roles.director,'product-owner');
+ assert.ok(!Object.values(plan.roles).includes('company-director'),'no separate GM approval for routine assignment');
  assert.match(plan.branch,/^badp\/engineering-[a-f0-9-]{36}$/,'the branch the trusted PR gate accepts');
  assert.equal(new Set(Object.values(plan.roles)).size,Object.keys(plan.roles).length);
  assert.notEqual(plan.roles.implementation,plan.roles.review,'an author never reviews its own change');

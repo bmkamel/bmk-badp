@@ -144,7 +144,7 @@ if(stage==='assign'){
   process.exit(0);
  }
  assert.equal((await github('/commits/main')).sha,base,'superseded during research');
- await activity('company-director','plan',plan.kind,'Approved under the R1 charter at '+base);
+ await activity(assignmentRoles.director,'plan',plan.kind,'Department-approved under the R1 charter at '+base+'; periodic report to company-director');
  await outcome('assigned',plan.id);
  // Hand-off first, recorded on the legacy row (queued, or running with an expired
  // lease, and no PR), so no legacy worker can claim the same kind; nothing is deleted.

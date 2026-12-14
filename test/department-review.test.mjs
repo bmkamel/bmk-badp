@@ -33,10 +33,12 @@ function fixture(){
  for(const id of specialists)ledger.roles[id]={wave:4,run:'12345678',qualifiedAt:'2026-12-14',execution:'deterministic'};
  return {ledger,qualified:Object.keys(ledger.roles),requests:specialists.map(id=>({id,work:id}))};
 }
-test('GM appointments require independent evidence and a qualified supervising manager; release does not revoke admission',()=>{
+test('HR appointments require independent evidence and a qualified supervising manager; release does not revoke admission',()=>{
  const input=fixture();
  const approved=staffReview(input);
  assert.equal(approved.appointed.length,3);
+ assert.equal(approved.approvedBy,'staffing-scout');
+ assert.equal(staffReview({...input,qualified:input.qualified.filter(id=>id!=='company-director')}).appointed.length,3,'routine staffing does not wait for GM');
  input.requests.push(input.requests[0]);
  assert.equal(staffReview(input).held[0].reason,'duplicate_assignment');
  input.qualified=input.qualified.filter(id=>id!=='quality-lead'&&id!=='database-administrator');
@@ -51,5 +53,7 @@ test('specialists produce separate evidence for the department handoff',async()=
  const query=async sql=>sql.includes('agent_roles')?qualified.map(role_id=>({role_id})):sql.includes('sqlite_master')?[{name:'team_request_state'}]:[];
  const review=await departmentReview({query,base:'f'.repeat(40),read:p=>p.includes('qualified-roles')?JSON.stringify(ledger):read(p),activity:async(...a)=>notes.push(a),proposals:[]});
  assert.equal(review.outcomes.filter(o=>o.passed).length,3);
+ assert.equal(review.reports.length,3);
+ assert.ok(review.reports.every(r=>r.passed===r.assigned&&r.reportTo));
  for(const id of specialists)assert.ok(notes.some(([actor,phase])=>actor===id&&phase==='verify'));
 });

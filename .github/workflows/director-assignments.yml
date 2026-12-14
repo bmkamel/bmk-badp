@@ -21,7 +21,7 @@ concurrency:
 permissions: {}
 jobs:
   assign:
-    # Role: company-director. Reads the repository and open PRs, records the assignment.
+    # Role: product-owner. Selects authorized departmental work; GM coordinates escalations.
     if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5

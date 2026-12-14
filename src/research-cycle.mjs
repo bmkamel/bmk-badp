@@ -89,7 +89,7 @@ export function decisions({opportunities,charter,base,openKinds}){
   const plan=planAssignment({opportunities:[o],charter,base,openKinds:[]});
   const contract=plan?technicalMandate(plan):null;
   const decision=o.baseline==='existing_baseline'?'reject_duplicate_baseline':!o.verifierAvailable?'qualification_required':!plan?'hold':openKinds.includes(plan.kind)?'deferred':'approved';
-  return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:'company-director',
+  return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:contract?'product-owner':'solution-architect',
    owner:contract?'frontend-engineer':o.lead??'solution-architect',risk:contract?'low':'unclassified',
    acceptance:o.acceptanceTest,acceptanceAr:o.acceptanceAr,evidence:o.evidence,reason:o.excludedReason,
    benefit:o.requirement==='evidence-links-touch'?'Three link groups with measured 44px minimum heights':controls.some(c=>c.requirement===o.requirement)?'One more selector with 44px minimum height':'One verified capability against the documented baseline',

@@ -23,7 +23,7 @@ const qualifiedRoles=[...new Set([...coreRoles,...admitted])];
 // with per-model D1 admission; verify runs offline without any credentials.
 // No mode opens a PR, merges, deploys or writes engineering tasks.
 const [mode,out,...inputs]=process.argv.slice(2);
-assert.ok(['propose','verify','review','qualify'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify <out> [inputs]');
+assert.ok(['propose','verify','review','qualify','probe'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify|probe <out> [inputs]');
 const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,timeout:10000});
 const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
 const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
@@ -63,7 +63,7 @@ async function d1Infer(){
  const db={prepare:sql=>({bind:(...params)=>({run:()=>statement(sql,...params)})})};
  const usage=[];
  const infer=createFreeAgentInfer({db,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
-  openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
+  openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
   localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
@@ -91,6 +91,18 @@ if(mode==='propose'){
  }catch(error){
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
+}else if(mode==='probe'){
+ // One tiny call through whichever cloud route the job gave a key to. The workflow
+ // passes a single provider key, so the rotation can only use that route. It
+ // records route, outcome and token counts, never the key.
+ const {infer,usage}=await d1Infer();
+ try{
+  const reply=await infer({agent:{id:'route-probe',tier:'small'},messages:[{role:'system',content:'Return only a JSON object.'},{role:'user',content:'Return {"ok":true}.'}]});
+  let parsed=null;try{parsed=JSON.parse(reply.content);}catch{}
+  save({status:parsed?.ok===true?'ok':'unexpected_reply',route:reply.route,model:reply.model,usage});
+ }catch(error){
+  save({status:'failed',reason:String(error.cause?.message??error.message).slice(0,120),usage});
+ }
 }else if(mode==='qualify'){
  const wave=Number(inputs[0]);
  assert.ok([1,2,3,4].includes(wave),'wave must be 1-4');
@@ -101,7 +113,7 @@ if(mode==='propose'){
  save({status:'qualified',summary:activationSummary(),...result,
   admitHint:'After review, add qualified roles to the BADP_QUALIFIED_ROLES repository variable.',usage});
 }else if(mode==='verify'){
- assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
+ assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
  const proposed=load(inputs[0]);
  if(proposed.status!=='proposed')save({status:'skipped',reason:proposed.reason??'no proposal'});
  else{

@@ -9,7 +9,7 @@ on:
       task:
         description: Run one shadow engineering task, or qualify one wave of roles
         type: choice
-        options: [shadow-task, qualify-wave]
+        options: [shadow-task, qualify-wave, probe-workers-ai]
         default: shadow-task
       wave:
         description: Role wave to qualify (1-4); used only with qualify-wave
@@ -26,6 +26,28 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  probe-workers-ai:
+    # One small call through Cloudflare Workers AI only, to confirm the token works.
+    # Only the Workers AI token and the D1 admission token are passed, so no other
+    # route can answer. The summary shows the outcome and token counts, never the key.
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && inputs.task == 'probe-workers-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Call Workers AI once through the free rotation
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
+          BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
+        run: |
+          node scripts/free-agent-shadow.mjs probe "$RUNNER_TEMP/probe.json"
+          node -e "const r=require(process.argv[1]);const line='Workers AI probe: '+r.status+(r.route?' via '+r.route:'')+(r.reason?' ('+r.reason+')':'')+' tokens='+JSON.stringify(r.usage.map(u=>[u.prompt,u.completion]));console.log(line);require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,line+'\\n');if(r.status!=='ok')process.exit(1)" "$RUNNER_TEMP/probe.json"
   qualify:
     if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && inputs.task == 'qualify-wave'
     runs-on: ubuntu-latest
@@ -45,6 +67,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
@@ -85,6 +108,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
@@ -151,6 +175,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}

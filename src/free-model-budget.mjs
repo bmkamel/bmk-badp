@@ -14,6 +14,13 @@ export const verifiedFreeLimits=Object.freeze([
  // cap; BADP applies the same 1M/day as its own ceiling to conserve trial credit.
  {provider:'cerebras',model:'gpt-oss-120b',requestsPerDay:2400,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://inference-docs.cerebras.ai/support/rate-limits'},
  {provider:'cerebras',model:'qwen-3.8-27b',requestsPerDay:2400,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://inference-docs.cerebras.ai/support/rate-limits'},
+ // Cloudflare Workers AI, https://developers.cloudflare.com/workers-ai/platform/pricing/, checked 2026-12-14.
+ // The free allocation is 10,000 Neurons/day; gemma-4-26b-a4b-it costs 9,091 Neurons per
+ // M input and 27,273 per M output tokens. 300K tokens/day is at most 8,182 Neurons
+ // even if every token were output, so even the maximum fraction stays inside the
+ // free allocation and nothing can be billed on Workers Paid. No request ceiling is
+ // published; 300/day bounds it.
+ {provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',requestsPerDay:300,tokensPerDay:300000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://developers.cloudflare.com/workers-ai/platform/pricing/'},
 ].map(Object.freeze));
 
 export const defaultFreeTierFraction=0.25;

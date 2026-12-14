@@ -339,7 +339,7 @@ export function compactDashboardContext(kind,sources){
 const contextLimits=Object.freeze({groq:16000,cerebras:30000,'workers-ai':30000});
 export const rateLimitCodes=Object.freeze(['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit']);
 export const singleMediaRuleKinds=Object.freeze([...controls.map(c=>c.kind),'dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send','dashboard-consent-target','dashboard-file-target']);
-export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,routing,fetcher=fetch}={}){
+export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,backupApiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,routing,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
  // The exact reviewed transformation is cheaper and safer than asking a model
@@ -359,7 +359,7 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
   const admission=d1AiBudget(db);
   // Cerebras first when configured: its own daily ceiling keeps the free queue moving when the others are spent.
   if(typeof cerebrasApiKey==='string'&&cerebrasApiKey.trim())providers.push(['cerebras',createCerebrasTransport({apiKey:cerebrasApiKey,model:'gpt-oss-120b',admission,onUsage:usageCallback,fetcher})]);
-  if(typeof apiKey==='string'&&apiKey.trim())providers.push(['openrouter-free',createOpenRouterFreeTransport({apiKey,admission,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
+  if([apiKey,backupApiKey].some(k=>typeof k==='string'&&k.trim()))providers.push(['openrouter-free',createOpenRouterFreeTransport({apiKey,backupApiKey,admission,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
   if(groqFreeVerified===true&&typeof groqApiKey==='string'&&groqApiKey.trim())providers.push(['groq',createGroqTransport({apiKey:groqApiKey,model:'openai/gpt-oss-20b',admission,freePlanVerified:true,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
   // Workers AI last: its free allocation is the smallest (10,000 Neurons/day).
   if(typeof workersAiToken==='string'&&workersAiToken.trim())providers.push(['workers-ai',createWorkersAiTransport({apiToken:workersAiToken,admission,onUsage:usageCallback,fetcher})]);

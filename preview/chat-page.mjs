@@ -239,7 +239,7 @@ function client() {
     return response.json();
   }
   async function refreshEngineering() {
-    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt}=await engineering();
+    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt,workspace=[]}=await engineering();
     const status=$('engineering-inspection');
     status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');
     $('engineering-switch').textContent=paused?t('Resume engineering','استئناف التشغيل الهندسي'):t('Pause engineering','إيقاف التشغيل الهندسي');
@@ -300,26 +300,28 @@ function client() {
         discoveryPanel.append(list);
       }
     }
-    renderEngineering({tasks,intake,usage});
+    renderEngineering({tasks,intake,usage,workspace});
   }
 
   let engineeringRecords;
   function renderEngineering(data) {
     engineeringRecords=data;
-    const {tasks,intake,usage}=data;
+    const {tasks,intake,usage,workspace=[]}=data;
+    const views=new Map(workspace.map(view=>[view.id,view]));
+    const isActive=task=>views.get(task.id)?.active??['queued','running','paused','blocked','needs_scope'].includes(task.status);
     const filter=$('engineering-filter').value;
     const query=$('engineering-search').value.trim().toLowerCase();
-    const records=[...intake,...tasks];
-    const fingerprint=JSON.stringify([records,usage,filter,query]);
+    const records=[...intake,...tasks].sort((a,b)=>Number(isActive(b))-Number(isActive(a)));
+    const fingerprint=JSON.stringify([records,usage,workspace,filter,query]);
     if (fingerprint===refreshEngineering.last) return;
     refreshEngineering.last=fingerprint;
     const cards=$('engineering-summary');
     for(const card of cards.querySelectorAll('button')){
       const state=card.dataset.state;
-      card.querySelector('strong').textContent=state==='all'?records.length:records.filter(task=>task.status===state).length;
+      card.querySelector('strong').textContent=state==='all'?records.length:state==='active'?records.filter(isActive).length:records.filter(task=>task.status===state).length;
       card.setAttribute('aria-pressed',String(state===filter));
     }
-    const visible=records.filter(task=>(filter==='all'||task.status===filter) &&
+    const visible=records.filter(task=>(filter==='all'||(filter==='active'?isActive(task):task.status===filter)) &&
       [task.id,task.command,task.kind,task.recipe,task.pr,task.run_id,task.merge_sha]
         .some(value=>String(value??'').toLowerCase().includes(query)));
     $('engineering-result-count').textContent=t('Showing','المعروض')+' '+visible.length+' / '+records.length;
@@ -331,6 +333,40 @@ function client() {
       const title=task.command||({'theme-actions':t('Arabic theme controls','تعريب زر المظهر'),'language-names':t('Language names','أسماء اللغات'),'dashboard-data-freshness':t('Dashboard data freshness','حداثة بيانات اللوحة'),'dashboard-retry-visibility':t('Task retry visibility','إظهار محاولات المهام')}[task.kind])||(task.recipe==='dashboard-theme-selector'?t('Dashboard theme selector','اختيار مظهر اللوحة'):task.kind==='dashboard-theme'?t('Dashboard theme','مظهر اللوحة'):t('Composer keyboard shortcut','اختصار لوحة المفاتيح'));
       const stage=status[task.status]||({inspected:t('Inspected','تم الفحص'),needs_scope:t('Requires engineering review','تحتاج مراجعة النطاق')}[task.status]);
       line.append(node('span',title+' · '+stage+' '));
+      const view=views.get(task.id);
+      if(view){
+        line.classList.add('task-card');
+        if(view.active) line.dataset.active='true';
+        const unverified=t('Unverified','غير متحقق');
+        const facts=node('dl');
+        facts.className='task-facts';
+        const fact=(label,value,state)=>{
+          const item=node('div');
+          if(state) item.dataset.state=state;
+          item.append(node('dt',label));
+          const detail=node('dd');
+          if(typeof value==='string') detail.textContent=value; else detail.append(value);
+          item.append(detail);
+          facts.append(item);
+        };
+        const lang=ar?'ar':'en';
+        fact(t('Owner','المسؤول'),view.owner[lang]);
+        fact(t('Stage','المرحلة'),(view.stage.step?t('Step ','الخطوة ')+view.stage.step+t(' of ',' من ')+view.stage.of+' · ':'')+view.stage[lang],view.stage.key);
+        const testState={passed:t('Passed','نجحت'),failed:t('Failed','فشلت'),unverified}[view.tests.state];
+        const tests=node('span',testState);
+        if(view.tests.items.length) tests.append(node('small',view.tests.items.map(item=>item.name+': '+item.result).join(' · ')));
+        if(view.tests.url){const link=node('a',t('Open run','فتح التشغيل'));link.href=view.tests.url;link.target='_blank';link.rel='noopener noreferrer';tests.append(' ',link);}
+        fact(t('Tests','الاختبارات'),tests,view.tests.state);
+        fact(t('Review','المراجعة'),{passed:t('Passed','نجحت'),failed:t('Failed','فشلت')}[view.review]??unverified,view.review);
+        if(view.preview){
+          const link=node('a',t('Open live preview','فتح المعاينة الحية'));
+          link.href=view.preview;link.target='_blank';link.rel='noopener noreferrer';
+          if(view.deployment.sha) link.append(' ',node('small',view.deployment.sha.slice(0,7)));
+          fact(t('Preview','المعاينة'),link,'verified');
+        } else fact(t('Preview','المعاينة'),view.active?t('Not available yet','غير متاحة بعد'):unverified,'unverified');
+        if(view.next?.[lang]) fact(t('Next','التالي'),view.next[lang]);
+        line.append(facts);
+      }
        if(Number.isInteger(task.attempts)) line.append(node('small',t('Attempts','المحاولات')+' '+task.attempts));
       if(task.reason) line.append(node('small',task.reason==='daily_quota'?t('Daily quota reserved. Retries next UTC day.','الحصة اليومية محجوزة. تُستأنف المحاولة في اليوم التالي بتوقيت UTC.'):task.reason));
       if(task.summary) line.append(node('small',JSON.parse(task.summary).join(', ')||t('No eligible change','لا يوجد تغيير مؤهل')));
@@ -536,6 +572,14 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 #engineering-history a,#engineering-history small{margin-inline-end:.5rem}
 @media (max-width: 560px) { #engineering-history a { display: inline-flex; align-items: center; min-height: 48px; } }
 #engineering-discovery{font-size:.875rem}
+.task-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0}
+.task-facts div{display:grid;grid-template-columns:minmax(84px,max-content) minmax(0,1fr);gap:2px 10px;align-items:baseline}
+.task-facts dt{color:var(--muted);font-size:.8rem}.task-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.task-facts [data-state=unverified] dd,.task-facts [data-state=blocked] dd{color:var(--muted);font-style:italic}
+.task-facts [data-state=failed] dd{color:var(--failure)}
+.task-card[data-active=true]{border-inline-start:4px solid var(--accent)}
+@container (min-width:640px){.task-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.task-facts dd small{display:block;font-weight:400}
 .empty-state{border:1px dashed var(--line);color:var(--muted);border-radius:var(--radius);padding:16px}
 @media(min-width:980px){.portal-shell{display:grid;grid-template-columns:minmax(134px,166px) minmax(0,1fr);max-width:1560px;margin:auto}.topbar{flex-direction:column;align-items:stretch;justify-content:start;align-self:start;gap:20px;padding:20px 14px;border-inline-end:1px solid var(--line);border-block-end:0;min-height:100vh}.topbar nav{display:grid;justify-items:start}.theme-control{display:grid;gap:3px}.workspace{width:100%}}
 </style><div class="portal-shell"><header class="topbar">
@@ -581,7 +625,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 <h2 id="engineering-heading">${t('Task monitor','متابعة المهام')}</h2>
 <p class="muted">${t('Check what is running, what is blocked, and what actually deployed.','شوف إيه اللي شغّال، وإيه اللي وقف، وإيه اللي اتنشر فعلًا.')}</p>
 <div id="engineering-summary" class="project-metrics" role="group" aria-label="${t('Filter recent records','تصفية السجلات الحديثة')}">
-${[['all',t('Recent records','السجلات الحديثة')],['queued',t('Queued','في الانتظار')],['running',t('Running','قيد التنفيذ')],['verified',t('Deployment verified','تم التحقق من النشر')]].map(([state,label])=>`<button type="button" data-state="${state}" aria-pressed="${state==='all'}"><strong>—</strong><span>${label}</span></button>`).join('')}
+${[['all',t('Recent records','السجلات الحديثة')],['active',t('Active tasks','المهام النشطة')],['queued',t('Queued','في الانتظار')],['running',t('Running','قيد التنفيذ')],['verified',t('Deployment verified','تم التحقق من النشر')]].map(([state,label])=>`<button type="button" data-state="${state}" aria-pressed="${state==='all'}"><strong>—</strong><span>${label}</span></button>`).join('')}
 </div>
 <div class="project-filters">
 <label for="engineering-search">${t('Search by command, task ID or PR','ابحث بالأمر أو معرّف المهمة أو طلب الدمج')}
@@ -589,6 +633,7 @@ ${[['all',t('Recent records','السجلات الحديثة')],['queued',t('Queu
 <label for="engineering-filter">${t('Task status','حالة المهمة')}</label>
 <select id="engineering-filter">
 <option value="all">${t('All statuses','كل الحالات')}</option>
+<option value="active">${t('Active tasks','المهام النشطة')}</option>
 <option value="queued">${t('Queued','في الانتظار')}</option>
 <option value="running">${t('Running','قيد التنفيذ')}</option>
 <option value="paused">${t('Paused','متوقفة')}</option>

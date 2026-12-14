@@ -78,6 +78,7 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
  assert.match(workflow,/max-parallel: 3/);
+ assert.match(workflow,/vars\.BADP_SHADOW_AUTO_ENABLED == 'true'/,'speculative schedules require explicit enablement while delivery is being proven');
  assert.match(workflow,/lane: \[ui, office, release\]/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);

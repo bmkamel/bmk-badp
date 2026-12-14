@@ -1,3 +1,4 @@
+import {officeEvidenceKind,officeEvidencePath,officeEvidenceContract,officeEvidenceProposal} from './office-evidence-contract.mjs';
 import {rankRoutes} from '../preview/route-ranking.mjs';
 import {controls,controlContracts} from './research-controls.mjs';
 import {createHash} from 'node:crypto';
@@ -70,6 +71,7 @@ export function hasFileTarget(source){
 
 const contracts=Object.freeze({
  ...controlContracts,
+ [officeEvidenceKind]:officeEvidenceContract,
  'dashboard-task-cards':Object.freeze({
   requirement:'task-cards',priority:0,
   files:Object.freeze(['preview/chat-page.mjs']),
@@ -157,6 +159,12 @@ export function eligibleDashboardTasks(opportunities){
 function applyPatches(kind,sources,patches){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||!Array.isArray(patches)||patches.length!==contract.files.length)throw Error('invalid_dashboard_patches');
+ if(kind===officeEvidenceKind){
+  const expected=officeEvidenceProposal(sources[officeEvidencePath]);
+  if(!expected||JSON.stringify({patches})!==expected)throw Error('invalid_office_evidence_patch');
+  const [patch]=patches;
+  return Object.freeze({...sources,[officeEvidencePath]:sources[officeEvidencePath].replace(patch.find,()=>patch.replace)});
+ }
  const seen=new Set();
  const output={...sources};
  let budget=0;
@@ -249,6 +257,7 @@ export function materializeDashboardCandidate(kind,sources,proposal){
  // Reviewed transformations for the two exact, low-risk dashboard contracts.
  // No provider calls, no credentials, no changes outside the existing verifier.
 export function deterministicDashboardCandidate(kind,sources){
+ if(kind===officeEvidenceKind){const proposal=officeEvidenceProposal(sources?.[officeEvidencePath]);return proposal?{proposal,provider:'BADP-reviewed-transform',result:materializeDashboardCandidate(kind,sources,proposal)}:null;}
  const apiPath='preview/engineering.mjs',uiPath='preview/chat-page.mjs';
  const api=sources?.[apiPath],ui=sources?.[uiPath];
  const contract=dashboardTaskContract(kind);
@@ -329,6 +338,14 @@ export const singleMediaRuleKinds=Object.freeze([...controls.map(c=>c.kind),'das
 export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,routing,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
+ // The exact reviewed transformation is cheaper and safer than asking a model
+ // to copy known code. Record it honestly as deterministic execution.
+ if(kind===officeEvidenceKind){
+  const proposal=officeEvidenceProposal(sources[officeEvidencePath]);
+  if(!proposal)return {reason:'invalid_dashboard_context'};
+  const result=materializeDashboardCandidate(kind,sources,proposal);
+  return {provider:'BADP-reviewed-transform',proposal,result,attempts:[{provider:'BADP-reviewed-transform',outcome:'accepted'}]};
+ }
  const context=Object.fromEntries(contract.files.map(path=>[path,sources[path]]));
  if(Object.values(context).some(source=>typeof source!=='string'||Buffer.byteLength(source)>300000))return {reason:'invalid_dashboard_context'};
  const usageCallback=value=>{usage=value;};

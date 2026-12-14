@@ -237,7 +237,7 @@ if(stage==='assign'){
   '- Director: '+plan.roles.director+' selected '+plan.kind+' at '+base+'.',
   '- Research: '+plan.roles.research+': '+research.opportunity.title+' ('+research.opportunity.requirement+'); policy '+research.policy.path+' @ '+research.policy.sha256+'.',
   '- Technical authority: '+research.technical.actor+' verified the registered contract and allowed paths.',
-  '- Implementation: '+plan.roles.implementation+' via free route '+candidate.provider+'; attempts: '+candidate.attempts.map(a=>a.provider+':'+a.outcome).join(' -> ')+'.',
+  '- Implementation: '+plan.roles.implementation+' via '+(candidate.provider==='BADP-reviewed-transform'?'reviewed deterministic transform ':'free route ')+candidate.provider+'; attempts: '+candidate.attempts.map(a=>a.provider+':'+a.outcome).join(' -> ')+'.',
   '- QA: '+plan.roles.qa+': sandbox check and full suite passed on digest '+process.env.QA_DIGEST+'.',
   '- Review: BADP CI and the independent workspace preview director must pass on this exact head.',
   '- Release: '+plan.roles.release+' merges only after both, then deploys and verifies the live sourceSha.'].join('\n');

@@ -1,3 +1,4 @@
+import {officeEvidencePath,officeEvidenceKind,officeEvidenceContract,officeEvidenceMissing} from './office-evidence-contract.mjs';
 import {roadmap} from './benchmark-plan.mjs';
 import {inspectBaseline,qualify} from './qualification-review.mjs';
 import {createHash} from 'node:crypto';
@@ -75,6 +76,18 @@ export function compare({sources,read,base,inventory}){
   gaps.set(feature,{requirement:'benchmark-'+feature,title:'Evaluate '+feature+' for mobile BADP',
    priority:target?.[0]??30,lead:target?.[1],acceptanceAr:target?.[3],acceptanceTest:target?.[2]??'Demonstrate one reproducible '+feature+' journey in English and Arabic against a negative fixture',
    evidence:[...evidence,...baseline.evidence],baseline:target?'partial_or_unverified':baseline.state,origin:s.name,verifierAvailable:false,excludedReason:'trusted_task_specific_verifier_missing'});
+ }
+ // Register a precise local gap only when the research sources actually identify
+ // observability and the reviewed anchor is present on this revision.
+ if(gaps.has('observability')){
+  const office=read(officeEvidencePath);
+  if(officeEvidenceMissing(office)){
+   const requirement=officeEvidenceContract.requirement,sha256=hash(office);
+   opportunities.push({requirement,title:'Link recorded QA and review runs in office assignments',priority:officeEvidenceContract.priority,
+    origin:gaps.get('observability').origin,id:hash(JSON.stringify([base,requirement,[[officeEvidencePath,sha256]]])),base,
+    evidence:[{path:officeEvidencePath,sha256}],allowedFiles:[officeEvidencePath],acceptanceTest:officeEvidenceKind,
+    verifierAvailable:true,excludedReason:null,status:'review-required',executionAuthorized:false});
+  }
  }
  const findings=[...opportunities,...gaps.values()].map(o=>{
   const qualification=qualify(o,ui);

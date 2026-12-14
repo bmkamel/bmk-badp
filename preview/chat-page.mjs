@@ -572,6 +572,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 #engineering-filter { min-height: 44px; }
 #engineering-result-count,.engineering-footnote,#engineering-inspection{font-size:.84rem;color:var(--muted);margin-block:10px}
 #engineering-error{color:var(--failure)}
+#engineering-inspection a, #engineering-discovery a, #history article a { display: inline-flex; align-items: center; min-height: 44px; }
 #engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}
 @media (min-width: 800px) { #engineering-history { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } #engineering-history li { padding: 16px; } }
 .engineering-pane{container-type:inline-size}#engineering-history{margin:0}

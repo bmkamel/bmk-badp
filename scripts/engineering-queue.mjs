@@ -203,7 +203,7 @@ async function discoverAndClaim(localCandidate) {
     const preserveAttempts=(quota||limited)?1:0;
     const reason=persistedGenerationReason(generated);
     await query(deferModelGeneration,preserveAttempts,preserveAttempts,reason,limited?1:0,task.id,run);
-    console.log('Deferred '+task.kind+' '+(quota?'daily_quota':limited?'provider_rate_limited':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:''));
+    console.log('Deferred '+task.kind+' '+(quota?'daily_quota':limited?'provider_rate_limited':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:'')+(!quota&&!limited&&/^[a-z_]{3,60}$/.test(generated.reason??'')?' code='+generated.reason:''));
     return;
   }
   const updated = await query("UPDATE engineering_model_tasks SET base_sha=?,proposal=?,provider=?,reason=NULL WHERE id=? AND run_id=? AND status='running' AND lease_until>unixepoch() RETURNING *",base,generated.proposal,generated.provider,task.id,run);

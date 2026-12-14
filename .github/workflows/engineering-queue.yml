@@ -25,6 +25,14 @@ on:
       - 'scripts/check-dashboard-sandbox.mjs'
       - 'test/dashboard-opportunity-discovery.test.mjs'
       - 'test/dashboard-task-engineering.test.mjs'
+  # Owner decision (2026-12-14): chain the next cycle after each successful
+  # deploy. GitHub fires the cron below only about twice a day; it stays as the
+  # floor. A cycle that merges triggers a deploy, which triggers the next cycle;
+  # a cycle with nothing to merge ends the chain until the next cron.
+  workflow_run:
+    workflows: ['BADP Preview Deploy']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       native_provider:
@@ -87,7 +95,7 @@ jobs:
           if-no-files-found: error
   prepare:
     needs: open-weight-candidate
-    if: always() && !cancelled() && github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && (needs.open-weight-candidate.result == 'skipped' || needs.open-weight-candidate.outputs.ready == 'true')
+    if: always() && !cancelled() && github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && (needs.open-weight-candidate.result == 'skipped' || needs.open-weight-candidate.outputs.ready == 'true') && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 7
     outputs:

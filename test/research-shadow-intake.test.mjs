@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {researchShadowPlans,researchLanes,researchLanePaths,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
+import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
 import {proposeCandidate,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
@@ -77,8 +77,8 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
- assert.match(workflow,/max-parallel: 2/);
- assert.match(workflow,/lane: \[ui, office\]/);
+ assert.match(workflow,/max-parallel: 3/);
+ assert.match(workflow,/lane: \[ui, office, release\]/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);
  assert.match(lane,/BADP_RESEARCH_LANE: \$\{\{ inputs.lane \}\}/);
@@ -148,10 +148,12 @@ test('scheduled coding avoids spending quota on candidates that cannot be indepe
 
 test('parallel lanes claim distinct paths atomically and prevent overlapping work on one revision',async()=>{
  const db=new DatabaseSync(':memory:');
- const ui='benchmark-visual edits',office='benchmark-observability';
- const paths=[...availablePaths,'preview/office-state.mjs'];
+ const ui='benchmark-visual edits',office='benchmark-observability',release='benchmark-security scan';
+ const paths=[...availablePaths,'preview/office-state.mjs','preview/task-workspace.mjs'];
  assert.deepEqual(researchLanePaths('ui',paths),researchLanes.ui);
  assert.deepEqual(researchLanePaths('office',paths),researchLanes.office);
+ assert.deepEqual(researchLanePaths('release',paths),researchLanes.release);
+ assert.equal(researchLaneForGap(release),'release');
  assert.throws(()=>researchLanePaths('unknown',paths),/invalid_research_lane/);
  try{
   for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
@@ -159,20 +161,21 @@ test('parallel lanes claim distinct paths atomically and prevent overlapping wor
   const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
   for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
   const data=structuredClone(findings);
-  for(const name of [ui,office]){
+  for(const name of [ui,office,release]){
    data.proposals.push({gap:name,priority:4,decision:'qualification_required',contract:null});
    data.goals.qualificationWork.outcomes.push({gap:name,base,state:'baseline_passed',executionAuthorized:false,reviewStatus:'required'});
   }
   db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(data));
-  for(const name of [gap,ui,office])db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(name,base,'10');
+  for(const name of [gap,ui,office,release])db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(name,base,'10');
   const args={base,run:'20',qualified,availablePaths:paths};
-  const [a,b]=await Promise.all([claimResearchShadow(statement,{...args,lane:'ui'}),claimResearchShadow(statement,{...args,lane:'office'})]);
-  assert.equal(a.gap,gap);assert.equal(b.gap,office);
+  const [a,b,c]=await Promise.all([claimResearchShadow(statement,{...args,lane:'ui'}),claimResearchShadow(statement,{...args,lane:'office'}),claimResearchShadow(statement,{...args,lane:'release'})]);
+  assert.equal(a.gap,gap);assert.equal(b.gap,office);assert.equal(c.gap,release);
   assert.deepEqual(a.plan.allowedPaths,researchLanes.ui);
   assert.deepEqual(b.plan.allowedPaths,researchLanes.office);
+  assert.deepEqual(c.plan.allowedPaths,researchLanes.release);
   assert.equal(await claimResearchShadow(statement,{...args,run:'21',lane:'ui'}),null,'same file remains reserved');
   assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),true);
   assert.equal(await claimResearchShadow(statement,{...args,run:'22',lane:'ui'}),null,'handoff also reserves the source');
-  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,2);
+  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);
  }finally{db.close();}
 });

@@ -96,23 +96,108 @@ function client() {
   function keepFocus(draw) {
     const a = document.activeElement;
     const rowId = a?.closest?.('.row')?.dataset.id;
+    const seatId = a?.closest?.('.seat')?.dataset?.id, onOwner = a?.closest?.('.seat.owner');
     const chip = a?.classList?.contains('chipbtn') ? [a.parentElement.id, [...a.parentElement.children].indexOf(a)] : null;
     draw();
-    if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
+    if (seatId) document.querySelector('.seat[data-id="' + CSS.escape(seatId) + '"]')?.focus();
+    else if (onOwner) document.querySelector('.seat.owner')?.focus();
+    else if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
     else if (chip) $(chip[0])?.children[chip[1]]?.focus();
   }
   const map = $('office-map');
   const lobby = {id:'all',en:'Lobby',ar:'الاستقبال',color:'#a87938'};
   const roomLabels = [lobby, ...teams];
+  const scenes = new Map();
   const roomButtons = roomLabels.map(item => {
+    const box = el('div', 'room');
+    box.style.setProperty('--room', item.color);
     const b = el('button', 'room-btn');
     b.type = 'button';
-    b.style.setProperty('--room', item.color);
-    b.append(el('span', 'room-desk'), el('span', 'room-name', ar ? item.ar : item.en), el('span', 'room-marker', t('You are here','أنت هنا')));
+    const count = el('span', 'room-count');
+    b.append(el('span', 'room-name', ar ? item.ar : item.en), count, el('span', 'room-marker', t('You are here','أنت هنا')));
     b.addEventListener('click', () => move(item.id));
-    map.append(b);
+    const scene = s('svg', {viewBox:'0 0 320 214', class:'scene', role:'group', 'aria-label':(ar ? item.ar : item.en)});
+    box.append(b, scene);
+    map.append(box);
+    scenes.set(item.id, {scene, count, box});
     return b;
   });
+  // Isometric room shell: two walls, a window, a team stripe, a tiled floor and a plant.
+  const edge = f => [160 + 145 * f, 62 + 66 * f];
+  function shell(scene, color) {
+    scene.append(s('polygon', {points:'15,128 160,62 160,12 15,78', class:'wall-l'}),
+      s('polygon', {points:'160,62 305,128 305,78 160,12', class:'wall-r'}),
+      s('polygon', {points:'15,78 160,12 160,20 15,86', fill:color, class:'stripe'}));
+    const [x1, y1] = edge(.3), [x2, y2] = edge(.7);
+    scene.append(s('polygon', {points:`${x1},${y1 - 14} ${x2},${y2 - 14} ${x2},${y2 - 40} ${x1},${y1 - 40}`, class:'window'}));
+    scene.append(s('polygon', {points:'160,62 305,128 160,194 15,128', class:'floor-tile'}));
+    for (const f of [.25, .5, .75]) {
+      scene.append(s('line', {x1:160 + 145 * f, y1:62 + 66 * f, x2:15 + 145 * f, y2:128 + 66 * f, class:'grout'}),
+        s('line', {x1:160 - 145 * f, y1:62 + 66 * f, x2:305 - 145 * f, y2:128 + 66 * f, class:'grout'}));
+    }
+    scene.append(s('rect', {x:36, y:112, width:12, height:12, rx:2, class:'pot'}),
+      s('circle', {cx:42, cy:104, r:9, class:'leaf'}), s('circle', {cx:36, cy:98, r:6, class:'leaf'}), s('circle', {cx:48, cy:97, r:6, class:'leaf'}));
+  }
+  const marks = {running:'…', waiting:'!', blocked:'×', assigned:'•', completed:'✓', needs_qualification:'?', not_verified:'?'};
+  function figure(g, color, h) {
+    g.append(s('ellipse', {cx:0, cy:14, rx:22, ry:8, class:'shadow'}),
+      s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}),
+      s('path', {d:'M-10 0 Q-10 -17 0 -17 Q10 -17 10 0 Z', fill:color}),
+      s('circle', {cx:0, cy:-24, r:7.5, fill:skins[h % skins.length]}),
+      s('path', {d:'M-7.5 -25 Q-8 -33.5 0 -33.5 Q8 -33.5 7.5 -25 Q3.5 -29.5 0 -29.5 Q-3.5 -29.5 -7.5 -25 Z', fill:hairs[(h >>> 3) % hairs.length]}));
+  }
+  function desk(g) {
+    g.append(s('polygon', {points:'-20,6 0,16 0,22 -20,12', class:'desk-l'}), s('polygon', {points:'0,16 20,6 20,12 0,22', class:'desk-r'}),
+      s('polygon', {points:'-20,6 0,-4 20,6 0,16', class:'desk-top'}),
+      s('polygon', {points:'-7,6 5,0 5,-9 -7,-3', class:'screen'}));
+  }
+  function bubble(g, mark) {
+    const b = s('g', {class:'bubble', transform:'translate(11 -44)'});
+    b.append(s('rect', {x:-8, y:-8, width:16, height:14, rx:5}), s('path', {d:'M-3 6 L0 10 L3 6 Z'}));
+    const tx = s('text', {x:0, y:2.5, 'text-anchor':'middle'}); tx.textContent = mark; b.append(tx);
+    g.append(b);
+  }
+  function seat(scene, c, x, y) {
+    const g = s('g', {class:'seat st-' + c.status + (selected === c.id ? ' sel' : ''), transform:`translate(${x} ${y})`, tabindex:'0', role:'button',
+      'aria-label':nameOf(c) + ' · ' + statusLabel[c.status]});
+    g.dataset.id = c.id;
+    const tip = s('title', {}); tip.textContent = [nameOf(c), statusLabel[c.status], headline(c)].filter(Boolean).join(' · '); g.append(tip);
+    figure(g, teamOf(c.team)?.color ?? '#64748b', hash(c.id));
+    desk(g);
+    if (marks[c.status]) bubble(g, marks[c.status]);
+    const go = () => select(c.id);
+    g.addEventListener('click', go);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    scene.append(g);
+  }
+  function owner(scene) {
+    const waiting = state.stats.waitingOnYou;
+    scene.append(s('polygon', {points:'80,150 160,110 200,130 120,170', class:'desk-top'}),
+      s('polygon', {points:'80,150 120,170 120,180 80,160', class:'desk-l'}), s('polygon', {points:'120,170 200,130 200,140 120,180', class:'desk-r'}));
+    const g = s('g', {class:'seat owner' + (waiting ? ' st-waiting' : ''), transform:'translate(160 104)', tabindex:'0', role:'button',
+      'aria-label':t('You','أنت') + ' · ' + fmt(waiting) + ' ' + t('waiting on you','ينتظرونك')});
+    const tip = s('title', {}); tip.textContent = g.getAttribute('aria-label'); g.append(tip);
+    figure(g, 'var(--accent)', hash('owner'));
+    if (waiting) bubble(g, waiting > 9 ? '9+' : String(waiting));
+    const go = () => { switchTab('assignments'); $('tab-assignments').focus(); };
+    g.addEventListener('click', go);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    scene.append(g);
+    scene.append(s('rect', {x:214, y:128, width:56, height:16, rx:6, class:'sofa'}), s('rect', {x:214, y:118, width:56, height:12, rx:5, class:'sofa back'}));
+  }
+  function drawFloor() {
+    for (const item of roomLabels) {
+      const {scene, count, box} = scenes.get(item.id);
+      scene.replaceChildren();
+      shell(scene, item.color);
+      box.classList.toggle('here', item.id === room);
+      if (item.id === 'all') { owner(scene); count.textContent = fmt(state.stats.waitingOnYou) + ' ' + t('waiting on you','ينتظرونك'); continue; }
+      const members = state.colleagues.filter(c => c.team === item.id).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+      for (const p of floorSlots(members.length)) seat(scene, members[p.index], p.x, p.y);
+      const live = ['running','waiting','blocked'].filter(st => members.some(c => c.status === st));
+      count.textContent = live.length ? live.map(st => fmt(members.filter(c => c.status === st).length) + ' ' + statusLabel[st]).join(' · ') : fmt(members.length) + ' ' + t('colleagues','زملاء');
+    }
+  }
   function move(id) {
     room = id;
     teamFilter = 'all';
@@ -142,6 +227,7 @@ function client() {
   move('all');
   function renderTeam() { keepFocus(drawTeam); }
   function drawTeam() {
+    drawFloor();
     const filters = $('team-filters');
     filters.replaceChildren();
     const roster = state.colleagues.filter(c => room === 'all' || c.team === room);
@@ -473,18 +559,34 @@ nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav a{display:inline-
 .layout{padding:12px 16px 24px}
 .floor{margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
 .floor h2{margin:0;font-size:1.15rem}.floor p{margin:4px 0 10px}
-#office-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;background:var(--bg);border-radius:12px}
-.room-btn{position:relative;display:grid;justify-items:start;align-content:center;text-align:start;gap:4px;min-block-size:90px;padding:.55rem;overflow-wrap:anywhere;isolation:isolate;border-block-start:3px solid var(--room);box-shadow:0 3px 0 var(--line);background:var(--raised)}
-.room-btn[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
-.room-desk{inline-size:28px;block-size:11px;border:2px solid var(--room);border-radius:3px;transform:skewY(-14deg);box-shadow:3px 3px 0 var(--line)}
+#office-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;background:linear-gradient(180deg,var(--raised),var(--bg));border-radius:14px}
+.room{display:grid;align-content:start;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-block-start:3px solid var(--room);overflow:hidden}
+.room.here{outline:2px solid var(--accent);outline-offset:1px}
+.room-btn{display:grid;justify-items:start;text-align:start;gap:0;border:0;border-radius:0;background:none;padding:.45rem .6rem .1rem;min-height:44px;overflow-wrap:anywhere}
+.room-name{font-size:.84rem;font-weight:700}.room-count{font-size:.68rem;color:var(--muted)}.room-marker{display:none;font-size:.68rem;color:var(--accent);font-weight:700}.room-btn[aria-pressed=true] .room-marker{display:block}
+.scene{display:block;width:100%;height:auto}
+.wall-l{fill:color-mix(in srgb,var(--room) 16%,var(--raised))}.wall-r{fill:color-mix(in srgb,var(--room) 8%,var(--surface))}.stripe{opacity:.85}
+.window{fill:color-mix(in srgb,#7dd3fc 45%,var(--surface));stroke:var(--line);stroke-width:1.5}
+.floor-tile{fill:color-mix(in srgb,var(--room) 10%,var(--bg));stroke:var(--line)}.grout{stroke:var(--line);stroke-width:.6;opacity:.7}
+.pot{fill:#a0673f}.leaf{fill:#3f9f62}.sofa{fill:color-mix(in srgb,var(--accent) 35%,var(--raised))}.sofa.back{opacity:.75}
+.shadow{fill:#000;opacity:.14}.chair{fill:color-mix(in srgb,var(--ink) 25%,var(--raised))}
+.desk-top{fill:#c99b6d}.desk-l{fill:#9c7049}.desk-r{fill:#b4835a}.screen{fill:#334155}
+.seat{cursor:pointer;outline:none}.seat:focus-visible .shadow,.seat.sel .shadow{fill:var(--accent);opacity:.6}
+.seat.st-running .screen{fill:var(--run)}.seat.st-blocked .screen{fill:var(--bad)}
+.seat.st-not_verified,.seat.st-needs_qualification{opacity:.5}.seat.st-not_verified .desk-top,.seat.st-needs_qualification .desk-top{stroke:var(--muted);stroke-dasharray:3 2}
+.bubble rect,.bubble path{fill:var(--surface);stroke:var(--line)}.bubble text{font:700 10px system-ui,sans-serif;fill:var(--ink)}
+.st-running .bubble rect,.st-running .bubble path{fill:var(--run);stroke:none}.st-waiting .bubble rect,.st-waiting .bubble path{fill:var(--wait);stroke:none}
+.st-blocked .bubble rect,.st-blocked .bubble path{fill:var(--bad);stroke:none}.st-assigned .bubble rect,.st-assigned .bubble path{fill:var(--assigned);stroke:none}
+.st-completed .bubble rect,.st-completed .bubble path{fill:var(--done);stroke:none}
+.st-running .bubble text,.st-waiting .bubble text,.st-blocked .bubble text,.st-assigned .bubble text,.st-completed .bubble text{fill:#fff}
+@media(min-width:620px){#office-map{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.seat.st-running .bubble{animation:bob 1.6s ease-in-out infinite}.seat.st-running .screen{animation:glow 1.2s ease-in-out infinite alternate}.seat:hover{filter:brightness(1.08)}}
+@keyframes bob{50%{transform:translate(11px,-47px)}}@keyframes glow{to{opacity:.55}}
 .role-talk{margin-block-start:8px}
 #role-chat{margin-block-start:12px;padding:10px;background:var(--raised);border-radius:12px}
 #role-chat-list{display:grid;gap:6px;max-block-size:230px;overflow:auto;list-style:none;padding:0}
 #role-chat-list li{overflow-wrap:anywhere;white-space:pre-wrap}
 #role-chat-form{display:grid;gap:6px}#role-chat-input{width:100%;min-height:70px;resize:vertical;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px}
-.room-name{font-size:.82rem;font-weight:700}.room-marker{visibility:hidden;font-size:.7rem;color:var(--accent)}.room-btn[aria-pressed=true] .room-marker{visibility:visible}
-@media(min-width:620px){#office-map{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(prefers-reduced-motion:no-preference){.room-btn:hover .room-desk{transform:skewY(-14deg) translateY(-2px)}.room-desk{transition:transform .15s}}
 .filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
 .chipbtn{flex:0 0 auto;border-radius:999px;font-size:.8rem;min-height:36px;padding:.2rem .7rem}
 .chipbtn[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
@@ -540,7 +642,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <button type="button" role="tab" id="tab-shipped" aria-controls="shipped-board">${t('Shipped and activity','ما تم شحنه والنشاط')}</button></div>
 <div class="layout" id="layout">
 <main>
-<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Choose a room or use the arrow keys while focused on the map. Select a colleague below to review their work.','اختَر غرفة أو استخدم مفاتيح الأسهم داخل الخريطة. اختَر زميلاً بالأسفل لمراجعة شغله.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
+<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles whose qualification is not verified.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار تأهيلها غير متحقق.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>
@@ -554,4 +656,14 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <script src="/dashboard/office.js"></script></html>`;
 }
 
-export const officeScript = '(' + client.toString() + ')();';
+// Desk positions on the isometric floor (diamond centred at 160,128), back rows first.
+export function floorSlots(n) {
+  const rows = Math.ceil(n / 3), ys = rows === 1 ? [128] : rows === 2 ? [108, 150] : [92, 128, 164];
+  const slots = [];
+  for (let r = 0, i = 0; r < rows; r++) {
+    const m = Math.min(3, n - i), shift = rows === 3 && (r === 1 || m === 2) ? 24 : 0;
+    for (let k = 0; k < m; k++, i++) slots.push({x: 160 + (k - (m - 1) / 2) * 48 + shift, y: ys[r], index: i});
+  }
+  return slots;
+}
+export const officeScript = floorSlots.toString() + ';(' + client.toString() + ')();';

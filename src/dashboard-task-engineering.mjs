@@ -57,6 +57,15 @@ export function hasConsentTarget(source){
  return after.length===2&&consentTargetCss.test(after[1].split('\n')[0]);
 }
 
+// The attach-file control is the last form control on the page without the
+// 44px minimum height every other button, select and input already has.
+export const fileTargetAnchor='.tools input[type=file]{max-width:100%;min-width:0}';
+const fileTargetCss=/^#file \{ min-height: (4[4-8])px; \}$/;
+export function hasFileTarget(source){
+ const after=source.split(fileTargetAnchor+'\n');
+ return after.length===2&&fileTargetCss.test(after[1].split('\n')[0]);
+}
+
 const contracts=Object.freeze({
  'dashboard-task-cards':Object.freeze({
   requirement:'task-cards',priority:0,
@@ -87,6 +96,12 @@ const contracts=Object.freeze({
   files:Object.freeze(['preview/chat-page.mjs']),
   goal:'Make the "Save as new version" button in the preview edit form easier to tap on phones, leaving desktop unchanged. Append exactly one CSS line after the supplied .edit-row anchor, with this exact syntax: @media (max-width: Npx) { #workspace-edit-send { width: 100%; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 48 to 56 (not 44: the existing 44px is too small). A valid new line is, for example: @media (max-width: 600px) { #workspace-edit-send { width: 100%; min-height: 48px; } } . Copy the anchor verbatim into find, and supply the anchor plus one newline plus the single media rule in replace. Use exactly one space after each colon and around braces as shown.',
   checks:Object.freeze([['preview/chat-page.mjs',hasMobileEditSend]]),
+ }),
+ 'dashboard-file-target':Object.freeze({
+  requirement:'file-target',priority:9,
+  files:Object.freeze(['preview/chat-page.mjs']),
+  goal:'Give the attach-file input the same minimum tap height as the other form controls on the page (44px), with no other change. Append exactly one CSS line after the supplied .tools file-input anchor, with this exact syntax: #file { min-height: Hpx; } . Replace H with your integer from 44 to 48. A valid new line is, for example: #file { min-height: 44px; } . Copy the anchor verbatim into find, and supply the anchor plus one newline plus the single rule in replace. Use exactly one space after the colon and around braces as shown.',
+  checks:Object.freeze([['preview/chat-page.mjs',hasFileTarget]]),
  }),
  'dashboard-consent-target':Object.freeze({
   requirement:'consent-target',priority:8,
@@ -168,6 +183,14 @@ function applyPatches(kind,sources,patches){
    if(!editSendCss.test(added))throw Error('invalid_dashboard_patch_rule');
    if(hasMobileEditSend(source??''))throw Error('invalid_dashboard_patch_done');
   }
+  if(kind==='dashboard-file-target'){
+   const added=patch.replace.startsWith(fileTargetAnchor+'\n')?patch.replace.slice(fileTargetAnchor.length+1):null;
+   if(patch.find!==fileTargetAnchor)throw Error('invalid_dashboard_patch_find');
+   if(added===null)throw Error('invalid_dashboard_patch_anchor');
+   if(/[\r\n]/.test(added))throw Error('invalid_dashboard_patch_lines');
+   if(!fileTargetCss.test(added))throw Error('invalid_dashboard_patch_rule');
+   if(hasFileTarget(source??''))throw Error('invalid_dashboard_patch_done');
+  }
   if(kind==='dashboard-consent-target'){
    const added=patch.replace.startsWith(consentTargetAnchor+'\n')?patch.replace.slice(consentTargetAnchor.length+1):null;
    if(patch.find!==consentTargetAnchor)throw Error('invalid_dashboard_patch_find');
@@ -199,7 +222,7 @@ export function verifyDashboardCandidate(kind,sources){
 // anchor is supplied by BADP, not copied by the model: free models often mangle
 // a long minified CSS line. Only the model's rule line is kept; the trusted
 // verifier then checks that line exactly. Anything else is left unchanged.
-const ruleStarts=Object.freeze({'dashboard-consent-target':'#allow-ai '});
+const ruleStarts=Object.freeze({'dashboard-consent-target':'#allow-ai ','dashboard-file-target':'#file '});
 export function anchorRuleProposal(kind,proposal){
  const anchors=contextAnchors[kind];
  if(![...singleMediaRuleKinds,'dashboard-task-cards'].includes(kind)||!anchors||typeof proposal!=='string')return proposal;
@@ -258,6 +281,7 @@ const contextAnchors=Object.freeze({
  'dashboard-preview-adaptive-height':Object.freeze({'preview/chat-page.mjs':[previewHeightAnchor]}),
  'dashboard-mobile-edit-send':Object.freeze({'preview/chat-page.mjs':[editSendAnchor]}),
  'dashboard-consent-target':Object.freeze({'preview/chat-page.mjs':[consentTargetAnchor]}),
+ 'dashboard-file-target':Object.freeze({'preview/chat-page.mjs':[fileTargetAnchor]}),
  'dashboard-composer-hint-contrast':Object.freeze({'preview/chat-page.mjs':[composerHintAnchor]}),
  'dashboard-task-cards':Object.freeze({'preview/chat-page.mjs':[taskCardsAnchor]}),
  'dashboard-data-freshness':Object.freeze({
@@ -295,7 +319,7 @@ export function compactDashboardContext(kind,sources){
 // Providers whose transport bounds the request size get exact excerpts instead.
 const contextLimits=Object.freeze({groq:16000,cerebras:30000,'workers-ai':30000});
 export const rateLimitCodes=Object.freeze(['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit']);
-export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send','dashboard-consent-target']);
+export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send','dashboard-consent-target','dashboard-file-target']);
 export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};

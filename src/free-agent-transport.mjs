@@ -5,6 +5,6 @@ import {createRotatingInfer} from './free-route-rotation.mjs';
 // per-model daily admission, and an optional local open-weight fallback.
 export function createFreeAgentInfer({db,groqApiKey,groqFreeVerified=false,openrouterApiKey,cerebrasApiKey,workersAiToken,localPort=null,fraction,fetcher=fetch,now,feedback,onUsage}={}){
  const rotation=createRotatingInfer({db,keys:{groq:groqApiKey,openrouter:openrouterApiKey,cerebras:cerebrasApiKey,workersAi:workersAiToken},groqFreeVerified,localPort,fraction,fetcher,now,feedback,
-  onAttempt:a=>{if(a.outcome==='accepted')onUsage?.({agent:a.agent,route:a.route,usage:a.usage});}});
+  onAttempt:a=>{if(['accepted','validated','invalid_proposal'].includes(a.outcome))onUsage?.({agent:a.agent,route:a.route,usage:a.usage});}});
  return rotation.infer;
 }

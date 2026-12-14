@@ -1,4 +1,5 @@
 import {teamFeedback} from '../src/free-route-rotation.mjs';
+import {claimResearchShadow} from './research-shadow-intake.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -65,7 +66,7 @@ async function d1Infer(){
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
  const activity=createActivityRecorder({db,runId:process.env.GITHUB_RUN_ID??null,onError:()=>{}});
- return {infer,usage,activity};
+ return {infer,usage,activity,statement};
 }
 
 if(mode==='propose'){
@@ -77,13 +78,26 @@ if(mode==='propose'){
   ...discoverDashboardOpportunities({base,read}).map(o=>({title:o.title,requirement:o.requirement})),
   ...report.findings.filter(f=>isImplementationPath(f.path)).map(f=>({title:f.evidence,path:f.path})),
  ].slice(0,5);
- const {infer:raw,usage,activity}=await d1Infer();
+ const {infer:raw,usage,activity,statement}=await d1Infer();
  const infer=activity.wrapInfer(raw,{usage});
- const sources=await fetchSources();
+ const automated=process.env.BADP_RESEARCH_SHADOW==='true';
  try{
-  const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer,
-   squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
-  save({status:'proposed',proposal,usage});
+  const claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
+  if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
+  else{
+   if(claim)activity.setTask(claim.gap);
+   const sources=automated?[]:await fetchSources();
+   const guardedInfer=claim?async request=>{
+    const control=await statement('SELECT paused FROM engineering_control WHERE id=1');
+    if(control.results[0]?.paused!==0)throw Error('emergency_stop');
+    const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+    if(!claim.qualified.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
+    return infer(request);
+   }:infer;
+   const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer:guardedInfer,
+    fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
+   save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
+  }
  }catch(error){
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
@@ -120,14 +134,21 @@ if(mode==='propose'){
  const proposed=load(inputs[0]);const verified=load(inputs[1]);
  if(proposed.status!=='proposed'||verified.status!=='verified')save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
  else{
-  const {infer:raw,usage,activity}=await d1Infer();
+  const {infer:raw,usage,activity,statement}=await d1Infer();
   const contract=proposed.proposal.contract;
   activity.setTask(contract.title??contract.id);
   const ok=verified.evidence?.accepted===true;
   for(const role of ['quality-lead','scope-reviewer'])await activity.note({role,phase:'verify',state:ok?'done':'failed',task:contract.title??contract.id,
    summary:ok?'Locked test failed on base, passed on the candidate, and the suite passed':'Independent verification did not accept the candidate'});
   try{
-   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:activity.wrapInfer(raw,{phase:'review',usage})});
+   const reviewInfer=activity.wrapInfer(raw,{phase:'review',usage});
+   const guardedReview=proposed.researchGap?async request=>{
+    if((await statement('SELECT paused FROM engineering_control WHERE id=1')).results[0]?.paused!==0)throw Error('emergency_stop');
+    const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+    if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
+    return reviewInfer(request);
+   }:reviewInfer;
+   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview});
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,usage:[...proposed.usage,...usage]});
   }

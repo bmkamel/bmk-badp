@@ -76,7 +76,7 @@ export function applyCandidatePatches(contract,files,patches){
 
 // Child processes receive no inherited environment: no tokens, keys or test context.
 export function runNodeTests(dir,files=[]){
- const result=spawnSync(process.execPath,['--test',...files],{cwd:dir,encoding:'utf8',timeout:testFirstLimits.timeoutMs,maxBuffer:2*1024*1024,
+ const result=spawnSync(process.execPath,['--test','--test-reporter=tap',...files],{cwd:dir,encoding:'utf8',timeout:testFirstLimits.timeoutMs,maxBuffer:2*1024*1024,
   env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:dir,NODE_ENV:'test'}});
  const output=String((result.stdout??'')+(result.stderr??''));
  const failures=Number(output.match(/^# fail (\d+)\s*$/m)?.[1]);

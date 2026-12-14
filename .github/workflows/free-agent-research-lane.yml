@@ -37,10 +37,11 @@ jobs:
           node-version: '22'
       - id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Research, plan, write a locked test and propose a patch on free routes
+      - name: Prepare a locked test on free routes
         id: proposal
         env:
           BADP_RESEARCH_SHADOW: 'true'
+          BADP_PREPARE_ONLY: 'true'
           BADP_RESEARCH_LANE: ${{ inputs.lane }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -50,14 +51,14 @@ jobs:
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
         run: |
-          node scripts/free-agent-shadow.mjs propose "$RUNNER_TEMP/agent-proposal.json"
-          node -e "const r=require(process.argv[1]);require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'ready='+(r.status==='proposed')+'\\n');" "$RUNNER_TEMP/agent-proposal.json"
+          node scripts/free-agent-shadow.mjs propose "$RUNNER_TEMP/agent-prepared.json"
+          node -e "const r=require(process.argv[1]);require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'ready='+(r.status==='prepared')+'\\n');" "$RUNNER_TEMP/agent-prepared.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: agent-proposal-${{ inputs.lane }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/agent-proposal.json
+          name: agent-prepared-${{ inputs.lane }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-prepared.json
           retention-days: 14
-  verify:
+  preflight:
     needs: propose
     if: needs.propose.outputs.ready == 'true'
     runs-on: ubuntu-latest
@@ -72,11 +73,87 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
+          name: agent-prepared-${{ inputs.lane }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/in
+      - name: Preflight locked test on clean base with no network or credentials
+        env:
+          BASE: ${{ needs.propose.outputs.base }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
+          NODE="$(command -v node)"
+          ISOLATE="sudo unshare --net -- setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env -i PATH=$(dirname "$NODE"):/usr/bin:/bin HOME=$RUNNER_TEMP/home BADP_BASE_SHA=$BASE"
+          if $ISOLATE "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
+          $ISOLATE "$NODE" scripts/free-agent-shadow.mjs preflight "$RUNNER_TEMP/out/agent-preflight.json" "$RUNNER_TEMP/in/agent-prepared.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-preflight-${{ inputs.lane }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/agent-preflight.json
+          retention-days: 14
+  implement:
+    needs: [propose, preflight]
+    if: needs.propose.outputs.ready == 'true' && needs.preflight.result == 'success' && vars.BADP_ENGINEERING_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+      ready: ${{ steps.proposal.outputs.ready }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.propose.outputs.base }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: agent-pre*-${{ inputs.lane }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Implement only a preflight-approved contract
+        id: proposal
+        env:
+          BADP_RESEARCH_SHADOW: 'true'
+          BADP_RESEARCH_LANE: ${{ inputs.lane }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+          BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
+        run: |
+          node scripts/free-agent-shadow.mjs implement "$RUNNER_TEMP/agent-proposal.json" "$RUNNER_TEMP/in/agent-prepared.json" "$RUNNER_TEMP/in/agent-preflight.json"
+          node -e "const r=require(process.argv[1]);require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'ready='+(r.status==='proposed')+'\\n');" "$RUNNER_TEMP/agent-proposal.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-proposal-${{ inputs.lane }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-proposal.json
+          retention-days: 14
+  verify:
+    needs: implement
+    if: needs.implement.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.implement.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
           name: agent-proposal-${{ inputs.lane }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/in
       - name: Verify test-first evidence with no network and an empty environment
         env:
-          BASE: ${{ needs.propose.outputs.base }}
+          BASE: ${{ needs.implement.outputs.base }}
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
@@ -90,13 +167,13 @@ jobs:
           path: ${{ runner.temp }}/out/agent-verification.json
           retention-days: 14
   review:
-    needs: [propose, verify]
+    needs: [implement, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ needs.propose.outputs.base }}
+          ref: ${{ needs.implement.outputs.base }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -115,7 +192,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
-          BADP_BASE_SHA: ${{ needs.propose.outputs.base }}
+          BADP_BASE_SHA: ${{ needs.implement.outputs.base }}
         run: |
           node scripts/free-agent-shadow.mjs review "$RUNNER_TEMP/agent-review.json" "$RUNNER_TEMP/in/agent-proposal.json" "$RUNNER_TEMP/in/agent-verification.json"
           node -e "const r=require(process.argv[1]);console.log(JSON.stringify({status:r.status,contract:r.contract??null,verdict:r.review?.verdict??null,reasons:r.review?.reasons??r.reason??null}))" "$RUNNER_TEMP/agent-review.json" >> "$GITHUB_STEP_SUMMARY"

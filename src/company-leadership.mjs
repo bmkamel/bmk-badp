@@ -6,22 +6,22 @@ const L=(en,ar)=>Object.freeze({en,ar});
 const mandate=(id,title,reportsTo,skills,actions,scope)=>Object.freeze({
  id,title,reportsTo,skills:Object.freeze(skills),actions:Object.freeze(actions),scope,
 });
-const department=(id,en,ar,boss,action,skill,arabic)=>mandate(id,L(en,ar),boss,
+const department=(id,en,ar,boss,action,skill,arabic,technical=false)=>mandate(id,L(en,ar),boss,
  [L(skill,arabic),L('Capacity and delegation','السعة والتفويض'),L('Evidence-based handoff','التسليم بالأدلة')],
- [action,'coordinate-specialists','approve-department-work','report-department-progress','escalate-blocker'],
+ [action,'coordinate-specialists','approve-department-work','report-department-progress','escalate-blocker',...(technical?['set-technical-contract','hold-out-of-scope-work']:[])],
  L('Coordinate '+skill+'. Assign qualified staff and escalate blockers within the approved scope.',
  'إدارة '+arabic+' وتوزيع العمل على المختصين المعتمدين وتصعيد العوائق ضمن النطاق المسموح.'));
 export const leadership=Object.freeze({
  'competitive-analyst':department('competitive-analyst','Research Manager','مدير البحث والتحليل','company-director','rank-gaps','competitive analysis','تحليل المنافسين'),
  'product-owner':department('product-owner','Product Manager','مدير المنتج','company-director','prioritize-intake','product acceptance','متطلبات المنتج ومعايير القبول'),
- 'design-systems-specialist':department('design-systems-specialist','Design Manager','مدير التصميم','product-owner','plan-design','component consistency','اتساق المكونات'),
+ 'design-systems-specialist':department('design-systems-specialist','Technical Director — UI & Design','مدير تقني للواجهات والتصميم','product-owner','plan-design','component consistency','اتساق المكونات',true),
  'implementation-lead':department('implementation-lead','Engineering Manager','مدير البرمجة والتنفيذ','solution-architect','allocate-implementation','implementation sequencing','تسلسل التنفيذ'),
  'data-architect':department('data-architect','Database Manager','مدير قواعد البيانات','solution-architect','plan-data-review','schema design','تصميم مخططات البيانات'),
  'platform-engineer':department('platform-engineer','Platform Manager','مدير المنصة والبنية','solution-architect','coordinate-platform','platform reliability','اعتمادية المنصة'),
  'quality-lead':department('quality-lead','Quality Manager','مدير ضمان الجودة','company-director','coordinate-independent-qa','independent acceptance','التحقق المستقل'),
  'release-readiness-specialist':department('release-readiness-specialist','Release Manager','مدير الإصدارات','company-director','coordinate-release-checks','release evidence','أدلة النشر'),
- 'integration-architect':department('integration-architect','Integration Manager','مدير التكامل','solution-architect','coordinate-integration','interface contracts and integration','عقود التكامل والربط'),
- 'reliability-architect':department('reliability-architect','Reliability Manager','مدير الاعتمادية','solution-architect','coordinate-recovery','reliability and incident recovery','الاعتمادية والتعافي من الأعطال'),
+ 'integration-architect':department('integration-architect','Technical Director — Integration','مدير تقني للتكامل','solution-architect','coordinate-integration','interface contracts and integration','عقود التكامل والربط',true),
+ 'reliability-architect':department('reliability-architect','Technical Director — Reliability','مدير تقني للاعتمادية','solution-architect','coordinate-recovery','reliability and incident recovery','الاعتمادية والتعافي من الأعطال',true),
  'application-security':department('application-security','Security Manager','مدير الأمن','quality-lead','coordinate-security-review','independent security review','المراجعة الأمنية المستقلة'),
  'capacity-planner':department('capacity-planner','Capacity Manager','مدير السعة والإنتاجية','staffing-scout','allocate-capacity','workload and capacity planning','تخطيط الحمل والسعة'),
  'company-director':mandate('company-director',L('General Manager','المدير العام'),'owner',

@@ -23,7 +23,7 @@ function fixture(t) {
   const eligible = id => Boolean(db.prepare("SELECT id FROM engineering_model_tasks WHERE id=? AND status='queued' AND available_at<=unixepoch()").get(id));
   return { db, row, insert, enqueue, stale, eligible, advance: seconds => { now += seconds; } };
 }
-test('unrelated revisions do not retry before the free quota refresh', t => {
+test('a new revision carries a quota hold for at most ten minutes', t => {
   const f = fixture(t);
   f.insert('old','bas',kind,a);
   f.stale(b);
@@ -34,10 +34,10 @@ test('unrelated revisions do not retry before the free quota refresh', t => {
   assert.equal(f.eligible('first'), false);
   f.stale(c);
   f.enqueue('second','bas',kind,c);
-  assert.equal(f.row('second').available_at, 172800);
+  assert.equal(f.row('second').available_at, 86400 + 100 + 600, 'hold capped at ten minutes, not carried to midnight');
   assert.equal(f.row('second').attempts, 0);
   assert.equal(f.eligible('second'), false);
-  f.advance(86300);
+  f.advance(600);
   assert.equal(f.eligible('second'), true);
 });
 test('an expired quota, unrelated owner/kind, or generic diagnostic never create a hold', t => {
@@ -59,7 +59,7 @@ test('an expired quota, unrelated owner/kind, or generic diagnostic never create
   assert.equal(persistedGenerationReason({ reason:'provider_or_validation_failure', diagnostic:'invalid_dashboard_proposal' }), 'invalid_dashboard_proposal');
 });
 
-test('temporary provider rate limit reschedules for ten minutes while daily quota waits until reset', t => {
+test('a provider rate limit retries after ten minutes and a daily quota after an hour', t => {
  const f=fixture(t);
  for(const [id, reason, limited] of [['upstream','groq_rate_limit',1],['daily','daily_quota',0]]){
   f.insert(id,id,kind,a);
@@ -72,4 +72,6 @@ test('temporary provider rate limit reschedules for ten minutes while daily quot
  f.advance(600);
  assert.equal(f.eligible('upstream'),true);
  assert.equal(f.eligible('daily'),false);
+ f.advance(3000);
+ assert.equal(f.eligible('daily'),true,'a newly configured or unspent provider can take the task the same day');
 });

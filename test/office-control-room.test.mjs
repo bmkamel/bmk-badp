@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {roleActivation} from '../src/role-activation.mjs';
+import {freeModelCaps} from '../src/free-model-budget.mjs';
+import {officeState,controlStatuses} from '../preview/office-state.mjs';
+import {roleProfiles} from '../preview/office-roles.mjs';
+import {officeRoute} from '../preview/office.mjs';
+import {officePage,officeScript} from '../preview/office-page.mjs';
+import worker from '../preview/worker.mjs';
+
+// Acceptance tests for the virtual office control room (track B).
+const now=2_000_000_000, caps=freeModelCaps();
+const all=roleActivation.map(r=>({role_id:r.id,qualified:1}));
+const by=(s,id)=>s.colleagues.find(c=>c.id===id);
+
+test('every role has one profile: specialty, authority, inputs, outputs and a real handoff',()=>{
+ const ids=new Set(roleActivation.map(r=>r.id));
+ assert.equal(roleProfiles.length,41);
+ for(const p of roleProfiles){
+  assert.ok(ids.has(p.id),p.id);
+  for(const k of ['authority','inputs','outputs'])assert.ok(p[k]?.en&&p[k]?.ar,p.id+' '+k);
+  assert.ok(p.handoff==='owner'||ids.has(p.handoff),p.id+' hands off to '+p.handoff);
+  assert.notEqual(p.handoff,p.id);
+ }
+});
+
+test('missing qualification data is shown as not verified, never as qualified',()=>{
+ const s=officeState({caps,now});
+ assert.ok(s.colleagues.every(c=>c.qualification==='not_verified'&&c.status==='not_verified'));
+ assert.equal(s.stats.qualificationVerified,false);
+ assert.equal(s.stats.running,0);
+});
+
+test('unqualified roles get a specific qualification task, qualified idle roles stay available',()=>{
+ const s=officeState({qualifiedRows:[...all.filter(r=>r.role_id!=='data-architect'),{role_id:'data-architect',qualified:0}],caps,now});
+ const d=by(s,'data-architect');
+ assert.equal(d.status,'needs_qualification');
+ assert.match(d.qualificationTask.en,/qualify-wave 3/u);
+ assert.equal(by(s,'tool-evaluator').status,'available');
+ assert.ok(controlStatuses.includes('available'));
+});
+
+test('running only from a fresh activity row, linked to its task and run; stale runs read as blocked',()=>{
+ const s=officeState({qualifiedRows:all,caps,now,activity:[
+  {id:2,role_id:'unit-test-specialist',run_id:'111',phase:'test',state:'running',task:'Focus ring',started_at:now-60},
+  {id:1,role_id:'public-researcher',run_id:'99',phase:'research',state:'running',started_at:now-3*3600},
+ ]});
+ const t=by(s,'unit-test-specialist');
+ assert.equal(t.status,'running');
+ assert.equal(t.current.task,'Focus ring');
+ assert.equal(t.current.url,'https://github.com/bmkamel/bmk-badp/actions/runs/111');
+ assert.equal(by(s,'public-researcher').status,'blocked');
+ assert.equal(s.stats.running,1);
+});
+
+test('completed roles link to their evidence; waiting roles name what they wait for',()=>{
+ const s=officeState({qualifiedRows:all,caps,now,activity:[
+  {id:3,role_id:'company-director',run_id:'222',phase:'review',state:'done',summary:'Approved in shadow',started_at:now-300,ended_at:now-290},
+  {id:2,role_id:'technical-writer',run_id:'8',phase:'qualify',state:'needs_owner',summary:'Passed qualification',started_at:now-400,ended_at:now-400},
+ ]});
+ const d=by(s,'company-director');
+ assert.equal(d.status,'completed');
+ assert.equal(d.evidence.url,'https://github.com/bmkamel/bmk-badp/actions/runs/222');
+ assert.equal(by(s,'technical-writer').status,'waiting');
+});
+
+test('assignment board: each real task has one accountable owner, a next action and evidence',()=>{
+ const tasks=[
+  {id:'a',kind:'language-names',status:'blocked',reason:'attempts_exhausted',evidence:'https://github.com/bmkamel/bmk-badp/actions/runs/5',requested_at:now-50},
+  {id:'b',kind:'theme-actions',status:'queued',requested_at:now-40},
+  {id:'c',kind:'dashboard-theme',status:'verified',pr:182,merge_sha:'877b685aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',requested_at:now-30},
+  {id:'d',kind:'composer-keyboard',status:'running',run_id:'777',requested_at:now-20},
+ ];
+ const intake=[{id:'e',command:'طور واجهة',status:'needs_scope',requested_at:now-10}];
+ const s=officeState({qualifiedRows:all,caps,now,tasks,intake});
+ assert.equal(s.assignments.length,5);
+ for(const a of s.assignments){assert.ok(a.owner==='you'||roleActivation.some(r=>r.id===a.owner),a.id);assert.ok(a.next.en&&a.next.ar);}
+ const blocked=s.assignments.find(a=>a.id==='a');
+ assert.equal(blocked.owner,'maintenance-engineer');
+ assert.equal(blocked.evidence[0].url,'https://github.com/bmkamel/bmk-badp/actions/runs/5');
+ assert.equal(by(s,'maintenance-engineer').status,'blocked');
+ assert.equal(by(s,'implementation-lead').status,'assigned');
+ assert.equal(s.assignments.find(a=>a.id==='e').owner,'you');
+ assert.ok(s.assignments.every(a=>a.ownerQualified));
+ assert.equal(officeState({caps,now,tasks}).assignments.find(a=>a.id==='b').ownerQualified,false);
+ assert.equal(s.stats.waitingOnYou,1);
+ const shipped=s.assignments.find(a=>a.id==='c');
+ assert.deepEqual(shipped.evidence.map(e=>e.url),['https://github.com/bmkamel/bmk-badp/pull/182','https://github.com/bmkamel/bmk-badp/commit/877b685aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']);
+ assert.equal(s.shipped.length,1);
+ assert.equal(s.stats.shipped,1);
+});
+
+test('untrusted evidence never becomes a link',()=>{
+ const s=officeState({qualifiedRows:all,caps,now,tasks:[{id:'x',kind:'k',status:'blocked',evidence:'javascript:alert(1)',run_id:'1;drop',requested_at:now}]});
+ assert.deepEqual(s.assignments[0].evidence,[]);
+});
+
+test('office API serves tasks and intake from D1, read-only',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql','0021_free_model_budget.sql','0022_agent_activity.sql'])sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
+ sql.exec("INSERT INTO engineering_queue(id,owner,kind,status,pr,merge_sha) VALUES ('q1','1','dashboard-theme','verified',182,'877b685')");
+ sql.exec("INSERT INTO engineering_intake(id,owner,command,status) VALUES ('i1','1','طور الواجهة','needs_scope'),('i2','2','other owner','needs_scope')");
+ const db={prepare(q){return {bind(...a){return {all:async()=>({results:sql.prepare(q).all(...a)}),first:async()=>sql.prepare(q).get(...a)??null};}};}};
+ const r=await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1'},{});
+ const body=await r.json();
+ assert.deepEqual(body.assignments.map(a=>a.id).sort(),['i1','q1']);
+ assert.equal(body.stats.qualificationVerified,false);
+});
+
+test('control room page: team and assignment boards, bilingual, private, no external assets',async()=>{
+ for(const p of ['/api/office','/dashboard/office','/dashboard/office.js'])assert.equal((await worker.fetch(new Request('https://example.com'+p))).status,401,p);
+ const ar=officePage('ar'),en=officePage('en');
+ assert.match(ar,/dir="rtl"/u);assert.match(en,/dir="ltr"/u);
+ for(const id of ['tab-team','tab-assignments','tab-shipped','team-board','assignment-board','detail'])assert.match(ar,new RegExp('id="'+id+'"','u'),id);
+ assert.match(ar,/لوحة التكليفات/u);assert.match(en,/Assignments/u);
+ assert.doesNotMatch(ar+officeScript,/<(img|link|iframe)\b|src="https?:/u);
+ assert.doesNotMatch(officeScript,/innerHTML/u);
+});

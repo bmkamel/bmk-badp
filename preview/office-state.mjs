@@ -1,23 +1,63 @@
 import {officeRoster} from './office-roster.mjs';
+import {roleProfiles} from './office-roles.mjs';
 
-// Pure mapping from recorded data to what each colleague in the virtual office
-// shows. Nothing here is invented: every status is derived from a D1 row.
-export const officeStatuses = Object.freeze(['needs_you','working','next','break','blocked','paused','idle','training']);
-const phaseOrder = ['research','plan','advise','test','implement','verify','review'];
-const nextRoles = {research:['public-researcher'],plan:['product-owner'],test:['unit-test-specialist'],
- implement:['frontend-engineer'],verify:['quality-lead','scope-reviewer'],review:['company-director']};
-const staleAfter = 45 * 60;
-const recentFailure = 24 * 3600;
-
+// Pure mapping from recorded D1 rows to the control room. Nothing is invented:
+// a role is "running" only with a fresh activity row, qualification is "not
+// verified" when no qualification record exists, and every task gets exactly
+// one accountable owner from a fixed rule on its recorded state.
+export const controlStatuses = Object.freeze(['running','waiting','blocked','assigned','completed','available','needs_qualification','not_verified']);
+const repo = 'https://github.com/bmkamel/bmk-badp';
+const staleAfter = 45 * 60, recent = 24 * 3600;
+const L = (en, ar) => Object.freeze({en, ar});
 const int = v => Number.isSafeInteger(Number(v)) ? Number(v) : 0;
-const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : null;
+const text = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
 
-// Wave 1 is the default team, matching scripts/free-agent-shadow.mjs.
-export function qualifiedSet(rows) {
+// Evidence becomes a link only when it is one of this repository's own URLs.
+const runLink = id => /^[0-9]{1,20}$/u.test(String(id ?? '')) ? {kind: 'run', url: `${repo}/actions/runs/${id}`} : null;
+const prLink = n => Number.isSafeInteger(Number(n)) && Number(n) > 0 ? {kind: 'pr', url: `${repo}/pull/${Number(n)}`} : null;
+const commitLink = sha => /^[a-f0-9]{7,40}$/u.test(String(sha ?? '')) ? {kind: 'commit', url: `${repo}/commit/${sha}`} : null;
+const urlLink = v => {
+ const m = /^https:\/\/github\.com\/bmkamel\/bmk-badp\/(actions\/runs\/[0-9]{1,20}|pull\/[0-9]{1,9}|commit\/[a-f0-9]{7,40})$/u.exec(String(v ?? '').trim());
+ return m ? {kind: m[1].split('/')[0] === 'actions' ? 'run' : m[1].split('/')[0] === 'pull' ? 'pr' : 'commit', url: `${repo}/${m[1]}`} : null;
+};
+const unique = list => list.filter((x, i) => x && list.findIndex(y => y?.url === x.url) === i);
+
+// Task state -> accountable owner and next action. "you" means the project owner.
+function ownership(source, status, reason) {
+ if (source === 'intake') {
+  if (status === 'needs_scope') return ['you', L('Add scope to this request so the product owner can write a contract', 'حدّد نطاق هذا الطلب ليكتب مالك المنتج عقده')];
+  if (status === 'paused') return ['you', L('Resume the request when ready', 'استأنف الطلب عندما تكون جاهزاً')];
+  if (status === 'inspected') return ['product-owner', L('Inspection done; turn findings into a contract', 'اكتمل الفحص؛ حوّل النتائج إلى عقد')];
+  return ['product-owner', L('Inspect the request and write one low-risk contract', 'افحص الطلب واكتب عقداً واحداً منخفض المخاطر')];
+ }
+ if (status === 'queued') return ['implementation-lead', L('Picked up by the next scheduled queue run', 'يلتقطها تشغيل القائمة المجدول التالي')];
+ if (status === 'running') return ['frontend-engineer', L('Implementation in progress in the linked run', 'التنفيذ جارٍ في التشغيل المرتبط')];
+ if (status === 'paused') return ['you', L('Resume the task from the dashboard', 'استأنف المهمة من لوحة التحكم')];
+ if (status === 'verified') return ['release-verifier', L('Shipped; confirm the deployed revision', 'تم الشحن؛ تأكد من النسخة المنشورة')];
+ const why = text(reason, 80);
+ return ['maintenance-engineer', why === 'attempts_exhausted'
+  ? L('Three attempts failed; rebase on current main and revalidate', 'فشلت ثلاث محاولات؛ أعد التأسيس على main الحالي وأعد التحقق')
+  : L('Diagnose the block' + (why ? ': ' + why : ''), 'شخّص سبب التعثر' + (why ? ': ' + why : ''))];
+}
+
+export function buildAssignments(tasks = [], intake = []) {
+ const rows = [
+  ...(Array.isArray(tasks) ? tasks : []).map(t => ({...t, source: 'task', title: text(t.kind, 120)})),
+  ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
+ ].filter(t => text(t.id, 64) && text(t.status, 20));
+ return rows.map(t => {
+  const [owner, next] = ownership(t.source, t.status, t.reason);
+  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence)]);
+  return Object.freeze({id: text(t.id, 64), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
+   reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
+ }).sort((a, b) => b.requestedAt - a.requestedAt);
+}
+
+// No rows means the qualification state was never recorded: not verified.
+export function qualificationOf(rows) {
  const known = new Set(officeRoster.map(r => r.id));
  const listed = (Array.isArray(rows) ? rows : []).filter(r => known.has(r?.role_id));
- if (!listed.length) return new Set(officeRoster.filter(r => r.wave === 1).map(r => r.id));
- return new Set(listed.filter(r => Number(r.qualified) === 1).map(r => r.role_id));
+ return new Map(listed.map(r => [r.role_id, Number(r.qualified) === 1 ? 'qualified' : 'not_qualified']));
 }
 
 export function cloudQuota(budgetRows, caps) {
@@ -29,50 +69,46 @@ export function cloudQuota(budgetRows, caps) {
  });
 }
 
-// The roles due next in the latest active shadow run, from its recorded phases.
-function upNext(activity, now) {
- const latest = activity.find(a => a.run_id);
- if (!latest) return new Set();
- const run = activity.filter(a => a.run_id === latest.run_id);
- if (!run.some(a => a.state === 'running' && now - a.started_at < staleAfter)) return new Set();
- if (run.some(a => a.phase === 'qualify' || a.state === 'failed')) return new Set();
- const reached = Math.max(...run.map(a => phaseOrder.indexOf(a.phase)));
- for (const phase of phaseOrder.slice(reached + 1)) if (nextRoles[phase]) return new Set(nextRoles[phase]);
- return new Set();
-}
-
-export function officeState({qualifiedRows = [], activity = [], paused = false, needsScope = 0, budget = [], caps = [], tasks = {}, now = Math.floor(Date.now() / 1000)} = {}) {
+export function officeState({qualifiedRows = [], activity = [], paused = false, tasks = [], intake = [], budget = [], caps = [], now = Math.floor(Date.now() / 1000)} = {}) {
  const known = new Set(officeRoster.map(r => r.id));
- const rows = (Array.isArray(activity) ? activity : []).filter(a => known.has(a?.role_id)).map(a => ({
+ const feed = (Array.isArray(activity) ? activity : []).filter(a => known.has(a?.role_id)).map(a => ({
   id: int(a.id), role_id: a.role_id, run_id: text(a.run_id, 40), task: text(a.task, 120), phase: text(a.phase, 20), state: text(a.state, 20),
-  summary: text(a.summary, 280), route: text(a.route, 60), tokens: a.tokens == null ? null : int(a.tokens), started_at: int(a.started_at), ended_at: a.ended_at == null ? null : int(a.ended_at),
+  summary: text(a.summary, 280), route: text(a.route, 60), tokens: a.tokens == null ? null : int(a.tokens), started_at: int(a.started_at),
+  ended_at: a.ended_at == null ? null : int(a.ended_at), url: runLink(a.run_id)?.url ?? null,
  })).sort((a, b) => b.started_at - a.started_at || b.id - a.id);
- const qualified = qualifiedSet(qualifiedRows);
- const quota = cloudQuota(budget, caps);
- const cloudOut = quota.length > 0 && quota.every(q => q.exhausted);
- const next = upNext(rows, now);
- const scope = int(needsScope);
+ const qualification = qualificationOf(qualifiedRows);
+ const verified = qualification.size > 0;
+ const assignments = buildAssignments(tasks, intake).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified'}));
+ const open = assignments.filter(a => !['verified', 'inspected'].includes(a.status));
  const colleagues = officeRoster.map(role => {
-  const last = rows.find(a => a.role_id === role.id) ?? null;
-  const isQualified = qualified.has(role.id);
-  let status = 'idle', note = null;
-  if (paused) status = 'paused';
-  else if (last?.state === 'running' && now - last.started_at < staleAfter) status = 'working';
-  else if (last?.state === 'needs_owner') status = 'needs_you';
-  else if (role.id === 'product-owner' && scope > 0) { status = 'needs_you'; note = 'needs_scope'; }
-  else if (!isQualified) status = 'training';
-  else if (next.has(role.id)) status = 'next';
-  else if (role.execution === 'model' && cloudOut) status = 'break';
-  else if (last?.state === 'failed' && now - (last.ended_at ?? last.started_at) < recentFailure) status = 'blocked';
+  const profile = roleProfiles.find(p => p.id === role.id);
+  const last = feed.find(a => a.role_id === role.id) ?? null;
+  const q = qualification.get(role.id) ?? 'not_verified';
+  const mine = open.filter(a => a.owner === role.id);
+  const fresh = last && now - (last.ended_at ?? last.started_at) < recent;
+  let status = 'available', current = null, evidence = null;
+  if (last?.state === 'running' && now - last.started_at < staleAfter) { status = 'running'; current = {task: last.task, phase: last.phase, url: last.url}; }
+  else if (last?.state === 'needs_owner') { status = 'waiting'; current = {task: last.summary, phase: last.phase, url: last.url}; }
+  else if (q === 'not_verified') status = 'not_verified';
+  else if (q === 'not_qualified') status = 'needs_qualification';
+  else if (last?.state === 'running' || (last?.state === 'failed' && fresh)) { status = 'blocked'; current = {task: last.state === 'running' ? 'stalled' : last.summary, phase: last.phase, url: last.url}; }
+  else if (mine.some(a => a.status === 'blocked')) { status = 'blocked'; const a = mine.find(x => x.status === 'blocked'); current = {task: a.title, assignment: a.id, url: a.evidence[0]?.url ?? null}; }
+  else if (mine.length) { status = 'assigned'; current = {task: mine[0].title, assignment: mine[0].id, url: mine[0].evidence[0]?.url ?? null}; }
+  else if (last?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: last.summary ?? last.task, url: last.url}; }
+  const qualificationTask = q === 'qualified' ? null : L(`Run the free agent team workflow with qualify-wave ${role.wave}`, `شغّل مسار فريق الوكلاء بخيار qualify-wave ${role.wave}`);
   return Object.freeze({id: role.id, team: role.team, wave: role.wave, execution: role.execution, title: role.title, titleAr: role.titleAr,
-   charter: role.charter, charterAr: role.charterAr, qualified: isQualified, status, note, needsScope: note ? scope : 0, last});
+   charter: role.charter, charterAr: role.charterAr, profile, qualification: q, status, current, evidence, qualificationTask,
+   assignments: mine.map(a => a.id), last});
  });
  const count = s => colleagues.filter(c => c.status === s).length;
+ const shipped = assignments.filter(a => a.shipped);
+ const quota = cloudQuota(budget, caps);
  return Object.freeze({
-  generatedAt: new Date(now * 1000).toISOString(), paused: Boolean(paused), colleagues,
-  stats: Object.freeze({needsYou: count('needs_you'), working: count('working'), qualified: colleagues.filter(c => c.qualified).length,
-   roles: colleagues.length, verifiedTasks: int(tasks.verified), mergedTasks: int(tasks.merged),
-   tokensToday: quota.reduce((n, q) => n + q.tokens, 0), cloudExhausted: cloudOut}),
-  quota, feed: rows.slice(0, 30),
+  generatedAt: new Date(now * 1000).toISOString(), paused: Boolean(paused), colleagues, assignments, shipped,
+  stats: Object.freeze({running: count('running'), waiting: count('waiting'), blocked: count('blocked'), assigned: count('assigned'),
+   waitingOnYou: assignments.filter(a => a.owner === 'you').length + count('waiting'),
+   qualified: colleagues.filter(c => c.qualification === 'qualified').length, roles: colleagues.length, qualificationVerified: verified,
+   shipped: shipped.length, openTasks: open.length, tokensToday: quota.reduce((n, q) => n + q.tokens, 0), cloudExhausted: quota.length > 0 && quota.every(q => q.exhausted)}),
+  quota, feed: feed.slice(0, 30),
  });
 }

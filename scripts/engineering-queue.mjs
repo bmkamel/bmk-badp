@@ -12,7 +12,7 @@ import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
 import {requiresCompanyDirector,validateCompanyApproval} from '../src/company-release-manager.mjs';
 import {nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
-import {usageTableProviders,blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
+import {createUsageRecorder,onlyCapacityFailures,blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
 let table = 'engineering_queue';
@@ -176,14 +176,7 @@ async function discoverAndClaim(localCandidate) {
     return updated[0];
   }
   const db = {prepare: sql => ({bind: (...params) => ({run: () => statement(sql,...params)})})};
-  const tokens = n => Number.isSafeInteger(n) && n>=0 ? n : null;
-  // engineering_usage only accepts the providers its CHECK constraint lists. A
-  // newer free provider is logged here instead, without changing the schema;
-  // its requests are still counted in ai_daily_budget before any call is made.
-  const record = (provider,outcome,usage) => usageTableProviders.includes(provider) ? query(
-    'INSERT INTO engineering_usage(task_id,run_id,provider,outcome,prompt_tokens,completion_tokens,reported_cost) VALUES (?,?,?,?,?,?,?)',
-    task.id,run,provider,outcome,tokens(usage?.prompt_tokens),tokens(usage?.completion_tokens),usage?.cost===0?0:null)
-    : Promise.resolve(console.log('Model usage: '+JSON.stringify({provider,outcome,prompt:tokens(usage?.prompt_tokens),completion:tokens(usage?.completion_tokens)})));
+  const record = createUsageRecorder({query,owner:'task_id',ownerId:task.id,run});
   let generated;
   if(dashboardTaskContract(task.kind)){
     const sources=Object.fromEntries(paths.map(file=>[file,execFileSync('git',['show',base+':'+file],{encoding:'utf8'})]));
@@ -192,7 +185,7 @@ async function discoverAndClaim(localCandidate) {
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     assert.ok(taskEvidence&&validateDashboardAuthorization({kind:task.kind,opportunity:taskEvidence.opportunity,authorization:taskEvidence.authorization,charter,base}), 'missing or stale owner-policy authorization');
     const reviewed=()=>deterministicDashboardCandidate(task.kind,sources);
-    const model=()=>generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),cerebrasApiKey:process.env.CEREBRAS_API_KEY,record});
+    const model=()=>generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,record});
     if(task.kind==='dashboard-composer-hint-contrast'){
       generated=await model();
       if(generated.reason) {
@@ -202,11 +195,12 @@ async function discoverAndClaim(localCandidate) {
     }else generated=reviewed()??await model();
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
-    const quota = generated.reason==='daily_quota';
+    const quota = generated.reason==='daily_quota'&&onlyCapacityFailures(generated);
     const limited=rateLimited(generated);
     const preserveAttempts=(quota||limited)?1:0;
     const reason=persistedGenerationReason(generated);
     await query(deferModelGeneration,preserveAttempts,preserveAttempts,reason,limited?1:0,task.id,run);
+    if(generated.blocker)console.log('All approved routes tried in this run: '+generated.blocker);
     console.log('Deferred '+task.kind+' '+(quota?'daily_quota':limited?'provider_rate_limited':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:'')+(!quota&&!limited&&/^[a-z_]{3,60}$/.test(generated.reason??'')?' code='+generated.reason:''));
     return;
   }

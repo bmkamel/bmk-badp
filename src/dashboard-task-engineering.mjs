@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createGroqTransport} from './groq-transport.mjs';
 import {createCerebrasTransport} from './cerebras-transport.mjs';
+import {createWorkersAiTransport} from './workers-ai-transport.mjs';
 import {d1AiBudget} from './d1-ai-budget.mjs';
 
 export const taskCardsAnchor="#engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}";
@@ -251,8 +252,11 @@ export function compactDashboardContext(kind,sources){
 
 // Single-file tasks whose answer is one media rule after an exact anchor. They
 // must never get the two-file prompt, which asks for a patch per file.
+// Providers whose transport bounds the request size get exact excerpts instead.
+const contextLimits=Object.freeze({groq:16000,cerebras:30000,'workers-ai':30000});
+export const rateLimitCodes=Object.freeze(['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit']);
 export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send']);
-export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,record,fetcher=fetch}={}){
+export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
  const context=Object.fromEntries(contract.files.map(path=>[path,sources[path]]));
@@ -266,6 +270,8 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
   if(typeof cerebrasApiKey==='string'&&cerebrasApiKey.trim())providers.push(['cerebras',createCerebrasTransport({apiKey:cerebrasApiKey,model:'gpt-oss-120b',admission,onUsage:usageCallback,fetcher})]);
   if(typeof apiKey==='string'&&apiKey.trim())providers.push(['openrouter-free',createOpenRouterFreeTransport({apiKey,admission,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
   if(groqFreeVerified===true&&typeof groqApiKey==='string'&&groqApiKey.trim())providers.push(['groq',createGroqTransport({apiKey:groqApiKey,model:'openai/gpt-oss-20b',admission,freePlanVerified:true,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
+  // Workers AI last: its free allocation is the smallest (10,000 Neurons/day).
+  if(typeof workersAiToken==='string'&&workersAiToken.trim())providers.push(['workers-ai',createWorkersAiTransport({apiToken:workersAiToken,admission,onUsage:usageCallback,fetcher})]);
  }catch{return {reason:'provider_unconfigured'};}
  if(!providers.length)return {reason:'provider_unconfigured'};
  const compact=compactDashboardContext(kind,context);
@@ -281,40 +287,48 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
  ];
  let reason='provider_or_validation_failure';
  const outcomes=[];
+ const attempts=[];
  for(const [provider,send] of providers){
  let previousFailure=null;
  for(let attempt=0;attempt<2;attempt++){
   usage=undefined;
   try{
    let attemptMessages=attempt===0?messages:[messages[0],{role:'user',content:JSON.stringify({goal:contract.goal,task:opportunity,files:compact??context,retry:'The prior candidate failed local contract validation. Return exactly one corrected patch for each allowed path, satisfying every acceptance check. Do not include commentary or repeat unsafe code.',previousFailure})}];
-   if(provider==='groq'&&Buffer.byteLength(JSON.stringify(attemptMessages))>16000){
+   const limit=contextLimits[provider];
+   if(limit&&Buffer.byteLength(JSON.stringify(attemptMessages))>limit){
     if(compact)attemptMessages=[messages[0],{role:'user',content:JSON.stringify({goal:contract.goal,files:compact,contextMode:'exact excerpts only; use one unique exact anchor from the excerpt per file; omitted source remains unchanged',...(attempt?{retry:'Correct the previous invalid proposal using smaller exact anchors.',previousFailure}:{})})}];
-    if(!compact||Buffer.byteLength(JSON.stringify(attemptMessages))>16000){
-     reason='groq_context_limit';outcomes.push(reason);await record(provider,reason,undefined);break;
+    if(!compact||Buffer.byteLength(JSON.stringify(attemptMessages))>limit){
+     reason=provider.replace('-','_')+'_context_limit';outcomes.push(reason);attempts.push({provider,outcome:'provider_or_validation_failure',code:reason});await record(provider,'provider_or_validation_failure',undefined);break;
     }
    }
    const proposal=await send({messages:attemptMessages,jsonOutput:true,phase:'dashboard_patch'});
    const result=materializeDashboardCandidate(kind,sources,proposal);
    await record(provider,'accepted',usage);
-   return {proposal,provider,result};
+   attempts.push({provider,outcome:'accepted'});
+   return {proposal,provider,result,attempts};
   }catch(error){
-   const quota=/^(?:cloud|groq|cerebras)_quota_denied$/.test(error.message);
-   const safeCode=typeof error?.message==='string'?error.message.match(/^(?:cloud_[a-z_]+|groq_[a-z_]+|cerebras_[a-z_]+|invalid_dashboard_[a-z_]+|dashboard_[a-z_]+|unsafe_dashboard_patch)$/)?.[0]:null;
+   const quota=/^(?:cloud|groq|cerebras|workers_ai)_quota_denied$/.test(error.message);
+   const safeCode=typeof error?.message==='string'?error.message.match(/^(?:cloud_[a-z_]+|groq_[a-z_]+|cerebras_[a-z_]+|workers_ai_[a-z_]+|invalid_dashboard_[a-z_]+|dashboard_[a-z_]+|unsafe_dashboard_patch)$/)?.[0]:null;
    reason=quota?'daily_quota':safeCode??'provider_or_validation_failure';
    previousFailure=reason;
    outcomes.push(reason);
-   const auditOutcome=quota?'daily_quota':safeCode?.startsWith('invalid_dashboard_')||safeCode==='dashboard_acceptance_failed'?'invalid_proposal':'provider_or_validation_failure';
+   const limited=rateLimitCodes.includes(safeCode);
+   const auditOutcome=quota?'daily_quota':limited?'rate_limited':safeCode?.startsWith('invalid_dashboard_')||safeCode==='dashboard_acceptance_failed'?'invalid_proposal':'provider_or_validation_failure';
+   attempts.push({provider,outcome:auditOutcome,code:reason});
    await record(provider,auditOutcome,usage);
-   // Transport/auth/quota failures cannot be repaired by prompting again; preserve the free request budget.
-   if(quota||safeCode?.startsWith('cloud_')||safeCode?.startsWith('groq_')||safeCode?.startsWith('cerebras_')||error.message==='possible_secret'||error.message==='invalid_messages')break;
+   // Transport/auth/quota failures cannot be repaired by prompting again: move to
+   // the next provider in this same run and preserve the free request budget.
+   if(quota||safeCode?.startsWith('cloud_')||safeCode?.startsWith('groq_')||safeCode?.startsWith('cerebras_')||safeCode?.startsWith('workers_ai_')||error.message==='possible_secret'||error.message==='invalid_messages')break;
   }
  }
  }
- const rateLimit=outcomes.find(outcome=>outcome==='cloud_rate_limited'||outcome==='groq_rate_limit'||outcome==='cerebras_rate_limit');
- if(rateLimit)return {reason:rateLimit};
+ // Every approved route was tried in this run. The blocker names each one.
+ const blocker=attempts.map(a=>a.provider+'='+(a.code??a.outcome)).join(',');
+ const rateLimit=outcomes.find(outcome=>rateLimitCodes.includes(outcome));
+ if(rateLimit)return {reason:rateLimit,attempts,blocker};
  if(outcomes.includes('daily_quota')){
   const diagnostic=[...outcomes].reverse().find(outcome=>outcome!=='daily_quota');
-  return {reason:'daily_quota',...(diagnostic?{diagnostic}:{})};
+  return {reason:'daily_quota',...(diagnostic?{diagnostic}:{}),attempts,blocker};
  }
- return {reason};
+ return {reason,attempts,blocker};
 }

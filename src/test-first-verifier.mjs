@@ -96,6 +96,15 @@ function stage(repoDir,label){
 }
 function write(dir,path,content){mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),content);}
 
+// CI exercises the same stripped repository and empty environment as the
+// autonomous preflight, without generating or executing any model-authored test.
+export function checkIsolatedBaseline(repoDir){
+ const dir=stage(repoDir,'baseline-check');
+ try{const result=runNodeTests(dir,[]);return {passed:result.passed,diagnostics:result.diagnostics};}
+ finally{rmSync(dir,{recursive:true,force:true});}
+}
+
+
 // This gate executes only on a credential-free, network-isolated runner.
  // A syntax error, missing import, timeout, or test already passing is NOT a
  // meaningful red test. No implementation may be requested for such a test.

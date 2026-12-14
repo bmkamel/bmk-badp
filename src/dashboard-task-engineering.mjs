@@ -141,11 +141,15 @@ function applyPatches(kind,sources,patches){
      !taskLinksCss.test(patch.replace.slice(taskLinksAnchor.length+1))||
      /[\r\n]/.test(patch.replace.slice(taskLinksAnchor.length+1))||
      hasMobileTaskLinks(source??'')))throw Error('invalid_dashboard_patch');
-  if(kind==='dashboard-mobile-edit-send' &&
-    (patch.find!==editSendAnchor||!patch.replace.startsWith(editSendAnchor+'\n')||
-     !editSendCss.test(patch.replace.slice(editSendAnchor.length+1))||
-     /[\r\n]/.test(patch.replace.slice(editSendAnchor.length+1))||
-     hasMobileEditSend(source??'')))throw Error('invalid_dashboard_patch');
+  if(kind==='dashboard-mobile-edit-send'){
+   // Distinct safe codes say which part of the exact contract a proposal missed.
+   const added=patch.replace.startsWith(editSendAnchor+'\n')?patch.replace.slice(editSendAnchor.length+1):null;
+   if(patch.find!==editSendAnchor)throw Error('invalid_dashboard_patch_find');
+   if(added===null)throw Error('invalid_dashboard_patch_anchor');
+   if(/[\r\n]/.test(added))throw Error('invalid_dashboard_patch_lines');
+   if(!editSendCss.test(added))throw Error('invalid_dashboard_patch_rule');
+   if(hasMobileEditSend(source??''))throw Error('invalid_dashboard_patch_done');
+  }
   if(kind==='dashboard-preview-adaptive-height' &&
     (patch.find!==previewHeightAnchor||!patch.replace.startsWith(previewHeightAnchor+'\n')||
      !previewHeightCss.test(patch.replace.slice(previewHeightAnchor.length+1))||

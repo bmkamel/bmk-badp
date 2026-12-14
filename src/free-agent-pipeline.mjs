@@ -114,5 +114,5 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
  const r=await ask(reviewInfer,'reviewer',{contract:proposal.contract,lockedTest:proposal.test.content,patches:proposal.patches,
   checks:{baseFailed:evidence.baseFailed,candidatePassed:evidence.candidatePassed,suitePassed:evidence.suitePassed}},validateReview);
  // Shadow mode records eligibility only; publication stays with the native queue.
- return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})}});
+ return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})});
 }

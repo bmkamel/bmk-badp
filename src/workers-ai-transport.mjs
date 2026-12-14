@@ -32,12 +32,14 @@ export function createWorkersAiTransport({apiToken,model='@cf/google/gemma-4-26b
      body:JSON.stringify({model,messages:messages.map(m=>({role:m.role,content:m.content})),max_tokens:maxCompletionTokens,temperature:0,stream:false,
       chat_template_kwargs:{enable_thinking:false},options:{rejectIfBusy:true},...(jsonOutput===true?{response_format:{type:'json_object'}}:{})})});
    }catch{throw Error('workers_ai_unavailable');}
-   if(r.status===429){
+   if(!r.ok){
+    // The daily-allocation error is recognised whatever status carries it.
     const body=(await r.text().catch(()=>'')).slice(0,4000);
-    throw Error(dailyLimit.test(body)?'workers_ai_quota_denied':'workers_ai_rate_limit');
+    if(dailyLimit.test(body))throw Error('workers_ai_quota_denied');
+    if(r.status===429)throw Error('workers_ai_rate_limit');
+    if(r.status===401||r.status===403)throw Error('workers_ai_not_authorized');
+    throw Error('workers_ai_unavailable');
    }
-   if(r.status===401||r.status===403)throw Error('workers_ai_not_authorized');
-   if(!r.ok)throw Error('workers_ai_unavailable');
    const text=await r.text();
    if(Buffer.byteLength(text)>350000)throw Error('workers_ai_response_limit');
    let data;

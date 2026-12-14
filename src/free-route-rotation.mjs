@@ -31,9 +31,11 @@ export const routeOrder=tier=>{
 
 // Error classes decide rotation. Anything not listed is a security, cost or
 // contract failure and stops the request instead of trying another route.
-const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied)$/u;
+// A rejected key on Cerebras or Workers AI (401/403) rests that route until the
+// next UTC day, like a spent quota, so the remaining free routes still answer.
+const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|cerebras_not_authorized|workers_ai_not_authorized)$/u;
 const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit)$/u;
-const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|local_model_unavailable|local_model_timeout)$/u;
+const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|local_model_unavailable|local_model_timeout)$/u;
 export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
 const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
 

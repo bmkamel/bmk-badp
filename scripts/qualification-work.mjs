@@ -1,0 +1,60 @@
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {companyRoster} from '../src/company-roster.mjs';
+import {skillFor} from '../preview/team-skills.mjs';
+
+// A reviewed, fixed catalog of baseline exercises. Neither research nor a
+// model can supply commands, paths, credentials or execution authority.
+const catalog=new Map([
+ ['benchmark-version history',['frontend-engineer','browser-qa','chat-versions','Add compare and restore acceptance fixtures; edits alone do not prove restoration.']],
+ ['benchmark-visual edits',['interaction-designer','unit-test-specialist','chat-versions','Extend the fixture beyond the existing bounded title edit.']],
+ ['benchmark-security scan',['application-security','scope-reviewer','publication-gate','Qualify a per-release security evidence view, including unknown results.']],
+ ['benchmark-observability',['observability-engineer','integration-test-specialist','virtual-office','Trace a single request through assignment, QA and verified deployment.']],
+ ['benchmark-mcp',['integration-engineer','application-security','agent-protocol','Qualify actual MCP capability and permission boundaries; the agent protocol alone is not MCP.']],
+ ['benchmark-code-review',['implementation-lead','scope-reviewer','pull-request-gate','Qualify independent review of positive and negative candidate changes.']],
+ ['benchmark-multi-agent',['implementation-lead','quality-lead','role-activation','Qualify parallel non-overlapping work and independently checked integration.']],
+ ['benchmark-sandbox',['reliability-architect','application-security','test-first-verifier','Verify isolation with negative fixtures and explicit execution limits.']],
+ ['benchmark-custom domains',['platform-engineer','release-readiness-specialist','worker-deployment-recovery','Qualify a safe custom-domain deployment journey in a disposable environment.']],
+ ['service-health',['observability-engineer','performance-qa','virtual-office','Qualify service health with unavailable and stale states.']],
+ ['quota-transparency',['efficiency-analyst','unit-test-specialist','free-model-budget','Qualify observed quota and unknown cost presentation without exposing keys.']],
+ ['benchmark-browser testing',['interaction-designer','browser-qa','native-workspace','Qualify missing real-browser journeys.']],
+ ['benchmark-design system',['design-systems-specialist','accessibility-auditor','native-workspace','Qualify shared tokens and responsive layouts.']]
+]);
+const roster=new Set(companyRoster.map(r=>r.id));
+export const qualificationWip=3;
+export function planQualificationWork({proposals=[],qualified=[],previous=[]}={}){
+ const available=new Set(qualified.filter(id=>roster.has(id)));
+ const seen=new Set(previous.filter(p=>p.state==='baseline_passed').map(p=>p.gap));
+ const occupied=new Set(),work=[],deferred=[];
+ for(const p of [...proposals].sort((a,b)=>(a.priority??99)-(b.priority??99)||String(a.gap).localeCompare(String(b.gap)))){
+  if(p.decision!=='qualification_required'||p.contract||seen.has(p.gap))continue;
+  const entry=catalog.get(p.gap);
+  if(!entry){deferred.push({gap:p.gap,reason:'reviewed_exercise_missing'});continue;}
+  const [lead,reviewer,suite,next]=entry;
+  if(!available.has(lead)||!available.has(reviewer)||lead===reviewer){deferred.push({gap:p.gap,reason:'staff_not_qualified'});continue;}
+  if(work.some(w=>w.gap===p.gap))continue;
+  if(work.length>=qualificationWip||occupied.has(lead)||occupied.has(reviewer)){deferred.push({gap:p.gap,reason:'capacity'});continue;}
+  occupied.add(lead);occupied.add(reviewer);
+  work.push({gap:p.gap,lead,reviewer,suite,next,acceptance:p.acceptance,practice:skillFor(lead),executionAuthorized:false});
+ }
+ return {work,deferred};
+}
+async function executeSuite(suite){
+ const {stdout}=await promisify(execFile)(process.execPath,['--test','--test-reporter=tap','test/'+suite+'.test.mjs'],
+  {timeout:45000,maxBuffer:1024*1024,env:{PATH:process.env.PATH,LANG:'C.UTF-8',HOME:process.env.RUNNER_TEMP??'/tmp'}});
+ const passed=Number(stdout.match(/^# pass (\d+)$/m)?.[1]);
+ if(!Number.isSafeInteger(passed)||passed<1||!/^# fail 0$/m.test(stdout))throw Error('baseline_failed');
+ return passed;
+}
+export async function runQualificationWork({proposals,qualified,previous,base,activity,execute=executeSuite}){
+ if(!/^[a-f0-9]{40}$/.test(base)||typeof activity!=='function')throw Error('invalid_qualification_work');
+ const plan=planQualificationWork({proposals,qualified,previous});
+ const outcomes=await Promise.all(plan.work.map(async item=>{
+  let passed=0;
+  try{const n=await execute(item.suite);if(Number.isSafeInteger(n)&&n>0)passed=n;}catch{}
+  const state=passed?'baseline_passed':'baseline_failed';
+  await activity(item.lead,'verify',item.gap,(passed?passed+' baseline tests passed':'Baseline failed')+' · '+base.slice(0,8)+' · reviewer required: '+item.reviewer,passed?'done':'failed');
+  return {...item,base,state,passed,reviewStatus:'required',executionAuthorized:false};
+ }));
+ return {limit:qualificationWip,outcomes,deferred:plan.deferred};
+}

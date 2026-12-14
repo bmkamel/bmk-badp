@@ -46,7 +46,7 @@ test('research re-derives the permit; QA accepts only the assigned files',()=>{
 
 const workflow=read('.github/workflows/director-assignments.yml');
 const job=name=>{const start=workflow.indexOf('\n  '+name+':\n');assert.ok(start>0,name);const rest=workflow.slice(start+1);const next=rest.slice(3).search(/\n  [a-z-]+:\n/);return next<0?rest:rest.slice(0,next+3);};
-const secrets=text=>[...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort();
+const secrets=text=>[...text.matchAll(/secrets\.([A-Z_0-9]+)/g)].map(m=>m[1]).sort();
 
 test('each stage runs with only the access it needs (verified on the actual workflow)',()=>{
  assert.match(workflow,/\npermissions: \{\}\n/,'nothing is granted by default');

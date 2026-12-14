@@ -148,3 +148,26 @@ test('routine assignment can proceed without the general technical director, but
  assert.throws(()=>researchAssignment({...plan,roles:{...plan.roles,technical:plan.roles.implementation}},{charter,base}),/roles_not_distinct/);
  assert.equal(planAssignment({opportunities,charter,base,id,technicalCapacity:{qualified:[]}}),null);
 });
+
+test('director defers exhausted providers before claiming, but preserves reviewed transforms and candidate QA',async()=>{
+ const {directorCapacityAvailable}=await import('../src/director-assignment.mjs');
+ const kind='dashboard-director-evidence-query';
+ const providers=['cerebras','openrouter-free','groq','workers-ai'];
+ const now=86400*20801+100;
+ const budgets=providers.map(provider=>({provider,requests:8}));
+ assert.equal(directorCapacityAvailable(kind,{budgets,now}),false);
+ assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now}),true);
+ assert.equal(directorCapacityAvailable(kind,{budgets,now:now+86400}),false,'supplied budgets always represent the current database day');
+ assert.equal(directorCapacityAvailable(kind,{budgets:[],now:now+86400}),true);
+ const history=providers.map(provider=>({provider,recorded:now,outcome:'rate_limited'}));
+ assert.equal(directorCapacityAvailable(kind,{history,now}),false);
+ assert.equal(directorCapacityAvailable(kind,{history,now:now+901}),true);
+ assert.equal(directorCapacityAvailable(kind,{history:providers.map(provider=>({provider,recorded:now,cost:0.01})),now}),false);
+ assert.equal(directorCapacityAvailable('dashboard-office-release-evidence',{budgets,now}),true);
+ const script=read('scripts/director-assignment.mjs');
+ const gate=script.indexOf('if(!directorCapacityAvailable(plan.kind,await dashboardRouting()))');
+ assert.ok(gate>script.indexOf('await persist(query,{proposals,sources,goals,base,run})')&&gate<script.indexOf("await outcome('assigned',plan.id)"));
+ assert.match(job('qa'),/if: needs\.implement\.result == 'success' && needs\.implement\.outputs\.ready == 'true'/);
+ assert.match(job('qa'),/run: node scripts\/check-dashboard-sandbox\.mjs/);
+ assert.match(job('qa'),/run: npm test/);
+});

@@ -129,10 +129,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   qa:
-    # Role: quality-lead. No secrets at all. Runs even without a candidate, so the
-    # team keeps testing the base while every provider is unavailable.
+    # Role: quality-lead. No secrets. Baseline checks already ran in assign;
+    # candidate QA needs an actual proposed change to test.
     needs: [assign, implement]
-    if: always() && needs.assign.outputs.ready == 'true'
+    if: needs.implement.result == 'success' && needs.implement.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

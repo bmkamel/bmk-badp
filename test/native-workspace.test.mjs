@@ -92,3 +92,20 @@ test('task cards label owner, stage, tests and preview in Arabic and English and
   assert.match(chatScript,/className='task-facts'/);
   assert.match(chatScript,/rel='noopener noreferrer'/);
 });
+
+test('mobile evidence links have a 44px touch target in both languages and themes',()=>{
+  const selectors=['#engineering-inspection a','#engineering-discovery a','#history article a'];
+  for(const lang of ['en','ar']) for(const theme of ['light','dark']){
+    const html=chatPage(lang,theme);
+    const css=html.match(/<style>([\s\S]*?)<\/style>/)?.[1];
+    assert.ok(css,'workspace stylesheet must be present');
+    for(const selector of selectors){
+      const rule=[...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)].find(([,group])=>
+        group.split(',').some(part=>part.trim()===selector));
+      assert.ok(rule,lang+'/'+theme+': '+selector);
+      assert.match(rule[2],/(?:^|;)\s*display:\s*inline-flex\s*;/);
+      assert.match(rule[2],/(?:^|;)\s*align-items:\s*center\s*;/);
+      assert.match(rule[2],/(?:^|;)\s*min-height:\s*44px\s*;/);
+    }
+  }
+});

@@ -102,6 +102,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
         run: |
           set -eu
           umask 077
@@ -129,7 +130,8 @@ jobs:
             .bindings += [{type:"secret_text", name:"CEREBRAS_API_KEY", text:env.CEREBRAS_API_KEY}]
           else . end
           | if (env.GROQ_API_KEY // "") != "" then
-            .bindings += [{type:"secret_text", name:"GROQ_API_KEY", text:env.GROQ_API_KEY}]
+            .bindings += [{type:"secret_text", name:"GROQ_API_KEY", text:env.GROQ_API_KEY},
+              {type:"plain_text", name:"BADP_GROQ_FREE_VERIFIED", text:(env.BADP_GROQ_FREE_VERIFIED // "")}]
           else . end' > "$metadata"
           modules=()
           for module in preview/*.mjs src/{development-runner,d1-run-store,static-sandbox,plan,patch-policy,pipeline,run-store,company-roster,free-model-budget}.mjs; do

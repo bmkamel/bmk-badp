@@ -98,6 +98,7 @@ function full(responders) {
   const f = setup(responders.openrouter ?? (() => new Response('down', {status: 502})));
   f.env.CEREBRAS_API_KEY = 'cerebras-test';
   f.env.GROQ_API_KEY = 'groq-test';
+  f.env.BADP_GROQ_FREE_VERIFIED = 'true';
   const calls = [];
   f.fetcher = async (target, init) => {
     const body = JSON.parse(init.body);
@@ -146,8 +147,7 @@ test('each new provider keeps its own small daily chat cap', async () => {
   await officeChatRoute(request(payload), f.env, {}, f.fetcher);
   assert.equal(f.calls.filter(c => c === 'cerebras').length, 30, 'the 31st chat skips Cerebras');
   assert.equal(f.calls[30], 'groq', 'it moves on to Groq');
-  const shared = f.sql.prepare("SELECT requests FROM ai_daily_budget WHERE provider='cerebras'").get();
-  assert.equal(shared.requests, 0, 'chat takes no engine request slot');
+  assert.equal(f.sql.prepare("SELECT count(*) AS n FROM ai_daily_budget WHERE provider IN ('cerebras','groq')").get().n, 0, 'chat leaves the engine rows alone');
 });
 
 test('provider keys reach the Worker only as secrets copied from GitHub secrets', () => {
@@ -157,4 +157,23 @@ test('provider keys reach the Worker only as secrets copied from GitHub secrets'
     assert.match(deploy, new RegExp('\\{type:"secret_text", name:"' + key + '", text:env\\.' + key + '\\}'));
   }
   assert.doesNotMatch(deploy, /CLOUDFLARE_WORKERS_AI_TOKEN/);
+});
+
+test('Groq is used only with the free-plan flag; Cerebras alone is enough to chat', async () => {
+  const f = full({groq: answer('From Groq.')});
+  delete f.env.BADP_GROQ_FREE_VERIFIED;
+  delete f.env.AI;
+  const r = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
+  assert.equal(r.status, 503);
+  assert.ok(!f.calls.includes('groq'), 'an unverified Groq key is never called');
+  const only = full({cerebras: answer('Only Cerebras.')});
+  delete only.env.OPENROUTER_API_KEY; delete only.env.AI; delete only.env.GROQ_API_KEY;
+  assert.equal((await (await officeChatRoute(request(payload), only.env, {}, only.fetcher)).json()).reply, 'Only Cerebras.');
+});
+
+test('a long earlier reply never blocks the next turn', async () => {
+  const f = full({cerebras: answer('ok')});
+  const long = {...payload, history: [{role: 'user', content: 'first'}, {role: 'assistant', content: 'ن'.repeat(5000) + ' a risk-based plan'}]};
+  const r = await officeChatRoute(request(long), f.env, {}, f.fetcher);
+  assert.equal(r.status, 200);
 });

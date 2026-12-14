@@ -521,7 +521,7 @@ function client() {
     input.value = '';
     renderRoleChat();
     try {
-      const r = await fetch('/api/office/chat', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({roleId,message,lang:ar?'ar':'en',history:thread.messages.slice(-4)})});
+      const r = await fetch('/api/office/chat', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({roleId,message,lang:ar?'ar':'en',history:thread.messages.slice(-4).map(m => ({role:m.role, content:m.role === 'assistant' ? m.content.slice(0, 600) : m.content}))})});
       if (!r.ok) { thread.error = chatError(r.status); return; }
       const result = await r.json();
       if (result.roleId !== roleId || typeof result.reply !== 'string' || !result.reply.trim()) throw Error('invalid_reply');

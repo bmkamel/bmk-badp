@@ -35,3 +35,6 @@ export const deferModelGeneration = `UPDATE engineering_model_tasks
      attempts=attempts-?, reason=?, lease_until=0,
      available_at=CASE WHEN ?=1 THEN unixepoch()+600 ELSE MIN(unixepoch()+3600,(CAST(unixepoch()/86400 AS INTEGER)+1)*86400) END
  WHERE id=? AND run_id=? AND status='running'`;
+
+// Providers accepted by the engineering_usage CHECK constraint (db/0019).
+export const usageTableProviders = Object.freeze(['groq','openrouter-free']);

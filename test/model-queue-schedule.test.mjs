@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { blockStaleDashboardTasks, enqueueDashboardTask, persistedGenerationReason, rateLimited, deferModelGeneration } from '../src/model-queue-schedule.mjs';
+import { usageTableProviders, blockStaleDashboardTasks, enqueueDashboardTask, persistedGenerationReason, rateLimited, deferModelGeneration } from '../src/model-queue-schedule.mjs';
 
 const kind = 'dashboard-mobile-send-affordance';
 const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
@@ -74,4 +74,14 @@ test('a provider rate limit retries after ten minutes and a daily quota after an
  assert.equal(f.eligible('daily'),false);
  f.advance(3000);
  assert.equal(f.eligible('daily'),true,'a newly configured or unspent provider can take the task the same day');
+});
+
+test('the usage-table provider list matches the live schema, so Cerebras is never inserted there', t => {
+ const f=fixture(t);
+ f.db.exec('PRAGMA foreign_keys=OFF');
+ const insert=p=>f.db.prepare("INSERT INTO engineering_usage(task_id,run_id,provider,outcome) VALUES ('t','r',?,'accepted')").run(p);
+ for(const p of usageTableProviders)insert(p);
+ assert.throws(()=>insert('cerebras'),/CHECK/);
+ assert.ok(!usageTableProviders.includes('cerebras'));
+ assert.match(readFileSync(new URL('../scripts/engineering-queue.mjs',import.meta.url),'utf8'),/usageTableProviders\.includes\(provider\)/);
 });

@@ -12,7 +12,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,technicalDirectors,technicalMandate,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure,directorCapacityAvailable} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,technicalDirectors,technicalMandate,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure,directorCapacityAvailable,localGenerationBlock,triedKindsSql} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -104,7 +104,7 @@ if(stage==='assign'){
  // Legacy work that holds a live lease or has a PR stays with the legacy path.
  // A legacy task that is only queued (no lease, no PR) is handed to the director.
  const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE (status='running' AND lease_until>unixepoch()) OR (status IN ('queued','running') AND pr IS NOT NULL)")).map(r=>r.kind);
- const tried=(await query("SELECT kind FROM director_assignments WHERE base_sha=? AND NOT(status='blocked' AND pr IS NULL AND reason LIKE 'all_routes_unavailable:%' AND updated_at<=unixepoch()-900)",base)).map(r=>r.kind);
+ const tried=(await query(triedKindsSql,base)).map(r=>r.kind);
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  goals.verifiedKinds=await verifyOpenKinds(query,show);
  const technicalQualified=(await assertOperating()).filter(id=>technicalDirectors.includes(id));
@@ -343,6 +343,13 @@ if(stage==='assign'){
  const plan=load(files.plan);
  await query("UPDATE research_cycles SET outcome='blocked' WHERE run_id=? AND outcome<>'deployed'",run);
  await query("UPDATE agent_activity SET state='failed',ended_at=unixepoch(),summary='Workflow failed' WHERE run_id=? AND state='running'",run);
+ // Release only the request linked to a failed pre-candidate local attempt.
+ // Never reopen a request with a PR, a candidate or a downstream failure.
+ const localFailure=localGenerationBlock({localProfile:plan.localProfile,localResult:process.env.LOCAL_RESULT,implementResult:process.env.IMPLEMENT_RESULT,qaResult:process.env.QA_RESULT,releaseResult:process.env.RELEASE_RESULT});
+ if(localFailure){
+  const recovered=await query("UPDATE director_assignments SET status='blocked',reason=?,updated_at=unixepoch() WHERE id=? AND status='assigned' AND pr IS NULL RETURNING id",'local_generation_failed: '+runUrl,plan.id);
+  if(recovered.length)await query("UPDATE team_requests SET assignment_id=NULL,state='eligible',updated_at=unixepoch() WHERE assignment_id=?",plan.id);
+ }
  // Keep the PR link and evidence; record where the run stopped.
  await query("UPDATE director_assignments SET status='blocked',reason=?,updated_at=unixepoch() WHERE id=? AND status NOT IN ('deployed','blocked','merged')",'workflow_failure '+runUrl,plan.id);
  // A merged change whose deploy is unverified keeps holding the director.

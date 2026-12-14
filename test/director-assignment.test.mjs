@@ -186,3 +186,29 @@ test('local proposal is isolated from provider and publishing credentials',()=>{
  assert.match(job('implement'),/needs\.local-proposal\.result/);
  assert.match(read('scripts/director-assignment.mjs'),/json_extract\(research,'\$\.localProfile'\) IS NOT NULL/);
 });
+
+test('failed local generation can return to the scheduler, but downstream rejection cannot',async()=>{
+ const {localGenerationBlock,triedKindsSql}=await import('../src/director-assignment.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const result={localProfile:'auto',localResult:'failure',implementResult:'skipped',qaResult:'skipped',releaseResult:'skipped'};
+ assert.equal(localGenerationBlock(result),true);
+ for(const change of [{localProfile:undefined},{localResult:'success'},{localResult:'cancelled'},{implementResult:'failure'},{qaResult:'failure'},{releaseResult:'failure'}])assert.equal(localGenerationBlock({...result,...change}),false);
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('CREATE TABLE director_assignments(kind TEXT,base_sha TEXT,status TEXT,pr INTEGER,reason TEXT,updated_at INTEGER)');
+  const put=db.prepare('INSERT INTO director_assignments VALUES (?,?,?,?,?,unixepoch()-?)');
+  put.run('recover-local',base,'blocked',null,'local_generation_failed: run',901);
+  put.run('recover-cloud',base,'blocked',null,'all_routes_unavailable: daily_quota',901);
+  put.run('cooldown',base,'blocked',null,'local_generation_failed: run',60);
+  put.run('qa-rejected',base,'blocked',null,'workflow_failure run',1000);
+  put.run('with-pr',base,'blocked',23,'local_generation_failed: run',1000);
+  put.run('active',base,'assigned',null,'',1000);
+  assert.deepEqual(db.prepare(triedKindsSql).all(base).map(r=>r.kind),['cooldown','qa-rejected','with-pr','active']);
+ }finally{db.close();}
+ const script=read('scripts/director-assignment.mjs');
+ assert.match(script,/query\(triedKindsSql,base\)/);
+ assert.match(script,/status='assigned' AND pr IS NULL RETURNING id/);
+ assert.match(script,/if\(recovered.length\)await query\("UPDATE team_requests SET assignment_id=NULL,state='eligible'/);
+ assert.match(job('block'),/LOCAL_RESULT:.*needs\.local-proposal\.result/);
+ assert.match(job('block'),/QA_RESULT:.*needs\.qa\.result/);
+});

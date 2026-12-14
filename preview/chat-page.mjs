@@ -520,6 +520,7 @@ small,.muted,.subtitle{color:var(--muted)}
 .command-pane,.engineering-pane{min-width:0;overflow-wrap:anywhere}
 .overline{font-size:.8rem;color:var(--accent);font-weight:700;margin-block-end:.65rem}
 .subtitle{max-width:58ch}
+#dashboard-theme { min-height: 44px; }
 .panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:clamp(14px,2.25vw,24px)}
 label{font-size:.875rem}#composer{display:grid;gap:10px}
 .composer-header{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}

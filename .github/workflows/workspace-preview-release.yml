@@ -9,6 +9,10 @@ on:
       - '.github/workflows/workspace-preview-release.yml'
       - 'src/workspace-preview-release.mjs'
       - 'test/workspace-preview-release.test.mjs'
+      - 'test/chat.test.mjs'
+      - 'test/native-workspace.test.mjs'
+      - 'test/chat-versions.test.mjs'
+      - 'scripts/open-weight-cpu-probe.mjs'
 permissions:
   contents: read
 concurrency:
@@ -16,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   independent-qa:
-    if: github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 176
+    if: github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 7
     outputs:
@@ -33,7 +37,7 @@ jobs:
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   director-approval:
     needs: independent-qa
-    if: needs.independent-qa.result == 'success' && github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 176
+    if: needs.independent-qa.result == 'success' && github.repository == 'bmkamel/bmk-badp' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

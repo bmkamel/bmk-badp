@@ -34,13 +34,56 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
   for(const p of researchShadowPlans({base,findings,availablePaths}))if(!candidates.has(p.gap))candidates.set(p.gap,p);
  }
  for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
+  const route='shadow-'+base;
   const result=await statement(`INSERT INTO agent_activity(role_id,run_id,task,phase,state,route,summary)
-   SELECT 'company-director',?,?,'plan','done',?,'Dispatched bounded research candidate for offline verification'
+   SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
    AND EXISTS(SELECT 1 FROM research_proposals WHERE gap=? AND base_sha=? AND decision='qualification_required')
-   AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)
-   RETURNING id`,run,item.gap,'shadow-'+base,item.gap,base,'shadow-'+base,item.gap);
+   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<3
+   AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
+    AND (run_id=? OR state='done' OR state='needs_owner'
+     OR (state='running' AND started_at>unixepoch()-5400)
+     OR (state='failed' AND (summary IS NULL OR summary<>'retryable_capacity' OR COALESCE(ended_at,started_at)>unixepoch()-900))))
+   RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run);
   if(result.results.length===1)return {...item,qualified:liveQualified};
  }
  return null;
+}
+
+ // Only a known claim can be completed. Keep a short fixed outcome, never model
+ // output or secrets; a transient capacity failure may retry after 15 minutes.
+export async function finishResearchShadow(statement,{base,run,gap,outcome}){
+ if(!/^[a-f0-9]{40}$/.test(base??'')||!/^\d+$/.test(run??'')||!plans.has(gap)||
+  !['retryable_capacity','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
+ const state=outcome==='handoff_ready'?'done':'failed';
+ const result=await statement(`UPDATE agent_activity SET state=?,summary=?,ended_at=unixepoch()
+  WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND run_id=? AND state='running'
+  AND NOT EXISTS(SELECT 1 FROM agent_activity newer WHERE newer.role_id='company-director'
+   AND newer.phase='plan' AND newer.route=agent_activity.route AND newer.task=agent_activity.task AND newer.id>agent_activity.id)
+  RETURNING id`,state,outcome,'shadow-'+base,gap,run);
+ return result.results.length===1;
+}
+export const shadowFailureOutcome=reason=>reason==='free_capacity_exhausted'?'retryable_capacity':'held';
+
+ // Release handoff is evidence only. It cannot grant repository or deployment access.
+export function createResearchHandoff({base,run,gap,proposal,evidence,review,digest}={}){
+ const plan=plans.get(gap);
+ if(!plan||!/^\d+$/.test(run??'')||!/^[a-f0-9]{40}$/.test(base??'')||
+  typeof digest!=='function'||proposal?.mode!=='shadow'||proposal.base!==base||proposal.published!==false||
+  proposal.contract?.id!==plan.id||JSON.stringify(proposal.contract.allowedPaths)!==JSON.stringify(plan.allowedPaths)||
+  proposal.contract.objective!==plan.objective||proposal.contract.risk!==plan.risk||
+  JSON.stringify(proposal.contract.acceptance)!==JSON.stringify(plan.acceptance)||
+  !Array.isArray(proposal.patches)||!proposal.patches.length||proposal.patches.some(p=>!plan.allowedPaths.includes(p.path))||
+  evidence?.base!==base||evidence.contract!==plan.id||evidence.proposalDigest!==digest(JSON.stringify(proposal))||
+  typeof proposal.test?.content!=='string'||proposal.test.digest!==digest(proposal.test.content)||
+  evidence.testDigest!==proposal.test.digest||
+  !['accepted','baseFailed','candidatePassed','suitePassed','testUnchanged'].every(k=>evidence[k]===true)||
+  Object.keys(evidence.candidateDigests??{}).length!==plan.allowedPaths.length||
+  !plan.allowedPaths.every(p=>/^[a-f0-9]{64}$/.test(evidence.candidateDigests?.[p]??''))||
+  review?.verdict!=='approve'||review.modelReviewed!==true||review.eligibleForPublication!==true||review.published!==false)
+  return null;
+ return Object.freeze({status:'handoff_ready',gap,contract:plan.id,base,run,
+  proposalDigest:evidence.proposalDigest,testDigest:evidence.testDigest,candidateDigests:evidence.candidateDigests,
+  reviewer:{provider:review.provider??null,model:review.model??null},
+  publicationAuthorized:false,published:false,requiredNext:'native_publication_gate'});
 }

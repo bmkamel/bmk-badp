@@ -1,5 +1,6 @@
 import {teamFeedback} from '../src/free-route-rotation.mjs';
-import {claimResearchShadow} from './research-shadow-intake.mjs';
+import {claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from './research-shadow-intake.mjs';
+import {sha256} from '../src/test-first-verifier.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -81,8 +82,9 @@ if(mode==='propose'){
  const {infer:raw,usage,activity,statement}=await d1Infer();
  const infer=activity.wrapInfer(raw,{usage});
  const automated=process.env.BADP_RESEARCH_SHADOW==='true';
+ let claim=null;
  try{
-  const claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
+  claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
   if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
   else{
    if(claim)activity.setTask(claim.gap);
@@ -99,6 +101,7 @@ if(mode==='propose'){
    save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
   }
  }catch(error){
+  if(claim)await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:claim.gap,outcome:shadowFailureOutcome(error.message)});
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
 }else if(mode==='probe'){
@@ -132,8 +135,13 @@ if(mode==='propose'){
  }
 }else{
  const proposed=load(inputs[0]);const verified=load(inputs[1]);
- if(proposed.status!=='proposed'||verified.status!=='verified')save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
- else{
+ if(proposed.status!=='proposed'||verified.status!=='verified'){
+  if(proposed.status==='proposed'&&proposed.researchGap){
+   const {statement}=await d1Infer();
+   await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:'held'});
+  }
+  save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
+ }else{
   const {infer:raw,usage,activity,statement}=await d1Infer();
   const contract=proposed.proposal.contract;
   activity.setTask(contract.title??contract.id);
@@ -150,9 +158,17 @@ if(mode==='propose'){
    }:reviewInfer;
    const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview});
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
-   save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,usage:[...proposed.usage,...usage]});
+   const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
+   if(proposed.researchGap){
+    const completed=await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:handoff?'handoff_ready':'held'});
+    if(!completed)throw Error('shadow_claim_missing');
+   }
+   save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,handoff,usage:[...proposed.usage,...usage]});
   }
-  catch(error){save({status:'stopped',reason:String(error.message).slice(0,120),usage});}
+  catch(error){
+   if(proposed.researchGap)await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:shadowFailureOutcome(error.message)});
+   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
+  }
  }
 }
 const report=JSON.parse(readFileSync(out,'utf8'));
@@ -160,5 +176,5 @@ console.log('BADP_FREE_AGENT_SHADOW '+mode+' '+report.status);
 // Public, non-secret outcome in the job log so it can be audited without artifact access.
 if(mode==='qualify')console.log('BADP_ROLE_QUALIFICATION '+JSON.stringify({wave:report.wave,planned:report.planned,qualified:report.qualified,modelRequests:report.modelRequests,
  results:report.results.map(r=>({role:r.role,execution:r.execution,passed:r.passed,error:r.error??null,routes:r.routes??[]})),usage:report.usage}));
-if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
+if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,handoff:report.handoff?.status??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
 if(mode==='propose'||mode==='verify')console.log('BADP_SHADOW_'+mode.toUpperCase()+' '+JSON.stringify({status:report.status,reason:report.reason??null,contract:report.proposal?.contract?.id??report.evidence?.contract??null,accepted:report.evidence?.accepted??null,stages:report.proposal?.stages??null}));

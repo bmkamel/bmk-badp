@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {researchShadowPlans,claimResearchShadow} from '../scripts/research-shadow-intake.mjs';
+import {researchShadowPlans,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
 import {proposeCandidate} from '../src/free-agent-pipeline.mjs';
+import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
 const qualified=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
 const availablePaths=['preview/chat-page.mjs','preview/auth.mjs'];
@@ -42,6 +43,19 @@ test('scheduled claim checks pause, current decision, live roles and deduplicate
   assert.equal((await claimResearchShadow(statement,input)).gap,gap);
   assert.equal(await claimResearchShadow(statement,{...input,run:'21'}),null);
   assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,1);
+  assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:shadowFailureOutcome('free_capacity_exhausted')}),true);
+  assert.equal(await claimResearchShadow(statement,{...input,run:'21'}),null,'cooldown is respected');
+  db.exec("UPDATE agent_activity SET ended_at=unixepoch()-901");
+  assert.equal((await claimResearchShadow(statement,{...input,run:'21'})).gap,gap);
+  assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),false,'old attempt cannot close the new one');
+  db.exec("UPDATE agent_activity SET started_at=unixepoch()-5401 WHERE run_id='21'");
+  assert.equal((await claimResearchShadow(statement,{...input,run:'22'})).gap,gap);
+  assert.equal(await finishResearchShadow(statement,{base,run:'21',gap,outcome:'handoff_ready'}),false,'a reclaimed lease cannot produce a handoff');
+  assert.equal(await finishResearchShadow(statement,{base,run:'22',gap,outcome:'handoff_ready'}),true);
+  assert.equal(await claimResearchShadow(statement,{...input,run:'23'}),null);
+  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);
+  assert.equal(shadowFailureOutcome('possible_secret'),'held');
+
  }finally{db.close();}
 });
 test('a fixed contract reaches the test author before the implementer without an extra planner call',async()=>{
@@ -66,4 +80,25 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  assert.match(workflow,/permissions:\n  contents: read/);
  assert.doesNotMatch(workflow,/contents: write|pull-requests: write|actions: write/);
  assert.match(workflow,/unshare --net/);
+});
+
+test('handoff requires exact revision, reviewed contract, unchanged locked test and all independent checks',()=>{
+ const plan=researchShadowPlans({base,findings,availablePaths})[0].plan;
+ const content='locked fixture';
+ const proposal={mode:'shadow',base,published:false,contract:plan,
+  test:{content,digest:sha256(content)},patches:[{path:plan.allowedPaths[0],find:'a',replace:'b'}]};
+ const evidence={base,contract:plan.id,proposalDigest:sha256(JSON.stringify(proposal)),testDigest:proposal.test.digest,
+  candidateDigests:{[plan.allowedPaths[0]]:sha256('candidate')},accepted:true,baseFailed:true,candidatePassed:true,suitePassed:true,testUnchanged:true};
+ const review={verdict:'approve',modelReviewed:true,eligibleForPublication:true,published:false,provider:'fixture'};
+ const input={base,run:'20',gap,proposal,evidence,review,digest:sha256};
+ const handoff=createResearchHandoff(input);
+ assert.equal(handoff.status,'handoff_ready');
+ assert.equal(handoff.publicationAuthorized,false);
+ assert.equal(handoff.requiredNext,'native_publication_gate');
+ for(const k of ['accepted','baseFailed','candidatePassed','suitePassed','testUnchanged'])
+  assert.equal(createResearchHandoff({...input,evidence:{...evidence,[k]:false}}),null,k);
+ assert.equal(createResearchHandoff({...input,base:'b'.repeat(40)}),null);
+ assert.equal(createResearchHandoff({...input,review:{...review,verdict:'reject'}}),null);
+ assert.equal(createResearchHandoff({...input,proposal:{...proposal,patches:[{path:'preview/auth.mjs'}]}}),null);
+ assert.equal(createResearchHandoff({...input,evidence:{...evidence,proposalDigest:'0'.repeat(64)}}),null);
 });

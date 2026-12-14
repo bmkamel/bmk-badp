@@ -1,3 +1,4 @@
+import {inspectBaseline,qualify} from './qualification-review.mjs';
 import {createHash} from 'node:crypto';
 import {controls} from './research-controls.mjs';
 import {planAssignment,technicalMandate} from './director-assignment.mjs';
@@ -9,7 +10,7 @@ const sources={
 };
 export async function discoverSources(fetcher=fetch){
  return Promise.all(Object.entries(sources).map(async([name,url])=>{
-  const ref={name,url,at:new Date().toISOString()};
+  const ref={name,url,publisher:new URL(url).hostname,at:new Date().toISOString()};
   try{
    const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{'User-Agent':'BADP-public-research'}});
    if(!r.ok)throw Error();
@@ -20,11 +21,11 @@ export async function discoverSources(fetcher=fetch){
     parts.push(chunk);
    }
    const raw=Buffer.concat(parts).toString();
-   const result={...ref,digest:hash(raw),license:'reference only'};
+   const result={...ref,digest:hash(raw),license:'reference only',published:r.headers.get('last-modified')??null};
    if(name==='github'){
     result.repositories=JSON.parse(raw).items.slice(0,5)
      .filter(x=>x.private===false&&!x.archived&&/^[\w.-]+\/[\w.-]+$/.test(x.full_name))
-     .map(x=>({repo:x.full_name,license:/^[\w.-]{1,32}$/.test(x.license?.spdx_id??'')?x.license.spdx_id:'unknown',
+     .map(x=>({repo:x.full_name,url:'https://github.com/'+x.full_name,updated:/^\d{4}-\d\d-\d\dT/.test(x.updated_at)?x.updated_at.slice(0,20):null,license:/^[\w.-]{1,32}$/.test(x.license?.spdx_id??'')?x.license.spdx_id:'unknown',
       topics:['sandbox','observability','code-review','multi-agent','mcp'].filter(t=>x.topics?.includes(t))}));
    }else if(name==='targets')result.enhanced=/44 by 44 CSS pixels/i.test(raw.replace(/<[^>]+>/g,'').replace(/\s+/g,' '));
    else result.features=['version history','visual edits','browser testing','security scan','custom domains','design system'].filter(t=>raw.toLowerCase().includes(t));
@@ -47,24 +48,30 @@ export function compare({sources,read,base,inventory}){
  }
  const gaps=new Map();
  for(const s of sources)for(const feature of [...(s.features??[]),...(s.repositories??[]).flatMap(r=>r.topics)]){
-  if(ui.toLowerCase().includes(feature))continue;
+  const baseline=inspectBaseline(feature,read);
   gaps.set(feature,{requirement:'benchmark-'+feature,title:'Evaluate '+feature+' for mobile BADP',
    priority:30,acceptanceTest:'Demonstrate one reproducible '+feature+' journey in English and Arabic against a negative fixture',
-   evidence,verifierAvailable:false,excludedReason:'trusted_task_specific_verifier_missing'});
+   evidence:[...evidence,...baseline.evidence],baseline:baseline.state,origin:s.name,verifierAvailable:false,excludedReason:'trusted_task_specific_verifier_missing'});
  }
- return {goals,opportunities:[...opportunities,...gaps.values()]};
+ const findings=[...opportunities,...gaps.values()].map(o=>{
+  const qualification=qualify(o,ui);
+  if(qualification.status==='failed')return {...o,qualification,verifierAvailable:false,excludedReason:'negative_fixture_failed'};
+  return {...o,qualification};
+ });
+ return {goals,opportunities:findings};
 }
 
 export function decisions({opportunities,charter,base,openKinds}){
  return opportunities.map(o=>{
   const plan=planAssignment({opportunities:[o],charter,base,openKinds:[]});
   const contract=plan?technicalMandate(plan):null;
-  const decision=!o.verifierAvailable?'qualification_required':!plan?'hold':openKinds.includes(plan.kind)?'deferred':'approved';
+  const decision=o.baseline==='existing_baseline'?'reject_duplicate_baseline':!o.verifierAvailable?'qualification_required':!plan?'hold':openKinds.includes(plan.kind)?'deferred':'approved';
   return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:'company-director',
    owner:contract?'frontend-engineer':'solution-architect',risk:contract?'low':'unclassified',
    acceptance:o.acceptanceTest,evidence:o.evidence,reason:o.excludedReason,
    benefit:controls.some(c=>c.requirement===o.requirement)?'One more selector with 44px minimum height':'One verified capability against the documented baseline',
-   qualification:contract?null:{paths:[],execution:false,required:['positive fixture','negative fixture','protected path rejection','independent QA']}};
+   origin:o.origin??(controls.some(c=>c.requirement===o.requirement)?'targets':'inventory'),
+   qualification:o.qualification};
  });
 }
 

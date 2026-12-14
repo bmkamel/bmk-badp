@@ -177,9 +177,8 @@ async function discoverAndClaim(localCandidate) {
   }
   const db = {prepare: sql => ({bind: (...params) => ({run: () => statement(sql,...params)})})};
   const tokens = n => Number.isSafeInteger(n) && n>=0 ? n : null;
-  // engineering_usage only accepts the providers its CHECK constraint lists. A
-  // newer free provider is logged here instead, without changing the schema;
-  // its requests are still counted in ai_daily_budget before any call is made.
+  // engineering_usage accepts every routed provider since db/0023. Anything else
+  // is logged, never silently dropped; requests are still counted in ai_daily_budget.
   const record = (provider,outcome,usage) => usageTableProviders.includes(provider) ? query(
     'INSERT INTO engineering_usage(task_id,run_id,provider,outcome,prompt_tokens,completion_tokens,reported_cost) VALUES (?,?,?,?,?,?,?)',
     task.id,run,provider,outcome,tokens(usage?.prompt_tokens),tokens(usage?.completion_tokens),usage?.cost===0?0:null)
@@ -192,7 +191,7 @@ async function discoverAndClaim(localCandidate) {
     const charter=execFileSync('git',['show',base+':docs/operating-charter.md'],{encoding:'utf8'});
     assert.ok(taskEvidence&&validateDashboardAuthorization({kind:task.kind,opportunity:taskEvidence.opportunity,authorization:taskEvidence.authorization,charter,base}), 'missing or stale owner-policy authorization');
     const reviewed=()=>deterministicDashboardCandidate(task.kind,sources);
-    const model=()=>generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),cerebrasApiKey:process.env.CEREBRAS_API_KEY,record});
+    const model=()=>generateDashboardCandidate({kind:task.kind,sources,opportunity:taskEvidence.opportunity,db,apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,record});
     if(task.kind==='dashboard-composer-hint-contrast'){
       generated=await model();
       if(generated.reason) {
@@ -207,6 +206,7 @@ async function discoverAndClaim(localCandidate) {
     const preserveAttempts=(quota||limited)?1:0;
     const reason=persistedGenerationReason(generated);
     await query(deferModelGeneration,preserveAttempts,preserveAttempts,reason,limited?1:0,task.id,run);
+    if(generated.blocker)console.log('All approved routes tried in this run: '+generated.blocker);
     console.log('Deferred '+task.kind+' '+(quota?'daily_quota':limited?'provider_rate_limited':'provider_or_validation_failure')+(generated.diagnostic?' lastFailure='+generated.diagnostic:'')+(!quota&&!limited&&/^[a-z_]{3,60}$/.test(generated.reason??'')?' code='+generated.reason:''));
     return;
   }

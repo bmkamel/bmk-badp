@@ -32,7 +32,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -eu
-          for migration in db/0015_engineering_discovery_reports.sql db/0016_engineering_discovery_history.sql db/0017_reusable_model_task_kinds.sql db/0018_dynamic_model_task_kinds.sql db/0019_engineering_usage_attempts.sql db/0020_engineering_services.sql db/0021_free_model_budget.sql db/0022_agent_activity.sql; do
+          for migration in db/0015_engineering_discovery_reports.sql db/0016_engineering_discovery_history.sql db/0017_reusable_model_task_kinds.sql db/0018_dynamic_model_task_kinds.sql db/0019_engineering_usage_attempts.sql db/0020_engineering_services.sql db/0021_free_model_budget.sql db/0022_agent_activity.sql db/0023_provider_usage_and_direct_assignments.sql; do
             if test "$migration" = db/0017_reusable_model_task_kinds.sql; then
               applied="$(curl --fail --silent --show-error --max-time 20 -X POST \
                 -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
@@ -60,12 +60,36 @@ jobs:
                 continue
               fi
             fi
+            before=''
+            if test "$migration" = db/0023_provider_usage_and_direct_assignments.sql; then
+              applied="$(curl --fail --silent --show-error --max-time 20 -X POST \
+                -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+                --data '{"sql":"SELECT name FROM sqlite_master WHERE type=\u0027index\u0027 AND name=\u0027engineering_usage_providers_v2\u0027"}' \
+                'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query')"
+              if printf '%s' "$applied" | jq -e '.success == true and (.result[0].results | length > 0)' >/dev/null; then
+                continue
+              fi
+              # Verify the rebuild against the live rows: same count, same id range.
+              before="$(curl --fail --silent --show-error --max-time 20 -X POST \
+                -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+                --data '{"sql":"SELECT COUNT(*) AS n, COALESCE(MIN(id),0) AS lo, COALESCE(MAX(id),0) AS hi FROM engineering_usage"}' \
+                'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query' | jq -c '.result[0].results[0]')"
+              echo "engineering_usage before migration: $before"
+            fi
             payload="$(jq -n --rawfile sql "$migration" '{sql:$sql}')"
             response="$(curl --fail --silent --show-error --max-time 30 -X POST \
               -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
               --data "$payload" \
               'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query')"
             printf '%s' "$response" | jq -e '.success == true and .result[0].success == true' >/dev/null
+            if test -n "$before"; then
+              after="$(curl --fail --silent --show-error --max-time 20 -X POST \
+                -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+                --data '{"sql":"SELECT COUNT(*) AS n, COALESCE(MIN(id),0) AS lo, COALESCE(MAX(id),0) AS hi FROM engineering_usage"}' \
+                'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query' | jq -c '.result[0].results[0]')"
+              echo "engineering_usage after migration: $after"
+              test "$before" = "$after"
+            fi
           done
       - name: Deploy authenticated preview
         id: upload

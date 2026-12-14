@@ -7,6 +7,8 @@ import {mobileSendAnchor,compactDashboardContext,dashboardTaskContract,eligibleD
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
 
 const base='a'.repeat(40);
+// The attempt trail and blocker are checked in their own tests.
+const core=({attempts,blocker,...rest})=>rest;
 const sources={
  'preview/engineering.mjs':`return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});`,
  'preview/chat-page.mjs':`const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();`,
@@ -121,7 +123,7 @@ test('provider quota is not reported as the final reason when Groq returns an in
  assert.deepEqual(reservations,['openrouter-free','groq','groq']);
  assert.equal(calls,2);
  assert.deepEqual(outcomes,['daily_quota','invalid_proposal','invalid_proposal']);
- assert.deepEqual(result,{reason:'daily_quota',diagnostic:'invalid_dashboard_patches'});
+ assert.deepEqual(core(result),{reason:'daily_quota',diagnostic:'invalid_dashboard_patches'});
 });
 
 test('quota deferral preserves the last bounded provider failure reason',async()=>{
@@ -132,7 +134,7 @@ test('quota deferral preserves the last bounded provider failure reason',async()
  }});
  assert.equal(calls,1);
  assert.deepEqual(outcomes,['daily_quota','invalid_proposal','daily_quota']);
- assert.deepEqual(result,{reason:'daily_quota',diagnostic:'invalid_dashboard_patches'});
+ assert.deepEqual(core(result),{reason:'daily_quota',diagnostic:'invalid_dashboard_patches'});
 });
 
 test('generation exposes only allowlisted provider error codes for diagnosis',async()=>{
@@ -143,13 +145,13 @@ test('generation exposes only allowlisted provider error codes for diagnosis',as
   for(const [message,expected] of [['cloud_unavailable','cloud_unavailable'],['cloud_rate_limited','cloud_rate_limited'],['invalid_dashboard_proposal','invalid_dashboard_proposal'],['unsafe_dashboard_patch','unsafe_dashboard_patch'],['private provider detail with secret value','provider_or_validation_failure']]){
    let calls=0;const outcomes=[];
    const result=await generateDashboardCandidate({kind:'dashboard-data-freshness',sources,opportunity:{},db,apiKey:'test-free-key',record:async(_provider,outcome)=>{
-    sql.exec("CREATE TABLE IF NOT EXISTS engineering_usage (provider TEXT NOT NULL CHECK(provider IN ('groq','openrouter-free')), outcome TEXT NOT NULL CHECK(outcome IN ('accepted','daily_quota','provider_or_validation_failure','invalid_proposal')))" );
+    sql.exec("CREATE TABLE IF NOT EXISTS engineering_usage (provider TEXT NOT NULL CHECK(provider IN ('groq','openrouter-free')), outcome TEXT NOT NULL CHECK(outcome IN ('accepted','daily_quota','rate_limited','provider_or_validation_failure','invalid_proposal')))" );
     sql.prepare('INSERT INTO engineering_usage(provider,outcome) VALUES (?,?)').run(_provider,outcome);outcomes.push(outcome);
    },fetcher:async()=>{calls++;throw Error(message);}});
    assert.equal(result.reason,expected);
    assert.equal(calls,message.startsWith('cloud_')?1:2);
    assert.equal(outcomes.length,calls);
-   assert.deepEqual(outcomes,Array(calls).fill(message==='invalid_dashboard_proposal'?'invalid_proposal':'provider_or_validation_failure'));
+   assert.deepEqual(outcomes,Array(calls).fill(message==='invalid_dashboard_proposal'?'invalid_proposal':message==='cloud_rate_limited'?'rate_limited':'provider_or_validation_failure'));
   }
  }finally{sql.close();}
 });
@@ -182,7 +184,7 @@ test('Groq fallback respects its context boundary without sending oversized sour
   sql.exec(budgetSchema);const db={prepare:q=>({bind:(...p)=>({run:()=>({meta:sql.prepare(q).run(...p)})})})};
   const events=[];
   const result=await generateDashboardCandidate({kind:'dashboard-data-freshness',sources:{...sources,'preview/chat-page.mjs':'x'.repeat(17000)},opportunity:{},db,groqApiKey:'test',groqFreeVerified:true,record:(...a)=>events.push(a),fetcher:async()=>assert.fail('oversized prompt sent')});
-  assert.equal(result.reason,'groq_context_limit');assert.equal(events[0][1],'groq_context_limit');
+  assert.equal(result.reason,'groq_context_limit');assert.equal(events[0][1],'provider_or_validation_failure','the audit outcome stays inside the usage table CHECK');assert.equal(result.blocker,'groq=groq_context_limit');
  }finally{sql.close();}
 });
 
@@ -303,7 +305,7 @@ test('a full OpenRouter daily budget hands the same mobile task to free Groq wit
  assert.deepEqual(events,[['openrouter-free','daily_quota'],['groq','accepted']]);
  sql.exec("UPDATE ai_daily_budget SET requests=8 WHERE provider='groq'");
  calls.length=0;
- assert.deepEqual(await generateDashboardCandidate(args),{reason:'daily_quota'});
+ assert.deepEqual(core(await generateDashboardCandidate(args)),{reason:'daily_quota'});
  assert.deepEqual(calls,[]);
 });
 
@@ -315,5 +317,5 @@ test('upstream 429 with an exhausted alternate stays a temporary rate limit',asy
   return new Response('',{status:429});
  }});
  assert.deepEqual(calls,['openrouter.ai']);
- assert.deepEqual(result,{reason:'cloud_rate_limited'});
+ assert.deepEqual(core(result),{reason:'cloud_rate_limited'});
 });

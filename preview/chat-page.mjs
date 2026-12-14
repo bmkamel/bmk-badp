@@ -511,7 +511,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 </style><div class="portal-shell"><header class="topbar">
 <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true">B</span><strong>BMK BADP</strong></a>
 <nav class="settings" aria-label="${t('Workspace navigation and settings','التنقل وإعدادات مساحة العمل')}">
-<a class="shortcut" href="#engineering-heading">${t('Tasks','المهام')}</a><a class="shortcut" href="/api/development/validation">${t('Engine checks','فحوص المحرك')}</a>
+<a class="shortcut" href="#engineering-heading">${t('Tasks','المهام')}</a><a class="shortcut" href="/dashboard/office?lang=${lang}">${t('Office','المكتب')}</a><a class="shortcut" href="/api/development/validation">${t('Engine checks','فحوص المحرك')}</a>
 <a href="?lang=${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</a>
 <form method="post" action="/auth/logout"><button>${t('Sign out','تسجيل الخروج')}</button></form><span class="theme-control"><label for="dashboard-theme">${t('Theme','المظهر')}</label><select id="dashboard-theme"><option value="system">${t('System','النظام')}</option><option value="light">${t('Light','فاتح')}</option><option value="dark">${t('Dark','داكن')}</option></select></span>
 </nav></header><main class="workspace" id="workspace">

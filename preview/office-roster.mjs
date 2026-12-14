@@ -1,0 +1,70 @@
+import {companyRoster} from '../src/company-roster.mjs';
+
+// Virtual office view of the 41 roster roles. Wave and execution mirror
+// src/role-activation.mjs (a test keeps them in step); that module cannot be
+// bundled into the Worker because it pulls in the node-only verifier.
+// Arabic copy is presentation only and grants nothing.
+const rows = [
+ ['company-director',1,'m','مدير الشركة','يراجع المرشحين المفحوصين ويوافق أو يوقف، ويسلّم العمل المعتمد للناشر.'],
+ ['staffing-scout',1,'d','مستكشف الكفاءات','يجمع أصغر فريق متخصص ويشترط تأهيلاً معزولاً.'],
+ ['capacity-planner',1,'d','مخطط السعة','يوزع المؤهلين ضمن حدود السعة والتكلفة المعتمدة.'],
+ ['skills-assessor',1,'d','مقيّم المهارات','يتحقق من أدلة التأهيل قبل قبول أي متخصص.'],
+ ['public-researcher',1,'m','محلل البحث العام','يجد المصادر العامة الأصلية ويوثق الاستشهادات وحدودها.'],
+ ['tool-evaluator',3,'m','مقيّم الأدوات','يقارن الأدوات المرشحة على عينات عامة معزولة.'],
+ ['competitive-analyst',3,'m','المحلل المقارن','يقارن مسارات المنتجات العامة دون نسخ تصاميم خاصة.'],
+ ['knowledge-curator',3,'d','أمين المعرفة','يزيل التكرار ويرصد الأدلة القديمة أو المتعارضة.'],
+ ['product-owner',1,'m','مالك المنتج','يحوّل الأهداف إلى عمل محدد بمعايير قبول قابلة للرصد.'],
+ ['discovery-specialist',3,'m','أخصائي الاستكشاف','يستخرج احتياجات المستخدم ويفصل الحقائق عن الافتراضات.'],
+ ['technical-writer',2,'m','الكاتب التقني','يقترح الإرشاد والتوثيق وملاحظات الإصدار من سلوك مُتحقق منه.'],
+ ['localization-specialist',2,'m','أخصائي التعريب','يقترح نصوصاً عربية وإنجليزية واضحة وسلوك لغة سليماً.'],
+ ['interaction-designer',2,'m','مصمم التفاعل','يقترح تفاعلات متسقة وتخطيطات للجوال أولاً.'],
+ ['design-systems-specialist',2,'m','أخصائي نظام التصميم','يقترح مكونات قابلة لإعادة الاستخدام ورموزاً بصرية.'],
+ ['accessibility-designer',2,'m','مصمم الإتاحة','يحوّل معايير الإتاحة إلى مقترحات واجهة وفحوص.'],
+ ['solution-architect',3,'m','مهندس الحلول','يخطط حدود النظام ويربط القرارات بالمتطلبات.'],
+ ['integration-architect',3,'m','مهندس التكامل','يعرّف واجهات المكونات وتدفقات البيانات الموثوقة.'],
+ ['data-architect',3,'m','مهندس البيانات المعماري','يخطط المخططات وحدود الاستعلام وعزل البيانات.'],
+ ['reliability-architect',3,'m','مهندس الاعتمادية','يخطط إعادة المحاولة المحدودة والتعافي والأعطال المرصودة.'],
+ ['implementation-lead',3,'m','قائد التنفيذ','يقترح تعديلات محددة ويوزع أعمال التنفيذ.'],
+ ['frontend-engineer',1,'m','مهندس الواجهة','يقترح تعديلات الواجهة مع الحفاظ على الإتاحة واللغة.'],
+ ['backend-engineer',4,'m','مهندس الخادم','يقترح تعديلات الخدمات مع الحفاظ على الصلاحيات والعقود.'],
+ ['data-engineer',4,'m','مهندس البيانات','يقترح تعديلات الاستعلام ونموذج البيانات ضمن الحدود.'],
+ ['integration-engineer',4,'m','مهندس التكامل التنفيذي','يقترح محولات محدودة واختبارات عقود دون تغيير الصلاحيات.'],
+ ['maintenance-engineer',2,'m','مهندس الصيانة','يقترح إصلاحات مركزة مع فحوص انحدار قابلة للتكرار.'],
+ ['platform-engineer',4,'m','مهندس المنصة','يقترح تعديلات المشغّل أو الإعدادات لمراجعة منفصلة.'],
+ ['observability-engineer',3,'d','مهندس الرصد','يفحص إشارات التشغيل المعتمدة ويحدد مواضع الأعطال.'],
+ ['build-engineer',4,'m','مهندس البناء','يقترح بناءً قابلاً للتكرار وتحسين الاعتماديات.'],
+ ['efficiency-analyst',3,'d','محلل الكفاءة','يقارن سعة النماذج والمشغلات واستخدامها.'],
+ ['quality-lead',1,'d','قائد الجودة','يتحقق من القبول باستقلال عن المنفّذ.'],
+ ['unit-test-specialist',1,'m','أخصائي اختبارات الوحدة','يصمم اختبارات السلوك والرفض الصريح.'],
+ ['integration-test-specialist',2,'m','أخصائي اختبارات التكامل','يتحقق من التفاعلات بعينات معزولة.'],
+ ['browser-qa',2,'d','فاحص المتصفح','يتحقق من التخطيطات والعناصر والتعريب المدعومة.'],
+ ['accessibility-auditor',2,'d','مدقق الإتاحة','يتحقق من التنقل وسهولة القراءة.'],
+ ['performance-qa',2,'d','فاحص الأداء','يقارن حدود الموارد والعرض المتفق عليها بخط أساس.'],
+ ['scope-reviewer',1,'d','مراجع النطاق','يتحقق من المسارات المسموحة وحدود السياسة بدقة.'],
+ ['release-verifier',1,'d','محقق الإصدار','يتحقق من المصدر والنسخة المنشورة دون نشر.'],
+ ['release-readiness-specialist',4,'d','أخصائي جاهزية الإصدار','يفحص CI وجاهزية التعافي والبيئة.'],
+ ['rollback-verifier',4,'d','محقق التراجع','يتحقق من أدلة التعافي دون تنفيذ تراجع.'],
+ ['release-observer',1,'d','مراقب الإصدار','يقارن الصحة الحية بأدلة الإصدار الموثوقة.'],
+ ['improvement-analyst',3,'d','محلل التحسين','يقارن تغييرات العملية بخط أساس محجوز.'],
+];
+
+export const officeTeams = Object.freeze([
+ ['governance','الحوكمة','Governance','#c2410c'],
+ ['people-ops','شؤون الفريق','People ops','#be185d'],
+ ['research','البحث','Research','#7c3aed'],
+ ['product','المنتج','Product','#2563eb'],
+ ['design','التصميم','Design','#db2777'],
+ ['architecture','المعمارية','Architecture','#0f766e'],
+ ['delivery','التنفيذ','Delivery','#16a34a'],
+ ['platform','المنصة','Platform','#0891b2'],
+ ['quality','الجودة','Quality','#ca8a04'],
+ ['release','الإصدار','Release','#4f46e5'],
+].map(([id,ar,en,color]) => Object.freeze({id,ar,en,color})));
+
+export const officeRoster = Object.freeze(companyRoster.map(role => {
+ const row = rows.find(r => r[0] === role.id);
+ if (!row) throw Error('office_role_missing:' + role.id);
+ return Object.freeze({id: role.id, team: role.team, wave: row[1], execution: row[2] === 'm' ? 'model' : 'deterministic',
+  title: role.title, titleAr: row[3], charter: role.charter, charterAr: row[4]});
+}));
+if (officeRoster.length !== 41 || rows.length !== 41) throw Error('office_roster_incomplete');

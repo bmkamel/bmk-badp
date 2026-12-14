@@ -12,7 +12,7 @@ import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
 import {requiresCompanyDirector,validateCompanyApproval} from '../src/company-release-manager.mjs';
 import {nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
-import {blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
+import {usageTableProviders,blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
 let table = 'engineering_queue';
@@ -177,9 +177,13 @@ async function discoverAndClaim(localCandidate) {
   }
   const db = {prepare: sql => ({bind: (...params) => ({run: () => statement(sql,...params)})})};
   const tokens = n => Number.isSafeInteger(n) && n>=0 ? n : null;
-  const record = (provider,outcome,usage) => query(
+  // engineering_usage only accepts the providers its CHECK constraint lists. A
+  // newer free provider is logged here instead, without changing the schema;
+  // its requests are still counted in ai_daily_budget before any call is made.
+  const record = (provider,outcome,usage) => usageTableProviders.includes(provider) ? query(
     'INSERT INTO engineering_usage(task_id,run_id,provider,outcome,prompt_tokens,completion_tokens,reported_cost) VALUES (?,?,?,?,?,?,?)',
-    task.id,run,provider,outcome,tokens(usage?.prompt_tokens),tokens(usage?.completion_tokens),usage?.cost===0?0:null);
+    task.id,run,provider,outcome,tokens(usage?.prompt_tokens),tokens(usage?.completion_tokens),usage?.cost===0?0:null)
+    : Promise.resolve(console.log('Model usage: '+JSON.stringify({provider,outcome,prompt:tokens(usage?.prompt_tokens),completion:tokens(usage?.completion_tokens)})));
   let generated;
   if(dashboardTaskContract(task.kind)){
     const sources=Object.fromEntries(paths.map(file=>[file,execFileSync('git',['show',base+':'+file],{encoding:'utf8'})]));

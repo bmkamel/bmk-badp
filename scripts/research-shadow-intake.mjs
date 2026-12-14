@@ -62,3 +62,25 @@ export async function finishResearchShadow(statement,{base,run,gap,outcome}){
  return result.results.length===1;
 }
 export const shadowFailureOutcome=reason=>reason==='free_capacity_exhausted'?'retryable_capacity':'held';
+
+ // Release handoff is evidence only. It cannot grant repository or deployment access.
+export function createResearchHandoff({base,run,gap,proposal,evidence,review,digest}={}){
+ const plan=plans.get(gap);
+ if(!plan||!/^\d+$/.test(run??'')||!/^[a-f0-9]{40}$/.test(base??'')||
+  typeof digest!=='function'||proposal?.mode!=='shadow'||proposal.base!==base||proposal.published!==false||
+  proposal.contract?.id!==plan.id||JSON.stringify(proposal.contract.allowedPaths)!==JSON.stringify(plan.allowedPaths)||
+  proposal.contract.objective!==plan.objective||proposal.contract.risk!==plan.risk||
+  JSON.stringify(proposal.contract.acceptance)!==JSON.stringify(plan.acceptance)||
+  !Array.isArray(proposal.patches)||!proposal.patches.length||proposal.patches.some(p=>!plan.allowedPaths.includes(p.path))||
+  evidence?.base!==base||evidence.contract!==plan.id||evidence.proposalDigest!==digest(JSON.stringify(proposal))||
+  typeof proposal.test?.content!=='string'||proposal.test.digest!==digest(proposal.test.content)||
+  evidence.testDigest!==proposal.test.digest||
+  !['accepted','baseFailed','candidatePassed','suitePassed','testUnchanged'].every(k=>evidence[k]===true)||
+  !plan.allowedPaths.every(p=>/^[a-f0-9]{64}$/.test(evidence.candidateDigests?.[p]??''))||
+  review?.verdict!=='approve'||review.modelReviewed!==true||review.eligibleForPublication!==true||review.published!==false)
+  return null;
+ return Object.freeze({status:'handoff_ready',gap,contract:plan.id,base,run,
+  proposalDigest:evidence.proposalDigest,testDigest:evidence.testDigest,candidateDigests:evidence.candidateDigests,
+  reviewer:{provider:review.provider??null,model:review.model??null},
+  publicationAuthorized:false,published:false,requiredNext:'native_publication_gate'});
+}

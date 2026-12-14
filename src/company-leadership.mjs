@@ -15,7 +15,7 @@ export const leadership=Object.freeze({
   ['set-technical-contract','hold-out-of-scope-work'],
   L('Set the technical contract and allowed paths for a delegated task. Hold work outside the contract and hand implementation to delivery and verification to independent QA.',
     'يحدد العقد التقني والملفات المسموح بها للمهمة المفوضة، ويوقف ما يتجاوز النطاق، ويسلّم التنفيذ للفريق والفحص لمراجع مستقل.')),
- 'staffing-scout':mandate('staffing-scout',L('HR Manager','مدير الموارد البشرية'),'company-director',
+ 'staffing-scout':mandate('staffing-scout',L('HR manager','مدير الموارد البشرية'),'company-director',
   [L('Skill-gap analysis and squad design','تحليل فجوات المهارات وتشكيل الفرق'),L('Competency assessment and onboarding','تقييم الكفاءات وتأهيل الموظفين'),L('Workload and capacity planning','توزيع الحمل والتخطيط للسعة')],
   ['staff-qualified-sandbox-role','open-specialist-candidate'],
   L('Staff isolated work with independently qualified specialists. Define new role charters, skills, experience and qualification requirements; never self-qualify or grant infrastructure access.',

@@ -1,5 +1,5 @@
 import {teamFeedback,freeRoutes} from '../src/free-route-rotation.mjs';
-import {claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from './research-shadow-intake.mjs';
+import {claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome} from './research-shadow-intake.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -107,7 +107,7 @@ if(mode==='propose'){
      infer({...request,allowedRouteIds:implementationRoutes}):infer(request);
    }:infer;
    const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer:guardedInfer,
-    fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
+    fixedPlan:claim?.plan??null,repairFeedback:claim?.repairFeedback??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
    save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
   }
  }catch(error){
@@ -170,7 +170,7 @@ if(mode==='propose'){
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
    if(proposed.researchGap){
-    const completed=await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:handoff?'handoff_ready':'held'});
+    const completed=await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:handoff?'handoff_ready':qaFailureOutcome({proposal:proposed.proposal,evidence:verified.evidence,base,digest:sha256})});
     if(!completed)throw Error('shadow_claim_missing');
    }
    save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,handoff,usage:[...proposed.usage,...usage]});

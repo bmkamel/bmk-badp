@@ -8,6 +8,12 @@ export const verifiedFreeLimits=Object.freeze([
  // OpenRouter free variants without purchased credits, https://openrouter.ai/docs/api/reference/limits, checked 2026-12-14.
  // No token ceiling is published; the request ceiling is the binding constraint.
  {provider:'openrouter-free',model:'openrouter/free',requestsPerDay:50,tokensPerDay:null,tokensPerMinute:null,verified:'2026-12-14',source:'https://openrouter.ai/docs/api/reference/limits'},
+ // Cerebras free trial, https://inference-docs.cerebras.ai/support/rate-limits, checked 2026-12-14.
+ // gpt-oss-120b: 5 RPM, 1M tokens/day. No request-per-day figure is published, so
+ // 5 RPM x 60 x 8 working hours bounds it. qwen-3.8-27b publishes no daily token
+ // cap; BADP applies the same 1M/day as its own ceiling to conserve trial credit.
+ {provider:'cerebras',model:'gpt-oss-120b',requestsPerDay:2400,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://inference-docs.cerebras.ai/support/rate-limits'},
+ {provider:'cerebras',model:'qwen-3.8-27b',requestsPerDay:2400,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://inference-docs.cerebras.ai/support/rate-limits'},
 ].map(Object.freeze));
 
 export const defaultFreeTierFraction=0.25;

@@ -128,6 +128,7 @@ jobs:
           BADP_NATIVE_LOCAL_READY: ${{ needs.open-weight-candidate.outputs.ready }}
           OPENROUTER_API_KEY: ${{ needs.open-weight-candidate.outputs.ready != 'true' && secrets.OPENROUTER_API_KEY || '' }}
           GROQ_API_KEY: ${{ needs.open-weight-candidate.outputs.ready != 'true' && secrets.GROQ_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ needs.open-weight-candidate.outputs.ready != 'true' && secrets.CEREBRAS_API_KEY || '' }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
         run: |
           node --input-type=module -e "import {providerReadiness} from './src/provider-readiness.mjs'; console.log('Provider readiness: '+JSON.stringify(providerReadiness(process.env)))"

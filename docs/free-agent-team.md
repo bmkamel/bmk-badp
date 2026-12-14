@@ -79,8 +79,10 @@ Run **qualify-wave** in the workflow, review the artifact, then add the roles yo
 
 Rotation happens **across distinct free providers and models**. It never rotates across several accounts or keys for one provider: blueprint section 8 forbids rotating backup keys to evade limits, and providers' terms prohibit it. Route order:
 
-- **Large tier:** Groq gpt-oss-120b, then gpt-oss-20b, then OpenRouter free, then the local Qwen2.5-Coder 7B.
-- **Small tier:** gpt-oss-20b first; the rest of the order is the same.
+- **Large tier:** Cerebras gpt-oss-120b, Groq gpt-oss-120b, Groq gpt-oss-20b, Cerebras qwen-3.8-27b, OpenRouter free, then the local Qwen2.5-Coder 7B.
+- **Small tier:** Cerebras qwen-3.8-27b, Groq gpt-oss-20b, Groq gpt-oss-120b, Cerebras gpt-oss-120b, OpenRouter free, then the local model.
+
+Cerebras (`src/cerebras-transport.mjs`) reads its key only from the `CEREBRAS_API_KEY` Actions secret. It uses the account's free trial credit, with limits from the [Cerebras rate-limit page](https://inference-docs.cerebras.ai/support/rate-limits) checked 2026-12-14: gpt-oss-120b allows 5 RPM and 1M tokens/day. BADP admits at most the configured fraction of that per model per day. When the credit is spent (HTTP 402) or a limit is hit (429), the route fails over like any other free route. BADP configures no billing, so nothing can be charged. The engineering queue tries Cerebras first, then OpenRouter, then Groq.
 
 When a route fails, the error decides what happens:
 

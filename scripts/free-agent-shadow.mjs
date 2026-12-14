@@ -156,7 +156,7 @@ if(mode==='propose'){
     if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
     return reviewInfer(request);
    }:reviewInfer;
-   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview});
+   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview,requireIndependent:Boolean(proposed.researchGap)});
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
    if(proposed.researchGap){

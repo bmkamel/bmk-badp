@@ -48,3 +48,23 @@ test('bounded observability repair links real-format recorded QA and review evid
   }
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('research evidence admits one local repair through the existing director gate and stops after completion',async()=>{
+ const {compare,decisions}=await import('../src/research-cycle.mjs');
+ const {planAssignment,researchAssignment}=await import('../src/director-assignment.mjs');
+ const base='a'.repeat(40);
+ const read=path=>path===officeEvidencePath?original:readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const charter=read('docs/operating-charter.md');
+ const sources=[{name:'openhands',features:['observability']}];
+ const {opportunities}=compare({base,read,inventory:[],sources});
+ const gap=opportunities.find(o=>o.acceptanceTest===officeEvidenceKind);
+ assert.ok(gap);
+ assert.equal(decisions({base,charter,opportunities:[gap],openKinds:[]})[0].decision,'approved');
+ const plan=planAssignment({base,charter,opportunities:[gap]});
+ assert.equal(plan.kind,officeEvidenceKind);
+ assert.deepEqual(plan.allowedFiles,[officeEvidencePath]);
+ assert.equal(researchAssignment(plan,{base,charter}).technical.actor,'reliability-architect');
+ const completed=path=>path===officeEvidencePath?original.replace(officeEvidenceAnchor,()=>officeEvidenceReplacement):read(path);
+ assert.ok(!compare({base,read:completed,inventory:[],sources}).opportunities.some(o=>o.acceptanceTest===officeEvidenceKind));
+ assert.equal(planAssignment({base,charter:'not authorized',opportunities:[gap]}),null);
+});

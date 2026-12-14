@@ -357,6 +357,22 @@ function client() {
     fact(t('Qualification','التأهيل'), qualLabel[c.qualification]);
     if (c.qualificationTask) fact(t('Qualification task','مهمة التأهيل'), pick(c.qualificationTask));
     body.append(facts);
+    if (c.performance?.source === 'office-activity-sample') {
+      const perf = c.performance;
+      const box = el('section', 'box');
+      box.append(el('h3', null, t('Recent performance evidence','أدلة الأداء الحديثة')));
+      const label = {
+        qualify:t('Qualification needed','يحتاج إلى تأهيل'),
+        needs_execution_evidence:t('Needs execution evidence','يحتاج إلى دليل تنفيذ'),
+        review_failure:t('Review recent failure','راجع التعثر الأخير'),
+        monitor:t('Keep monitoring','استمر في المتابعة')
+      };
+      box.append(el('p', null, fmt(perf.completed) + t(' completed · ',' مكتملة · ') + fmt(perf.failed) + t(' failed',' متعثرة')));
+      box.append(el('p', 'muted', fmt(perf.samples) + t(' recorded samples over ',' عينة مسجلة خلال ') + fmt(perf.windowDays) + t(' days. This is not a rating.',' أيام. هذا ليس تقييمًا.')));
+      if (label[perf.next]) box.append(el('p', null, label[perf.next]));
+      if (typeof perf.lastOutcome?.url === 'string' && /^https:\/\/github\.com\/bmkamel\/bmk-badp\/actions\/runs\/[0-9]{1,20}$/.test(perf.lastOutcome.url)) box.append(link({kind:'run',url:perf.lastOutcome.url}));
+      body.append(box);
+    }
     const owned = state.assignments.filter(a => a.owner === c.id && openSet(a));
     if (owned.length) {
       body.append(el('h3', null, t('Accountable for','مسؤول عن')));

@@ -115,7 +115,7 @@ if(stage==='assign'){
  // assignment changes the proposal decision or grants implementation access.
  const qualifiedIds=(await query('SELECT role_id FROM agent_roles WHERE qualified=1')).map(r=>r.role_id);
  const priorQualification=await query("SELECT json_extract(findings,'$.goals.qualificationWork.outcomes') AS outcomes FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.qualificationWork.outcomes')='array' ORDER BY started DESC LIMIT 50",base);
- goals.qualificationWork=await runQualificationWork({base,proposals,activity,
+ goals.qualificationWork=await runQualificationWork({base,proposals,activity,laneDiversity:true,
   qualified:admissions().filter(id=>qualifiedIds.includes(id)),
   previous:priorQualification.flatMap(r=>JSON.parse(r.outcomes??'[]'))});
  summary('Specialist exercises: '+goals.qualificationWork.outcomes.length+' checked; '+goals.qualificationWork.deferred.length+' deferred; independent qualification still required.');

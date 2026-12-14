@@ -4,6 +4,7 @@ import {freeRoutes} from '../src/free-route-rotation.mjs';
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
 const plans=new Map([
+ ['benchmark-security scan',{id:'research-release-check-evidence',title:'Release security check evidence',objective:'Expose recorded security check outcomes in the read-only task workspace, with an explicit unverified state when no security evidence exists.',allowedPaths:['preview/task-workspace.mjs'],acceptance:['Only explicit recorded security check results count as passed or failed.','Missing, skipped or unknown security results remain unverified.','Existing review, deployment and evidence links remain unchanged.'],risk:'low',searchTerms:['testsOf','independentReview','evidence: a.evidence']}],
  ['benchmark-version history',{id:'research-version-history',title:'Version history comparison',objective:'Add a read-only comparison of two existing preview versions without changing or deleting either original.',allowedPaths:['preview/chat-page.mjs'],acceptance:['Existing version lineage remains visible.','A comparison is explicit and preserves the original versions.','Missing versions have a clear unavailable state.'],risk:'low',searchTerms:['task.versionOf','version-of','togglePreview']}],
  ['benchmark-observability',{id:'research-observability',title:'Assignment evidence correlation',objective:'Improve read-only correlation of assignment and release evidence in the office state.',allowedPaths:['preview/office-state.mjs'],acceptance:['An assignment exposes its existing run and release evidence consistently.','Missing evidence is explicitly distinguishable from verified delivery.','No access or state mutation is added.'],risk:'low',searchTerms:['buildAssignments','const evidence =','shipped:']}],
  ['benchmark-visual edits',{id:'research-visual-edit-feedback',title:'Bounded edit feedback',objective:'Improve the feedback for bounded preview editing without widening the editor or sandbox permissions.',allowedPaths:['preview/chat-page.mjs'],acceptance:['The edit state is explicit on success and rejection.','The original preview remains unchanged.','Arabic and English labels are present.'],risk:'low',searchTerms:['workspace-edit-form','workspace-edit-status','workspace-edit-send']}]
@@ -11,8 +12,13 @@ const plans=new Map([
 // Each automated lane owns a disjoint set of registered source files.
 export const researchLanes=Object.freeze({
  ui:Object.freeze(['preview/chat-page.mjs']),
- office:Object.freeze(['preview/office-state.mjs'])
+ office:Object.freeze(['preview/office-state.mjs']),
+ release:Object.freeze(['preview/task-workspace.mjs'])
 });
+export function researchLaneForGap(gap){
+ const plan=plans.get(gap);
+ return plan?Object.keys(researchLanes).find(lane=>plan.allowedPaths.every(path=>researchLanes[lane].includes(path)))??null:null;
+}
 export function researchLanePaths(lane,availablePaths){
  if(lane===undefined||lane===null)return availablePaths;
  if(!Object.hasOwn(researchLanes,lane))throw Error('invalid_research_lane');

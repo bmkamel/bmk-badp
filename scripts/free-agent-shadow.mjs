@@ -108,4 +108,10 @@ if(mode==='propose'){
   catch(error){save({status:'stopped',reason:String(error.message).slice(0,120),usage});}
  }
 }
-console.log('BADP_FREE_AGENT_SHADOW '+mode+' '+JSON.parse(readFileSync(out,'utf8')).status);
+const report=JSON.parse(readFileSync(out,'utf8'));
+console.log('BADP_FREE_AGENT_SHADOW '+mode+' '+report.status);
+// Public, non-secret outcome in the job log so it can be audited without artifact access.
+if(mode==='qualify')console.log('BADP_ROLE_QUALIFICATION '+JSON.stringify({wave:report.wave,planned:report.planned,qualified:report.qualified,modelRequests:report.modelRequests,
+ results:report.results.map(r=>({role:r.role,execution:r.execution,passed:r.passed,error:r.error??null,routes:r.routes??[]})),usage:report.usage}));
+if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
+if(mode==='propose'||mode==='verify')console.log('BADP_SHADOW_'+mode.toUpperCase()+' '+JSON.stringify({status:report.status,reason:report.reason??null,contract:report.proposal?.contract?.id??report.evidence?.contract??null,accepted:report.evidence?.accepted??null,stages:report.proposal?.stages??null}));

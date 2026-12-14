@@ -66,3 +66,18 @@ export function checkCandidate(candidate,plan){
  if(JSON.stringify(files)!==JSON.stringify([...plan.allowedFiles].sort()))throw Error('candidate_paths_outside_assignment');
  return createHash('sha256').update(JSON.stringify(files.map(f=>[f,candidate.files[f]]))).digest('hex');
 }
+
+// The workspace director reviews with an open-weight model on a hosted runner.
+// When that runner is too small it stops before reviewing
+// (insufficient_cpu_runner_capacity), which is not a verdict. The release then
+// reruns that job once, on the same head; a real rejection, a later attempt, or
+// any other failure still blocks the release.
+export async function rerunAfterCapacityFailure({run,jobs,jobLog,rerun}){
+ if(run?.run_attempt!==1||run.conclusion!=='failure'||!Array.isArray(jobs))return false;
+ const failed=jobs.filter(job=>job?.conclusion==='failure');
+ if(failed.length!==1||failed[0].name!=='director-approval')return false;
+ const log=await jobLog(failed[0].id);
+ if(typeof log!=='string'||!/(?:^|\s)insufficient_cpu_runner_capacity\s*$/m.test(log))return false;
+ await rerun();
+ return true;
+}

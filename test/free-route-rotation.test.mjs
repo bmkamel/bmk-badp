@@ -87,3 +87,69 @@ test('one key per provider; no configured route means unconfigured, not paid',as
   await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_route_unconfigured/);
  }finally{sql.close();}
 });
+
+test('configured routes excluded by cooldown or persisted ranking report capacity exhaustion',async()=>{
+ const {sql,db}=memoryDb();
+ try{
+  let calls=0;
+  const fetcher=async()=>{calls++;return new Response('{}',{status:429});};
+  const r=createRotatingInfer({db,keys:{openrouter:'or-x'},fetcher});
+  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
+  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
+  assert.equal(calls,1);
+  const filtered=createRotatingInfer({db,keys:{openrouter:'or-x'},fetcher,
+   feedback:{order:async()=>[],record:async()=>{throw Error('unexpected attempt');}}});
+  await assert.rejects(()=>filtered.infer({agent,messages:msgs}),/free_capacity_exhausted/);
+  assert.equal(calls,1);
+ }finally{sql.close();}
+});
+
+test('bounded agent repair preserves the two-message contract for Groq and OpenRouter',async()=>{
+ const {askAgent}=await import('../src/free-agent-pipeline.mjs');
+ for(const [provider,keys] of [['groq',{groq:'gsk-x'}],['openrouter-free',{openrouter:'or-x'}]]){
+  const {sql,db}=memoryDb();
+  const schema={type:'object',required:['answer']};
+  let calls=0;
+  const outcomes=[];
+  try{
+   const r=createRotatingInfer({db,keys,groqFreeVerified:true,onAttempt:a=>outcomes.push(a.outcome),fetcher:async(_url,init)=>{
+    calls++;
+    const messages=JSON.parse(init.body).messages;
+    assert.deepEqual(messages.map(m=>m.role),['system','user']);
+    const request=JSON.parse(messages[1].content);
+    assert.deepEqual(request.requiredOutputSchema,schema);
+    assert.equal(request.task,'fixture');
+    if(calls===1)return ok('{"answer":false}');
+    assert.equal(request.repairFeedback.previousOutput,'{"answer":false}');
+    assert.equal(request.repairFeedback.validationError,'answer must be true');
+    return ok('{"answer":true}');
+   }});
+   const result=await askAgent(r.infer,{...agent,role:'planner',system:'Fixture agent.',schema},{task:'fixture'},v=>{
+    if(v.answer!==true)throw Error('answer must be true');
+    return v;
+   });
+   assert.equal(result.provider,provider);
+   assert.equal(result.repaired,true);
+   assert.deepEqual(result.value,{answer:true});
+   assert.equal(calls,2);
+   assert.deepEqual(outcomes,['invalid_proposal','validated']);
+   assert.equal(sql.prepare('select sum(requests) n from ai_model_daily_budget').get().n,2);
+  }finally{sql.close();}
+ }
+});
+
+test('validated role performance outranks fixed model preference without bypassing budget or local fallback',async()=>{
+ const {teamFeedback}=await import('../src/free-route-rotation.mjs');
+ const {freeModelCaps}=await import('../src/free-model-budget.mjs');
+ const now=Math.floor(Date.now()/1000);
+ const rows=[
+  ...Array.from({length:6},()=>({provider:'cerebras-qwen',kind:'team:planner',outcome:'invalid_proposal',elapsed_ms:300,cost:0,recorded:now})),
+  ...Array.from({length:6},()=>({provider:'workers-ai-gemma',kind:'team:planner',outcome:'validated',elapsed_ms:900,cost:0,recorded:now})),
+  {provider:'groq-20b',kind:'team:planner',outcome:'daily_quota',elapsed_ms:50,cost:0,recorded:now}
+ ];
+ const feedback=teamFeedback(async q=>({results:q.includes('director_routes')?rows:[]}), 'fixture');
+ const ordered=await feedback.order(routeOrder('small'),'planner',freeModelCaps());
+ assert.equal(ordered[0].id,'workers-ai-gemma');
+ assert.ok(!ordered.some(r=>r.id==='groq-20b'));
+ assert.equal(ordered.at(-1).provider,'local');
+});

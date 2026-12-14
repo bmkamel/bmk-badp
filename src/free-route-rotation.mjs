@@ -86,22 +86,38 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   return null;
  };
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
- const infer=async ({agent,messages})=>{
-  let last=Error('free_capacity_exhausted');let tried=0;
+ const infer=async ({agent,messages,schema})=>{
+  let last=Error('free_capacity_exhausted');
   const routes=routeOrder(agent.tier??'large');
+  // A configured route may be excluded by cooldown or persisted budget history.
+  // That is temporary capacity exhaustion, not missing configuration.
+  const configured=routes.some(route=>!!build({...route}));
   const ordered=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
   for(const route of ordered){
    if((blockedUntil.get(route.id)??0)>now())continue;
    const holder={...route};
    const call=build(holder);
    if(!call)continue;
-   tried++;
    const start=now();
    try{
     const content=await call({messages,jsonOutput:true});
-    await feedback?.record(route.id,agent.id,'accepted',now()-start,holder.usage?.cost);
-    onAttempt?.({agent:agent.id,route:route.id,outcome:'accepted',usage:holder.usage??null});
-    return {content,provider:route.provider,model:route.model,route:route.id};
+    const elapsed=now()-start;
+    const result={content,provider:route.provider,model:route.model,route:route.id};
+    if(schema){
+     // Transport success is not task accuracy. Record only the validated verdict.
+     let reported=false;
+     result.reportValidation=async passed=>{
+      if(reported||typeof passed!=='boolean')return;
+      reported=true;
+      const outcome=passed?'validated':'invalid_proposal';
+      await feedback?.record(route.id,agent.id,outcome,elapsed,holder.usage?.cost);
+      onAttempt?.({agent:agent.id,route:route.id,outcome,usage:holder.usage??null});
+     };
+    }else{
+     await feedback?.record(route.id,agent.id,'accepted',elapsed,holder.usage?.cost);
+     onAttempt?.({agent:agent.id,route:route.id,outcome:'accepted',usage:holder.usage??null});
+    }
+    return result;
    }catch(error){
     const kind=classifyRouteError(error.message);
     onAttempt?.({agent:agent.id,route:route.id,outcome:kind,error:error.message});
@@ -113,13 +129,12 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    }
   }
   // Defer: the caller queues the work for the next window. There is no paid path.
-  throw Error(tried?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
+  throw Error(configured?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
  };
  return Object.freeze({infer,status});
 }
 
-// Keep budgets and telemetry separate. Rank a model only within its authorized
-// tier, retaining the local fallback and the mandatory atomic D1 reservation.
+// Keep budgets and telemetry separate. Rank admitted cloud models by observed role-specific performance, retaining the local fallback and the mandatory atomic D1 reservation.
 export function teamFeedback(statement,run){
  return {
   async order(routes,agent,caps){
@@ -136,10 +151,10 @@ export function teamFeedback(statement,run){
     const row=spent.results.find(c=>c.model===r.model&&c.provider===r.provider);
     if(row)budgets.push({provider:r.id,requests:Math.max(row.requests,cap.requests*row.tokens/cap.tokens)});
    }
-   const tier=routes[0].tier;
    const ranked=rankRoutes(routes.filter(r=>r.provider!=='local').map(r=>[r.id,r]),
     {kind,budgets,caps:limits,history:past.results}).map(([,r])=>r);
-   return [...ranked.filter(r=>r.tier===tier),...ranked.filter(r=>r.tier!==tier),...routes.filter(r=>r.provider==='local')];
+   // The requested tier defines the initial tie order, not a permanent preference.
+   return [...ranked,...routes.filter(r=>r.provider==='local')];
   },
   async record(id,agent,outcome,elapsed,cost){
    if(id==='local-qwen-7b')return;

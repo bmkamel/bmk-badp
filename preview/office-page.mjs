@@ -139,10 +139,10 @@ function client() {
       s('circle', {cx:42, cy:104, r:9, class:'leaf'}), s('circle', {cx:36, cy:98, r:6, class:'leaf'}), s('circle', {cx:48, cy:97, r:6, class:'leaf'}));
   }
   const marks = {running:'…', waiting:'!', blocked:'×', assigned:'•', completed:'✓', needs_qualification:'?', not_verified:'?'};
-  function figure(g, color, h) {
+  function figure(g, color, h, bodyClass) {
     g.append(s('ellipse', {cx:0, cy:14, rx:22, ry:8, class:'shadow'}),
       s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}),
-      s('path', {d:'M-10 0 Q-10 -17 0 -17 Q10 -17 10 0 Z', fill:color}),
+      s('path', {d:'M-10 0 Q-10 -17 0 -17 Q10 -17 10 0 Z', ...(bodyClass ? {class:bodyClass} : {fill:color})}),
       s('circle', {cx:0, cy:-24, r:7.5, fill:skins[h % skins.length]}),
       s('path', {d:'M-7.5 -25 Q-8 -33.5 0 -33.5 Q8 -33.5 7.5 -25 Q3.5 -29.5 0 -29.5 Q-3.5 -29.5 -7.5 -25 Z', fill:hairs[(h >>> 3) % hairs.length]}));
   }
@@ -165,24 +165,24 @@ function client() {
     figure(g, teamOf(c.team)?.color ?? '#64748b', hash(c.id));
     desk(g);
     if (marks[c.status]) bubble(g, marks[c.status]);
-    const go = () => select(c.id);
+    const go = () => select(c.id, true);
     g.addEventListener('click', go);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     scene.append(g);
   }
   function owner(scene) {
     const waiting = state.stats.waitingOnYou;
-    scene.append(s('polygon', {points:'80,150 160,110 200,130 120,170', class:'desk-top'}),
-      s('polygon', {points:'80,150 120,170 120,180 80,160', class:'desk-l'}), s('polygon', {points:'120,170 200,130 200,140 120,180', class:'desk-r'}));
     const g = s('g', {class:'seat owner' + (waiting ? ' st-waiting' : ''), transform:'translate(160 104)', tabindex:'0', role:'button',
       'aria-label':t('You','أنت') + ' · ' + fmt(waiting) + ' ' + t('waiting on you','ينتظرونك')});
     const tip = s('title', {}); tip.textContent = g.getAttribute('aria-label'); g.append(tip);
-    figure(g, 'var(--accent)', hash('owner'));
+    figure(g, null, hash('owner'), 'owner-body');
     if (waiting) bubble(g, waiting > 9 ? '9+' : String(waiting));
     const go = () => { switchTab('assignments'); $('tab-assignments').focus(); };
     g.addEventListener('click', go);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     scene.append(g);
+    scene.append(s('polygon', {points:'80,150 160,110 200,130 120,170', class:'desk-top'}),
+      s('polygon', {points:'80,150 120,170 120,180 80,160', class:'desk-l'}), s('polygon', {points:'120,170 200,130 200,140 120,180', class:'desk-r'}));
     scene.append(s('rect', {x:214, y:128, width:56, height:16, rx:6, class:'sofa'}), s('rect', {x:214, y:118, width:56, height:12, rx:5, class:'sofa back'}));
   }
   function drawFloor() {
@@ -193,7 +193,7 @@ function client() {
       box.classList.toggle('here', item.id === room);
       if (item.id === 'all') { owner(scene); count.textContent = fmt(state.stats.waitingOnYou) + ' ' + t('waiting on you','ينتظرونك'); continue; }
       const members = state.colleagues.filter(c => c.team === item.id).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-      for (const p of floorSlots(members.length)) seat(scene, members[p.index], p.x, p.y);
+      for (const p of floorSlots(Math.min(members.length, 12))) seat(scene, members[p.index], p.x, p.y);
       const live = ['running','waiting','blocked'].filter(st => members.some(c => c.status === st));
       count.textContent = live.length ? live.map(st => fmt(members.filter(c => c.status === st).length) + ' ' + statusLabel[st]).join(' · ') : fmt(members.length) + ' ' + t('colleagues','زملاء');
     }
@@ -472,13 +472,14 @@ function client() {
     else { const ul = el('ul', 'feed'); for (const a of mine) ul.append(feedItem(a)); body.append(ul); }
   }
 
-  function select(id) {
+  function select(id, fromFloor = false) {
     const target = state.colleagues.find(c => c.id === id);
-    if (target && room !== 'all' && target.team !== room) move(target.team);
+    if (!fromFloor && target && room !== 'all' && target.team !== room) move(target.team);
     if (selected !== id) { chat.hidden = true; input.value = ''; }
     selected = id;
     renderTeam(); renderDetail();
     if (!wide.matches) $('detail-close').focus();
+    else if (fromFloor) document.querySelector('.seat[data-id="' + CSS.escape(id) + '"]')?.focus();
     else document.querySelector('.row[data-id="' + CSS.escape(id) + '"]')?.focus();
   }
   $('detail-close').addEventListener('click', () => {
@@ -569,7 +570,7 @@ nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav a{display:inline-
 .window{fill:color-mix(in srgb,#7dd3fc 45%,var(--surface));stroke:var(--line);stroke-width:1.5}
 .floor-tile{fill:color-mix(in srgb,var(--room) 10%,var(--bg));stroke:var(--line)}.grout{stroke:var(--line);stroke-width:.6;opacity:.7}
 .pot{fill:#a0673f}.leaf{fill:#3f9f62}.sofa{fill:color-mix(in srgb,var(--accent) 35%,var(--raised))}.sofa.back{opacity:.75}
-.shadow{fill:#000;opacity:.14}.chair{fill:color-mix(in srgb,var(--ink) 25%,var(--raised))}
+.owner-body{fill:var(--accent)}.shadow{fill:#000;opacity:.14}.chair{fill:color-mix(in srgb,var(--ink) 25%,var(--raised))}
 .desk-top{fill:#c99b6d}.desk-l{fill:#9c7049}.desk-r{fill:#b4835a}.screen{fill:#334155}
 .seat{cursor:pointer;outline:none}.seat:focus-visible .shadow,.seat.sel .shadow{fill:var(--accent);opacity:.6}
 .seat.st-running .screen{fill:var(--run)}.seat.st-blocked .screen{fill:var(--bad)}
@@ -642,7 +643,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <button type="button" role="tab" id="tab-shipped" aria-controls="shipped-board">${t('Shipped and activity','ما تم شحنه والنشاط')}</button></div>
 <div class="layout" id="layout">
 <main>
-<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles whose qualification is not verified.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار تأهيلها غير متحقق.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
+<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles not yet qualified or with no qualification record.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار لم تتأهل بعد أو بلا سجل تأهيل.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>
@@ -657,11 +658,14 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 }
 
 // Desk positions on the isometric floor (diamond centred at 160,128), back rows first.
+// Up to 9 desks sit in rows of three; up to 12 by widening the middle row, the floor's widest line.
 export function floorSlots(n) {
-  const rows = Math.ceil(n / 3), ys = rows === 1 ? [128] : rows === 2 ? [108, 150] : [92, 128, 164];
+  if (n > 12) throw RangeError('office_room_capacity');
+  const rows = Math.ceil(Math.min(n, 9) / 3), ys = rows === 1 ? [128] : rows === 2 ? [108, 150] : [92, 128, 164];
+  const counts = n > 9 ? [3, n - 6, 3] : Array.from({length: rows}, (_, r) => Math.min(3, n - 3 * r));
   const slots = [];
   for (let r = 0, i = 0; r < rows; r++) {
-    const m = Math.min(3, n - i), shift = rows === 3 && (r === 1 || m === 2) ? 24 : 0;
+    const m = counts[r], shift = rows === 3 && (r === 1 ? m % 2 === 1 : m === 2) ? 24 : 0;
     for (let k = 0; k < m; k++, i++) slots.push({x: 160 + (k - (m - 1) / 2) * 48 + shift, y: ys[r], index: i});
   }
   return slots;

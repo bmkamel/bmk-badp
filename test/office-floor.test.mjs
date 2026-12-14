@@ -10,7 +10,9 @@ const inside = ({x, y}) => Math.abs(x - 160) / 145 + Math.abs(y - 128) / 66 <= 1
 
 test('every team fits at separate desks inside its room, drawn back to front', () => {
   const largest = Math.max(...officeTeams.map(t => officeRoster.filter(r => r.team === t.id).length));
-  for (let n = 1; n <= Math.max(9, largest); n++) {
+  assert.ok(largest <= 12, 'a room holds at most 12 desks');
+  assert.throws(() => floorSlots(13), /office_room_capacity/);
+  for (let n = 1; n <= 12; n++) {
     const slots = floorSlots(n);
     assert.equal(slots.length, n);
     for (const p of slots) assert.ok(inside(p), `slot outside floor for n=${n}: ${p.x},${p.y}`);
@@ -28,6 +30,8 @@ test('the floor marks every control-room status and keeps colleagues keyboard re
   assert.match(officeScript, /role:'button'/);
   assert.match(officeScript, /tabindex:'0'/);
   assert.match(officeScript, /function floorSlots/);
+  assert.match(officeScript, /select\(c\.id, true\)/);
+  assert.doesNotMatch(officeScript, /fill:'var\(/);
   for (const lang of ['en', 'ar']) {
     const html = officePage(lang);
     assert.match(html, /\.seat\.st-not_verified/);

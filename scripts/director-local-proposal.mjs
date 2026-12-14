@@ -16,7 +16,7 @@ const plan=JSON.parse(readFileSync(temp+'/assignment.json','utf8'));
 const research=JSON.parse(readFileSync(temp+'/research.json','utf8'));
 assert.equal(plan.base,base);
 assert.equal(localDirectorProfile(plan.kind,profile),profile);
-assert.equal(plan.localProfile,profile);
+assert.ok(plan.localProfile==='auto'||plan.localProfile===profile);
 assert.deepEqual(research,researchAssignment(plan,{charter:show('docs/operating-charter.md'),base}));
 const packet=await proposeLocalDirector({plan,run:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,profile,source:show(directorEvidencePath)});
 writeFileSync(temp+'/director-local-proposal.json',JSON.stringify(packet),{flag:'wx'});

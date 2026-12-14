@@ -153,3 +153,16 @@ test('validated role performance outranks fixed model preference without bypassi
  assert.ok(!ordered.some(r=>r.id==='groq-20b'));
  assert.equal(ordered.at(-1).provider,'local');
 });
+
+test('independent route allowlist prevents fallback to the implementer even under quota exhaustion',async()=>{
+ const {sql,db}=memoryDb();
+ const calls=[];
+ try{
+  const r=createRotatingInfer({db,keys:{groq:'gsk-fixture',openrouter:'or-fixture'},groqFreeVerified:true,fetcher:async url=>{calls.push(url);return new Response('{}',{status:429});}});
+  await assert.rejects(()=>r.infer({agent,messages:msgs,allowedRouteIds:['groq-20b']}),/free_capacity_exhausted/);
+  assert.equal(calls.length,1);
+  assert.match(calls[0],/groq/);
+  await assert.rejects(()=>r.infer({agent,messages:msgs,allowedRouteIds:[]}),/invalid_independent_routes/);
+  assert.equal(calls.length,1);
+ }finally{sql.close();}
+});

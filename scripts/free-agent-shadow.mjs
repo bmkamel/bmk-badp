@@ -1,4 +1,4 @@
-import {teamFeedback} from '../src/free-route-rotation.mjs';
+import {teamFeedback,freeRoutes} from '../src/free-route-rotation.mjs';
 import {claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from './research-shadow-intake.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import {isImplementationPath} from '../src/test-first-verifier.mjs';
 import {freeTierFraction} from '../src/free-model-budget.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
-import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 import {createActivityRecorder} from '../src/agent-activity.mjs';
 
@@ -84,6 +84,15 @@ if(mode==='propose'){
  const automated=process.env.BADP_RESEARCH_SHADOW==='true';
  let claim=null;
  try{
+  const configured=freeRoutes.filter(r=>({
+   cerebras:Boolean(process.env.CEREBRAS_API_KEY?.trim()),
+   groq:Boolean(process.env.GROQ_API_KEY?.trim())&&groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
+   'workers-ai':Boolean(process.env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim()),
+   'openrouter-free':Boolean(process.env.OPENROUTER_API_KEY?.trim()),
+   local:Boolean(process.env.BADP_LOCAL_MODEL_PORT)
+  })[r.provider]).map(r=>r.id);
+  const implementationRoutes=shadowImplementationRoutes(configured);
+  if(automated&&!implementationRoutes.length)throw Error('independent_reviewer_unavailable');
   claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
   if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
   else{
@@ -94,7 +103,8 @@ if(mode==='propose'){
     if(control.results[0]?.paused!==0)throw Error('emergency_stop');
     const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
     if(!claim.qualified.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
-    return infer(request);
+    return roleActivation.find(r=>r.id===request.agent.role)?.output==='patch'?
+     infer({...request,allowedRouteIds:implementationRoutes}):infer(request);
    }:infer;
    const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer:guardedInfer,
     fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
@@ -156,7 +166,7 @@ if(mode==='propose'){
     if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
     return reviewInfer(request);
    }:reviewInfer;
-   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview});
+   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview,requireIndependent:Boolean(proposed.researchGap)});
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
    if(proposed.researchGap){

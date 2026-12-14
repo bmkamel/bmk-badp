@@ -1,3 +1,6 @@
+import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
+import {freeRoutes} from '../src/free-route-rotation.mjs';
+
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
 const plans=new Map([
@@ -80,10 +83,12 @@ export function createResearchHandoff({base,run,gap,proposal,evidence,review,dig
   !['accepted','baseFailed','candidatePassed','suitePassed','testUnchanged'].every(k=>evidence[k]===true)||
   Object.keys(evidence.candidateDigests??{}).length!==plan.allowedPaths.length||
   !plan.allowedPaths.every(p=>/^[a-f0-9]{64}$/.test(evidence.candidateDigests?.[p]??''))||
-  review?.verdict!=='approve'||review.modelReviewed!==true||review.eligibleForPublication!==true||review.published!==false)
+  review?.verdict!=='approve'||review.modelReviewed!==true||review.eligibleForPublication!==true||review.published!==false||
+  review.independent!==true||!independentShadowRoutes(proposal).includes(review.route)||
+  !freeRoutes.some(r=>r.id===review.route&&r.provider===review.provider&&r.model===review.model))
   return null;
  return Object.freeze({status:'handoff_ready',gap,contract:plan.id,base,run,
   proposalDigest:evidence.proposalDigest,testDigest:evidence.testDigest,candidateDigests:evidence.candidateDigests,
-  reviewer:{provider:review.provider??null,model:review.model??null},
+  reviewer:{provider:review.provider,model:review.model,route:review.route},
   publicationAuthorized:false,published:false,requiredNext:'native_publication_gate'});
 }

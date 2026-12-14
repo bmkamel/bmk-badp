@@ -36,7 +36,9 @@ export async function officeRoute(request, env, headers) {
     (SELECT id FROM director_assignments WHERE status='deployed' ORDER BY updated_at DESC LIMIT 20)
    ORDER BY created_at DESC LIMIT 100`),
   officeProof(db,env.SOURCE_SHA),
-  all(`SELECT t.intake_id,t.role_id,COALESCE(d.status,t.state) state,t.review_run,d.run_id,d.pr,d.merge_sha
+  all(`SELECT t.intake_id,t.role_id,COALESCE(d.status,t.state) state,t.review_run,d.run_id,d.pr,d.merge_sha,
+   d.id AS assignment_id,d.stage_owner,
+   CASE WHEN d.status='deployed' AND d.merge_sha=json_extract(d.evidence,'$.deployment.sourceSha') THEN 1 ELSE 0 END AS release_verified
    FROM team_requests t JOIN engineering_intake i ON i.id=t.intake_id LEFT JOIN director_assignments d ON d.id=t.assignment_id
    WHERE i.owner=? ORDER BY t.updated_at DESC LIMIT 200`,owner),
   first("SELECT run_id,json_extract(findings,'$.goals.staffing') report FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.staffing')='object' ORDER BY started DESC LIMIT 1",env.SOURCE_SHA??''),

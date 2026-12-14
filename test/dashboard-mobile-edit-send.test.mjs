@@ -26,7 +26,7 @@ test('only the exact one-line CSS rule is accepted, and the task disappears once
  assert.equal(ok['preview/chat-page.mjs'].replace(editSendAnchor+'\n'+rule,editSendAnchor),page,'nothing else changed');
  assert.equal(discoverDashboardOpportunities({base,read:p=>p==='preview/chat-page.mjs'?ok[p]:read(p)}).some(o=>o.requirement==='mobile-edit-send'),false);
  for(const bad of [rule.replace('560px','900px'),rule.replace('48px','40px'),rule+'\n#send{display:none}',rule.replace('#workspace-edit-send','#send'),'@media (max-width: 560px) { body { display: none; } }'])
-  assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+bad}]})),/invalid_dashboard_patch|dashboard_acceptance_failed/);
+  assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+bad}]})),/invalid_dashboard_patch|unsafe_dashboard_patch|dashboard_acceptance_failed/);
 });
 
 test('every single-file media-rule task gets the one-patch prompt, never the two-file prompt',async()=>{

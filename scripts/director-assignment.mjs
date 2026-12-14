@@ -11,7 +11,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,technicalDirectors,technicalMandate,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,technicalDirectors,technicalMandate,activeAssignmentSeconds,nextCyclePlan,rerunAfterCapacityFailure,directorCapacityAvailable} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -54,6 +54,11 @@ async function query(sql,...params){
 const d1={prepare:sql=>({bind:(...params)=>({run:async()=>{
  const data=await request('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',process.env.CF_TOKEN,'POST',{sql,params});
  return {meta:data.result[0].meta};}})})};
+async function dashboardRouting(){
+ const [clock]=await query('SELECT unixepoch() AS now');
+ return {now:Number(clock.now),history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
+  budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
+}
 const advance=(id,status,owner,fields={})=>{
  const keys=Object.keys(fields);
  return query('UPDATE director_assignments SET status=?,stage_owner=?,updated_at=unixepoch()'+keys.map(k=>','+k+'=?').join('')+' WHERE id=?',status,owner,...keys.map(k=>fields[k]),id);
@@ -149,6 +154,13 @@ if(stage==='assign'){
   summary('Director: '+status+'; no implementation or deployment.');
   process.exit(0);
  }
+ // Keep research and baseline evidence, but never claim a model task when
+ // every approved route is already excluded by the production ranker.
+ if(!directorCapacityAvailable(plan.kind,await dashboardRouting())){
+  await outcome('research-only');
+  summary('Director: provider capacity deferred; no assignment or implementation. Existing schedule will re-evaluate capacity.');
+  process.exit(0);
+ }
  assert.equal((await github('/commits/main')).sha,base,'superseded during research');
  await assertOperating(plan);
  await activity(assignmentRoles.director,'plan',plan.kind,'Department-approved under the R1 charter at '+base+'; periodic report to company-director');
@@ -178,8 +190,7 @@ if(stage==='assign'){
  summary('Technical director ('+expected.technical.actor+'): verified delegated paths '+expected.technical.paths.join(', '));
  const sources=Object.fromEntries(plan.allowedFiles.map(p=>[p,show(p)]));
  await assertOperating(plan);
- const routing={history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
-  budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
+ const routing=await dashboardRouting();
  const audit=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
  const record=async(provider,status,usage,elapsed=0)=>{
   await audit(provider,status,usage);
@@ -197,7 +208,7 @@ if(stage==='assign'){
   await activity(assignmentRoles.implementation,'implement',plan.kind,trail||generated.reason,'failed');
   const capacity=(generated.attempts??[]).every(a=>['daily_quota','rate_limited'].includes(a.outcome)||/unavailable|context_limit|not_authorized/.test(a.code??''));
   await advance(plan.id,'blocked',assignmentRoles.implementation,{reason:((capacity?'all_routes_unavailable: ':'no_valid_candidate: ')+(generated.blocker??generated.reason)).slice(0,300)});
-  summary('Implementation ('+assignmentRoles.implementation+') blocked: every approved route failed in this run: '+(generated.blocker??generated.reason)+'. QA still runs the suite on the base.');
+  summary('Implementation ('+assignmentRoles.implementation+') blocked: every approved route failed in this run: '+(generated.blocker??generated.reason)+'. No candidate; candidate QA is not scheduled.');
   process.exit(0);
  }
  writeFileSync(files.candidate,JSON.stringify({id:plan.id,kind:plan.kind,base,provider:generated.provider,attempts:generated.attempts,proposal:generated.proposal,files:generated.result}));

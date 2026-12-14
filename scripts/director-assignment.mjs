@@ -60,11 +60,12 @@ if(stage==='assign'){
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  const plan=planAssignment({opportunities:discoverDashboardOpportunities({base,read:show}),charter:show('docs/operating-charter.md'),base,openKinds});
  if(!plan){summary('Director: no authorized task at '+base+'.');process.exit(0);}
+ // Hand-off first, recorded on the legacy row (queued, or running with an expired
+ // lease, and no PR), so no legacy worker can claim the same kind; nothing is deleted.
+ const handed=await query("UPDATE engineering_model_tasks SET status='paused',reason=? WHERE kind=? AND pr IS NULL AND (status='queued' OR (status='running' AND lease_until<=unixepoch())) RETURNING id",'handed_to_director:'+plan.id,plan.kind);
+ if(handed.length)summary('Director took over legacy task '+handed.map(r=>r.id).join(', ')+' (kept, marked paused).');
  await query('INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id) VALUES (?,?,?,?,?,?,?,?,?)',
   plan.id,plan.kind,base,plan.branch,JSON.stringify(plan.roles),JSON.stringify({opportunity:plan.opportunity.id}),'assigned',assignmentRoles.research,run);
- // Hand-off is recorded on the legacy row; nothing is deleted.
- const handed=await query("UPDATE engineering_model_tasks SET status='paused',reason=? WHERE kind=? AND status='queued' AND pr IS NULL RETURNING id",'handed_to_director:'+plan.id,plan.kind);
- if(handed.length)summary('Director took over legacy task '+handed.map(r=>r.id).join(', ')+' (kept, marked paused).');
  writeFileSync(files.plan,JSON.stringify(plan));
  output('ready','true');output('id',plan.id);
  summary('Director assigned '+plan.kind+' ('+plan.id+') at '+base.slice(0,7)+': '+Object.entries(plan.roles).map(([k,v])=>k+'='+v).join(', '));

@@ -79,6 +79,7 @@ test('the legacy queue stops intake and claims but logs the leases it still hold
  assert.match(script,/Legacy queue intake and claims paused; current work: /);
  assert.ok(!/DELETE FROM engineering_(model_tasks|queue|usage)/.test(script),'nothing is deleted');
  const director=read('scripts/director-assignment.mjs');
- assert.match(director,/SET status='paused',reason=\? WHERE kind=\? AND status='queued' AND pr IS NULL/,'a queued legacy task without a PR is handed over, not deleted');
+ assert.match(director,/SET status='paused',reason=\? WHERE kind=\? AND pr IS NULL AND \(status='queued' OR \(status='running' AND lease_until<=unixepoch\(\)\)\)/,'a queued legacy task without a PR is handed over, not deleted');
  assert.ok(!/DELETE FROM/.test(director));
+ assert.ok(director.indexOf("SET status='paused'")<director.indexOf('INSERT INTO director_assignments'),'hand-off happens before the assignment is recorded');
 });

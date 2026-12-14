@@ -18,6 +18,18 @@ for(const path of contract.files){
 const image=readFileSync(new URL('./locale-image.txt',import.meta.url),'utf8').trim();
 assert.match(image,/^node@sha256:[a-f0-9]{64}$/);
 execFileSync('docker',['pull',image],{stdio:'inherit',timeout:90000});
+if(task.kind==='dashboard-office-release-evidence'){
+ // Mount only reviewed source and this independent verifier, never .git or secrets.
+ const root=process.cwd();
+ execFileSync('docker',['run','--rm','--network','none','--read-only','--cap-drop','ALL',
+  '--security-opt','no-new-privileges','--user','65534:65534','--pids-limit','64','--memory','256m','--cpus','1',
+  '--tmpfs','/tmp:rw,nosuid,nodev,size=64m',
+  '--mount','type=bind,source='+root+'/preview,target=/repo/preview,readonly',
+  '--mount','type=bind,source='+root+'/src,target=/repo/src,readonly',
+  '--mount','type=bind,source='+root+'/test/office-release-evidence.test.mjs,target=/repo/test/office-release-evidence.test.mjs,readonly',
+  image,'node','--test','/repo/test/office-release-evidence.test.mjs'],{stdio:'inherit',timeout:30000});
+ process.exit(0);
+}
 const ui=readFileSync('preview/chat-page.mjs','utf8');
 const harness=`import assert from 'node:assert/strict';
 const chunks=[];for await(const chunk of process.stdin)chunks.push(chunk);

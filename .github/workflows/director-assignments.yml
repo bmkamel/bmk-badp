@@ -19,8 +19,8 @@ on:
       local_profile:
         description: 'Local fallback if cloud capacity is exhausted (uses runner minutes)'
         type: choice
-        default: 'off'
-        options: ['off', 'qwen-coder-1.5b', 'qwen-coder-7b']
+        default: 'auto'
+        options: ['auto', 'off', 'qwen-coder-1.5b', 'qwen-coder-7b']
 concurrency:
   group: badp-director-assignments
   cancel-in-progress: false
@@ -58,7 +58,11 @@ jobs:
           echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - id: assign
         env:
-          LOCAL_PROFILE_REQUESTED: ${{ inputs.local_profile || vars.BADP_DIRECTOR_LOCAL_PROFILE || 'off' }}
+          LOCAL_PROFILE_REQUESTED: ${{ inputs.local_profile || vars.BADP_DIRECTOR_LOCAL_PROFILE || 'auto' }}
+          CEREBRAS_CONFIGURED: ${{ secrets.CEREBRAS_API_KEY != '' }}
+          OPENROUTER_CONFIGURED: ${{ secrets.OPENROUTER_API_KEY != '' }}
+          GROQ_CONFIGURED: ${{ secrets.GROQ_API_KEY != '' && vars.BADP_GROQ_FREE_VERIFIED == 'true' }}
+          WORKERS_AI_CONFIGURED: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN != '' }}
           RELEASE_WINDOW_OPEN: ${{ steps.pace.outputs.open }}
           BROWSER_VERIFIED_SHA: ${{ steps.browser.outputs.verified }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

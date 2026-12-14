@@ -134,14 +134,21 @@ if(mode==='propose'){
  const proposed=load(inputs[0]);const verified=load(inputs[1]);
  if(proposed.status!=='proposed'||verified.status!=='verified')save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
  else{
-  const {infer:raw,usage,activity}=await d1Infer();
+  const {infer:raw,usage,activity,statement}=await d1Infer();
   const contract=proposed.proposal.contract;
   activity.setTask(contract.title??contract.id);
   const ok=verified.evidence?.accepted===true;
   for(const role of ['quality-lead','scope-reviewer'])await activity.note({role,phase:'verify',state:ok?'done':'failed',task:contract.title??contract.id,
    summary:ok?'Locked test failed on base, passed on the candidate, and the suite passed':'Independent verification did not accept the candidate'});
   try{
-   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:activity.wrapInfer(raw,{phase:'review',usage})});
+   const reviewInfer=activity.wrapInfer(raw,{phase:'review',usage});
+   const guardedReview=proposed.researchGap?async request=>{
+    if((await statement('SELECT paused FROM engineering_control WHERE id=1')).results[0]?.paused!==0)throw Error('emergency_stop');
+    const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+    if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
+    return reviewInfer(request);
+   }:reviewInfer;
+   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview});
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,usage:[...proposed.usage,...usage]});
   }

@@ -2,7 +2,8 @@
 // External findings can identify a gap but cannot supply selectors or code.
 export const controls=[
  ['engineering-mode','.request-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px}'],
- ['dashboard-theme','.subtitle{max-width:58ch}']
+ ['dashboard-theme','.subtitle{max-width:58ch}'],
+ ['engineering-filter','.project-filters{display:grid;gap:10px}.project-filters label:first-child{display:grid;gap:4px}']
 ].map(([id,anchor],i)=>{
  const rule='#'+id+' { min-height: 44px; }';
  const requirement=id.replace(/^dashboard-/,'')+'-touch';

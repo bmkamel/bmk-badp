@@ -440,6 +440,7 @@ function client() {
         owner.append(b);
         if (!a.ownerQualified) owner.append(el('span', 'pill p-not_verified', t('owner not qualified yet','المسؤول غير مؤهل بعد')));
       }
+      if(a.requestId) li.append(el('small','muted',a.requestId));
       li.append(owner, el('p', 'next', t('Next: ','التالي: ') + pick(a.next)));
       const ev = el('p', 'evidence');
       if (a.evidence.length) for (const e of a.evidence) ev.append(link(e));
@@ -472,7 +473,14 @@ function client() {
     }
     const proposals = $('research-gaps');
     proposals.replaceChildren();
-    for (const p of state.proposals ?? []) proposals.append(el('li',null,p.gap+' · '+p.decision));
+    for (const p of state.proposals ?? []) {
+      const item=el('li','task');
+      item.append(el('b',null,p.gap+' · '+p.decision));
+      if(p.origin) item.append(el('p','muted',p.origin+' · '+p.lead));
+      if(p.metric) item.append(el('p',null,(ar?p.metric_ar:null)||p.metric));
+      if(p.link)item.append(link(p.link));
+      proposals.append(item);
+    }
     const list = $('shipped-list');
     list.replaceChildren();
     $('shipped-empty').hidden = state.shipped.length > 0;
@@ -525,6 +533,8 @@ function client() {
     event.preventDefault();
     const roleId = selected, message = input.value.trim();
     if (!roleId || !message || chat.hidden) return;
+    const directive=/^(?:please\s+|من فضلك\s+|لو سمحت\s+)?(?:implement|develop|build|fix|add|create|نفذ|نفّذ|قم ب(?:تنفيذ|إضافة|تطوير|إصلاح)|طوّر|طور|أضف|اضف|أصلح|اصلح|اعمل|أنشئ|انشئ)\s+/iu;
+    if (directive.test(message) && !/[?؟]$/u.test(message)) { taskButton.click(); return; }
     if (!chats.has(roleId)) chats.set(roleId, {messages:[], pending:false});
     const thread = chats.get(roleId);
     if (thread.pending) return;
@@ -532,11 +542,11 @@ function client() {
     input.value = '';
     renderRoleChat();
     try {
-      const r = await fetch('/api/office/chat', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({roleId,message,lang:ar?'ar':'en',history:thread.messages.slice(-4).map(m => ({role:m.role, content:m.role === 'assistant' ? m.content.slice(0, 600) : m.content}))})});
+      const r = await fetch('/api/office/chat', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({roleId,message,lang:ar?'ar':'en',history:thread.messages.filter(m=>!m.local).slice(-4).map(m => ({role:m.role, content:m.role === 'assistant' ? m.content.slice(0, 600) : m.content}))})});
       if (!r.ok) { thread.error = chatError(r.status); return; }
       const result = await r.json();
       if (result.roleId !== roleId || typeof result.reply !== 'string' || !result.reply.trim()) throw Error('invalid_reply');
-      thread.messages = [...thread.messages.slice(-18), {role:'user',content:message}, {role:'assistant',content:result.reply}];
+      thread.messages = [...thread.messages.slice(-18), {role:'user',content:message}, {role:'assistant',content:result.reply,local:result.local===true}];
     } catch { thread.error = chatError(0); }
     finally {
       thread.pending = false;
@@ -553,27 +563,32 @@ function client() {
     429:t('Daily task limit reached. Try again tomorrow.','وصلت للحد اليومي للمهام. حاول غداً.')
   })[code] || t('The task queue is temporarily unavailable.','طابور المهام غير متاح مؤقتاً.');
   const taskButton = $('role-task'), taskStatusLine = $('role-task-status');
+  const pendingRequests = new Map();
   taskButton.addEventListener('click', async () => {
     const roleId = selected, message = input.value.trim();
     const c = state?.colleagues.find(x => x.id === roleId);
     if (!c || chat.hidden) return;
     if (!message) { taskStatusLine.textContent = t('Write the task first.','اكتب المهمة أولاً.'); input.focus(); return; }
+    const key=roleId+'\n'+message;
+    if (!pendingRequests.has(key)) pendingRequests.set(key,crypto.randomUUID());
     taskButton.disabled = true;
     taskStatusLine.textContent = t('Sending…','جارٍ الإرسال…');
     try {
       const r = await fetch('/api/engineering', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'},
         // The role is noted by its id: ids never match the intake scope words, so the note cannot change the scope decision.
-        body:JSON.stringify({action:'inspect', id:crypto.randomUUID(), command:message + '\n(@' + c.id + ')'})});
+        body:JSON.stringify({action:'inspect', id:pendingRequests.get(key), teamRole:c.id, command:message + '\n(@' + c.id + ')'})});
       const result = await r.json().catch(() => ({}));
       if (selected !== roleId) return;
       if (!r.ok) taskStatusLine.textContent = taskError(r.status);
       else {
         input.value = '';
-        taskStatusLine.textContent = result.delegated ? t('Sent to the General Manager for review.','أُحيل الطلب إلى المدير العام للمراجعة.') : (result.status === 'queued'
-          ? t('Queued with the product owner, noting ','دخلت طابور مالك المنتج مع الإشارة إلى ')
-          : t('Recorded with the product owner, noting ','سُجّلت لدى مالك المنتج مع الإشارة إلى ')) + nameOf(c) + '. '
-          + (result.status === 'queued' ? t('Track it under Assignments.','تابعها في التكليفات.')
-          : t('It needs a clearer scope (say which screen or page) before work starts.','تحتاج نطاقاً أوضح (اذكر الشاشة أو الصفحة) قبل بدء العمل.'));
+        pendingRequests.delete(key);
+        const receipt=t('Recorded for director review. Track under Assignments. ','سُجّل للمراجعة لدى المدير العام. تابعه في التكليفات. ')+result.id;
+        taskStatusLine.textContent=receipt;
+        const thread=chats.get(roleId)??{messages:[],pending:false};
+        thread.messages=[...thread.messages.slice(-18),{role:'user',content:message,local:true},{role:'assistant',content:receipt,local:true}];
+        chats.set(roleId,thread);
+        renderRoleChat();
         load();
       }
     } catch { if (selected === roleId) taskStatusLine.textContent = taskError(503); }
@@ -881,7 +896,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <div><div class="side"><h2>${t('Free quota today','الحصة المجانية اليوم')}</h2><ul class="quota" id="quota"></ul></div>
 <div class="side"><h2>${t('Activity','النشاط')}</h2><p class="muted" id="feed-empty" hidden>${t('No work recorded yet.','لم يُسجَّل عمل بعد.')}</p><ul class="feed" id="feed"></ul><p class="muted" id="updated"></p></div></div></section>
 </main>
-<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Chatting is read-only and triggers no work or approvals; only the task button below files a request.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات؛ زر المهمة بالأسفل فقط هو اللي بيسجّل طلباً.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form><button type="button" id="role-task" class="role-task">${t('Send as a task to the team','أرسل كمهمة للفريق')}</button><p id="role-task-note" class="muted">${t('A task goes to the product owner queue. Nothing changes until it passes tests, independent review and the protected release.','المهمة تروح لطابور مالك المنتج. لا شيء يتغير قبل أن تجتاز الاختبارات والمراجعة المستقلة والنشر المحمي.')}</p><p id="role-task-status" role="status" class="muted"></p></section></aside>
+<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Questions go to an AI model. Direct commands like “Add …” go to the team. Use /files and /read PATH LINE to browse this release locally.','الأسئلة تذهب لنموذج ذكاء اصطناعي. الأوامر مثل «أضف …» تُرسل للفريق. اكتب «ملفات المشروع» ثم «اقرأ المسار رقم_السطر» لاستعراض النسخة محليًا.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form><button type="button" id="role-task" class="role-task">${t('Send as a task to the team','أرسل كمهمة للفريق')}</button><p id="role-task-note" class="muted">${t('The director evaluates each request. Nothing changes until it passes tests, independent review and the protected release.','يراجع المدير العام كل طلب. لا شيء يتغير قبل أن تجتاز الاختبارات والمراجعة المستقلة والنشر المحمي.')}</p><p id="role-task-status" role="status" class="muted"></p></section></aside>
 </div>
 <script type="application/json" id="office-teams">${teams}</script>
 <script src="/dashboard/office.js"></script></html>`;

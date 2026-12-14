@@ -1,3 +1,4 @@
+import {officeRoster} from './office-roster.mjs';
 import {officeProof,reconcileAttempts,routineRequest} from './office-disposition.mjs';
 import {boundedJson} from './chat.mjs';
 import {taskWorkspace} from './task-workspace.mjs';
@@ -43,13 +44,15 @@ export async function engineeringRoute(request, env, headers) {
       const command=data.command;
       if(typeof command!=='string'||!command.trim()||command.length>2000) return reply({error:'invalid_input'},400);
       const scoped=/(واجهة|واجهات|لوحة|interface|dashboard|landing|theme|language)/iu.test(command);
+      const team=typeof data.teamRole==='string'&&officeRoster.some(r=>r.id===data.teamRole)&&command.endsWith('\n(@'+data.teamRole+')');
+      if(data.teamRole!==undefined&&(!team||/password\s*[:=]|api[_ -]?key\s*[:=]|Bearer\s+|gh[pousr]_|github_pat_|sk-(?:or-|proj-)|gsk_|private key|كلمة المرور\s*[:=]/iu.test(command)))return reply({error:'invalid_input'},400);
       const status=scoped?'queued':'needs_scope';
       await db.prepare(`INSERT OR IGNORE INTO engineering_intake(id,owner,command,status)
         SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM engineering_intake WHERE owner=? AND requested_at>unixepoch()-86400)<20`)
         .bind(data.id,owner,command,status,owner).run();
       const record=await db.prepare('SELECT id,command,status FROM engineering_intake WHERE owner=? AND id=?').bind(owner,data.id).first();
       if(!record) return reply({error:'daily_limit'},429);
-      return record.command===command ? reply({id:record.id,status:record.status,...(record.status==='needs_scope'&&routineRequest(command)?{delegated:true}:{})},202) : reply({error:'invalid_state'},409);
+      return record.command===command ? reply({id:record.id,status:record.status,...(team||record.status==='needs_scope'&&routineRequest(command)?{delegated:true}:{})},202) : reply({error:'invalid_state'},409);
     }
     if (data.action === 'pause' || data.action === 'resume') {
       const from = data.action === 'pause' ? 'queued' : 'paused';

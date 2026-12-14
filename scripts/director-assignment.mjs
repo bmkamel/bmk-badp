@@ -1,3 +1,4 @@
+import {reviewRequests,linkRequests} from './team-requests.mjs';
 import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
 import {admissions} from './roster.mjs';
 import {compare,discoverSources,decisions,persist} from '../src/research-cycle.mjs';
@@ -96,13 +97,15 @@ if(stage==='assign'){
  const inspected=await inspectRoutine(query,run,goals.verifiedKinds,proposals.length);
  if(inspected)await activity('company-director','plan','Office intake','Reviewed '+inspected+' coordination requests without changing execution permissions');
  summary('Office review: '+inspected+' routine requests inspected, '+goals.verifiedKinds.length+' previously blocked contracts satisfied at '+base);
+ const requests=await reviewRequests(query,{base,run,proposals});
  const available=sources.filter(s=>!s.unavailable).length;
  const report='Research cycle '+run+': '+available+' sources, '+proposals.length+' gaps, '+proposals.filter(p=>p.decision==='qualification_required').length+' awaiting qualification';
  summary(report);
  await activity('public-researcher','research','BADP discovery',report,available?'done':'failed');
  if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
  const approved=opportunities.filter(o=>proposals.some(p=>p.gap===o.requirement&&p.decision==='approved'));
- const plan=available?planAssignment({opportunities:approved,charter,base,openKinds}):null;
+ const requested=requests.map(r=>approved.find(o=>o.requirement===r.requirement)).find(Boolean);
+ const plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds}):null;
  if(!plan){
   const status=!available?'blocked':proposals.length?'research-only':'idle';
   await outcome(status);
@@ -118,6 +121,7 @@ if(stage==='assign'){
  if(handed.length)summary('Director took over legacy task '+handed.map(r=>r.id).join(', ')+' (kept, marked paused).');
  await query('INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id) VALUES (?,?,?,?,?,?,?,?,?)',
   plan.id,plan.kind,base,plan.branch,JSON.stringify(plan.roles),JSON.stringify({opportunity:plan.opportunity.id}),'assigned',assignmentRoles.research,run);
+ await linkRequests(query,plan);
  writeFileSync(files.plan,JSON.stringify(plan));
  output('ready','true');output('id',plan.id);
  summary('Director assigned '+plan.kind+' ('+plan.id+') at '+base.slice(0,7)+': '+Object.entries(plan.roles).map(([k,v])=>k+'='+v).join(', '));
@@ -150,6 +154,7 @@ if(stage==='assign'){
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');
  if(!generated.result){
   await outcome('blocked');
+  await query("UPDATE team_requests SET assignment_id=NULL,state='eligible',updated_at=unixepoch() WHERE assignment_id=?",plan.id);
   await activity(assignmentRoles.implementation,'implement',plan.kind,trail||generated.reason,'failed');
   const capacity=(generated.attempts??[]).every(a=>['daily_quota','rate_limited'].includes(a.outcome)||/unavailable|context_limit|not_authorized/.test(a.code??''));
   await advance(plan.id,'blocked',assignmentRoles.implementation,{reason:((capacity?'all_routes_unavailable: ':'no_valid_candidate: ')+(generated.blocker??generated.reason)).slice(0,300)});
@@ -251,6 +256,8 @@ if(stage==='assign'){
   qaDigest:process.env.QA_DIGEST,run:runUrl,review:review&&{workflow:review.name,run:'https://github.com/'+repository+'/actions/runs/'+review.runId,attempt:review.runAttempt},deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
  await advance(plan.id,'deployed',assignmentRoles.release,{evidence:JSON.stringify(evidence)});
  await outcome('deployed');
+ await query("UPDATE team_requests SET state='deployed',updated_at=unixepoch() WHERE assignment_id=?",plan.id);
+ await query("UPDATE engineering_intake SET status='inspected',summary=?,run_id=? WHERE id IN (SELECT intake_id FROM team_requests WHERE assignment_id=?) AND status IN ('queued','needs_scope')",JSON.stringify(['Linked deployment PR #'+pr.number]),run,plan.id);
  await query("UPDATE research_proposals SET decision='deployed' WHERE run_id=? AND gap=?",run,plan.opportunity.requirement);
  await activity(assignmentRoles.release,'verify',plan.kind,'Verified live PR #'+pr.number+' '+merged);
  summary('Deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified at https://badp-r1-preview.bmkamel.workers.dev/api/health');

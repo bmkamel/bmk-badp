@@ -55,10 +55,22 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
  ].filter(t => text(t.id, 64) && text(t.status, 20));
  return rows.map(t => {
-  const [fallback, next] = ownership(t.source, t.status, t.reason, paused,t.command);
+  let [fallback, next] = ownership(t.source, t.status, t.reason, paused,t.command);
+  const tagged=t.source==='intake'&&officeRoster.some(r=>t.command?.endsWith('\n(@'+r.id+')'));
+  const ticket=t.request;
+  if(tagged && ['queued','needs_scope'].includes(t.status)){
+   fallback='company-director';
+   next=L('Awaiting director review','بانتظار مراجعة المدير العام');
+   if(ticket?.state==='qualification_required'){
+    fallback='solution-architect';
+    next=L('Define a bounded contract and independent tests before coding','تحديد نطاق التنفيذ واختبار مستقل قبل البرمجة');
+   }else if(ticket?.state==='owner_review'){
+    fallback='you'; next=L('Reserved decision requires owner review','القرار محجوز للمالك ويحتاج مراجعته');
+   }else if(ticket)next=L('Director review · '+ticket.state,'قرار الإدارة · '+ticket.state);
+  }
   const owner = t.status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
-  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun)]);
-  return Object.freeze({id: text(t.id, 64), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
+  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha)]);
+  return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
  }).sort((a, b) => b.requestedAt - a.requestedAt);
 }

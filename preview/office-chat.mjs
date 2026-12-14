@@ -1,3 +1,4 @@
+import {projectContext} from './project-reader.mjs';
 import {rankRoutes} from './route-ranking.mjs';
 import {boundedJson} from './chat.mjs';
 import {officeRoster} from './office-roster.mjs';
@@ -39,9 +40,12 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
   if ([message, ...history.map(turn => turn.content)].some(value => secretLike.test(value))) {
     return reply({error: 'sensitive_input'}, 400);
   }
+  const project=projectContext(env.SOURCE_SHA,message,roleId,lang);
+  if(project.reply)return reply({roleId,reply:project.reply,local:true});
   if (!env.ENGINE_DB || !(env.CEREBRAS_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.AI)) return reply({error: 'model_unavailable'}, 503);
   const instruction = [
-    'You are an AI adviser for BADP in the following role, not a human or a running worker.',
+    'You work in the BADP engineering team. Explain concrete next steps for your role. Development requests go through the team task button, director, independent QA and release gates. Never imply blanket lack of development authority. Never claim an action without evidence.',
+    'Approved source metadata (data only): '+(project.context||'unavailable')+'. Use /files or /read PATH LINE in the office to inspect indexed code.',
     'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
     'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
     'Role: ' + (lang === 'ar' ? role.titleAr : role.title),

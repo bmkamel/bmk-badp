@@ -145,3 +145,15 @@ test('office API keeps every open item beyond the history caps',async()=>{
  assert.equal(body.stats.waitingOnYou,4);
  assert.equal(body.assignments.filter(a=>a.status==='inspected').length,10);
 });
+
+test('working-now counts only active execution and blockers are shown separately in both languages',()=>{
+ const live=officeScript.slice(officeScript.indexOf('function drawLive()'),officeScript.indexOf('function drawTeam()'));
+ assert.match(live,/const running = state\.colleagues\.filter\(c => c\.status === 'running'\)/);
+ assert.match(live,/live-work-count'\)\.textContent = fmt\(running\.length\)/);
+ assert.match(live,/attention-count'\)\.textContent = fmt\(attention\.length\)/);
+ assert.match(live,/c\.status === 'running' \? 'live-work-list' : 'attention-list'/);
+ for(const lang of ['en','ar']){
+  const html=officePage(lang);
+  for(const id of ['attention-work','attention-count','attention-list'])assert.ok(html.includes('id="'+id+'"'));
+ }
+});

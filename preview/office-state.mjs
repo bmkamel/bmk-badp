@@ -70,7 +70,9 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
    }else if(ticket)next=L('Director review · '+ticket.state,'قرار الإدارة · '+ticket.state);
   }
   const owner = t.status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
-  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha)]);
+  let recorded=null;
+  try{recorded=JSON.parse(text(t.evidence,16000)??'null');}catch{}
+  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha),urlLink(text(recorded?.qaRun,200)),urlLink(text(recorded?.run,200)),urlLink(text(recorded?.runUrl,200)),urlLink(text(recorded?.review?.run,200))]);
   return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
  }).sort((a, b) => b.requestedAt - a.requestedAt);

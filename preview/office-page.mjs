@@ -452,6 +452,12 @@ function client() {
         if (!a.ownerQualified) owner.append(el('span', 'pill p-not_verified', t('owner not qualified yet','المسؤول غير مؤهل بعد')));
       }
       if(a.requestId) li.append(el('small','muted',a.requestId));
+      if(a.progress) {
+        const role=state.colleagues.find(c=>c.id===a.progress.role);
+        const who=role?nameOf(role)+(a.progress.qualified?'':t(' (qualification unverified)',' (التأهيل غير متحقق)')):t('Unverified','غير متحقق');
+        li.append(el('p','next',t('Linked work: ','حالة التنفيذ المرتبط: ')+pick(a.progress.stage)),
+          el('p','owner',t('Current stage owner: ','مسؤول المرحلة الحالية: ')+who));
+      }
       li.append(owner, el('p', 'next', t('Next: ','التالي: ') + pick(a.next)));
       const ev = el('p', 'evidence');
       if (a.evidence.length) for (const e of a.evidence) ev.append(link(e));

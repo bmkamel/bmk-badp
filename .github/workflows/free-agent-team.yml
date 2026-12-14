@@ -224,7 +224,12 @@ jobs:
       - name: Autonomy metrics (blueprint section 17)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/autonomy-metrics.mjs "$RUNNER_TEMP/autonomy.json" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          if ! node scripts/autonomy-metrics.mjs "$RUNNER_TEMP/autonomy.json" >> "$GITHUB_STEP_SUMMARY"; then
+            echo '::warning::Autonomy metrics unavailable; candidate review evidence is retained.'
+            echo 'Autonomy metrics unavailable (API read failed).' >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' '{"status":"unavailable","reason":"api_read_failed"}' > "$RUNNER_TEMP/autonomy.json"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-review-${{ github.run_attempt }}

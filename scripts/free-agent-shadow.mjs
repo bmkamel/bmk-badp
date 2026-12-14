@@ -1,4 +1,5 @@
 import {teamFeedback} from '../src/free-route-rotation.mjs';
+import {claimResearchShadow} from './research-shadow-intake.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -65,7 +66,7 @@ async function d1Infer(){
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
  const activity=createActivityRecorder({db,runId:process.env.GITHUB_RUN_ID??null,onError:()=>{}});
- return {infer,usage,activity};
+ return {infer,usage,activity,statement};
 }
 
 if(mode==='propose'){
@@ -77,13 +78,19 @@ if(mode==='propose'){
   ...discoverDashboardOpportunities({base,read}).map(o=>({title:o.title,requirement:o.requirement})),
   ...report.findings.filter(f=>isImplementationPath(f.path)).map(f=>({title:f.evidence,path:f.path})),
  ].slice(0,5);
- const {infer:raw,usage,activity}=await d1Infer();
+ const {infer:raw,usage,activity,statement}=await d1Infer();
  const infer=activity.wrapInfer(raw,{usage});
- const sources=await fetchSources();
+ const automated=process.env.BADP_RESEARCH_SHADOW==='true';
  try{
-  const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer,
-   squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
-  save({status:'proposed',proposal,usage});
+  const claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
+  if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
+  else{
+   if(claim)activity.setTask(claim.gap);
+   const sources=automated?[]:await fetchSources();
+   const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer,
+    fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
+   save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
+  }
  }catch(error){
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }

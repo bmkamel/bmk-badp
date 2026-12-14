@@ -1,9 +1,12 @@
 name: BADP Free Agent Team (shadow)
-# Manual shadow runs of the 41-role free agent team: qualify a wave of roles,
+# Manual and scheduled shadow runs of the free agent team: qualify a wave of roles,
 # or run one engineering task. It records evidence only: no PR,
 # merge, deployment or engineering-task write. Publication remains with the
 # native engineering queue and its existing gates.
 on:
+  schedule:
+    # Bounded shadow preparation; no publication or deployment permissions.
+    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -82,7 +85,7 @@ jobs:
           path: ${{ runner.temp }}/role-qualification.json
           retention-days: 30
   propose:
-    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && inputs.task == 'shadow-task'
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && (github.event_name == 'schedule' || inputs.task == 'shadow-task')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -102,6 +105,7 @@ jobs:
         run: bash scripts/local-model-server.sh
       - name: Research, plan, write a locked test and propose a patch on free routes
         env:
+          BADP_RESEARCH_SHADOW: ${{ github.event_name == 'schedule' }}
           BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

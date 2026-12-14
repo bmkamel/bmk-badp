@@ -182,7 +182,7 @@ export function anchorRuleProposal(kind,proposal){
  const [path]=Object.keys(anchors);const anchor=anchors[path][0];
  const text=typeof value?.rule==='string'?value.rule:Array.isArray(value?.patches)&&value.patches.length===1&&value.patches[0]?.path===path&&typeof value.patches[0].replace==='string'?value.patches[0].replace:null;
  const rule=text?.split('\n').map(line=>line.trim()).filter(line=>line.startsWith('@media')).at(-1);
- if(!rule||Buffer.byteLength(rule)>400)return proposal;
+ if(!rule||Buffer.byteLength(rule)>400||rule.split('{').length!==rule.split('}').length)return proposal;
  return JSON.stringify({patches:[{path,find:anchor,replace:anchor+'\n'+rule}]});
 }
 export function materializeDashboardCandidate(kind,sources,proposal){

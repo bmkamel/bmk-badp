@@ -43,7 +43,7 @@ jobs:
       - if: steps.assign.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: assignment-${{ github.run_attempt }}
+          name: assignment-${{ github.run_id }}
           path: ${{ runner.temp }}/assignment.json
           retention-days: 7
           if-no-files-found: error
@@ -64,14 +64,14 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: assignment-${{ github.run_attempt }}
+          name: assignment-${{ github.run_id }}
           path: ${{ runner.temp }}
       - env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node scripts/director-assignment.mjs research
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: research-${{ github.run_attempt }}
+          name: research-${{ github.run_id }}
           path: ${{ runner.temp }}/research.json
           retention-days: 7
           if-no-files-found: error
@@ -93,7 +93,7 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: '*-${{ github.run_attempt }}'
+          pattern: '*-${{ github.run_id }}'
           merge-multiple: true
           path: ${{ runner.temp }}
       - id: implement
@@ -108,7 +108,7 @@ jobs:
       - if: steps.implement.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: candidate-${{ github.run_attempt }}
+          name: candidate-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate.json
           retention-days: 7
           if-no-files-found: error
@@ -132,7 +132,7 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: '*-${{ github.run_attempt }}'
+          pattern: '*-${{ github.run_id }}'
           merge-multiple: true
           path: ${{ runner.temp }}
       - id: qa
@@ -161,7 +161,7 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: '*-${{ github.run_attempt }}'
+          pattern: '*-${{ github.run_id }}'
           merge-multiple: true
           path: ${{ runner.temp }}
       - name: Mint the BADP App token, limited to opening pull requests
@@ -191,7 +191,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: assignment-${{ github.run_attempt }}
+          name: assignment-${{ github.run_id }}
           path: ${{ runner.temp }}
       - env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

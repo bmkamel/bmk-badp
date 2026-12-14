@@ -53,7 +53,9 @@ if(stage==='assign'){
  const active=await query("SELECT id,kind,status,stage_owner FROM director_assignments WHERE status NOT IN ('deployed','blocked') AND created_at>unixepoch()-?",activeAssignmentSeconds);
  if(active.length){summary('Director: assignment '+active[0].id+' ('+active[0].kind+') is still at '+active[0].status+' with '+active[0].stage_owner+'.');process.exit(0);}
  const open=await github('/pulls?state=open&per_page=100');
- const openKinds=open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,''));
+ const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE status IN ('queued','running')")).map(r=>r.kind);
+ const tried=(await query('SELECT kind FROM director_assignments WHERE base_sha=?',base)).map(r=>r.kind);
+ const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  const plan=planAssignment({opportunities:discoverDashboardOpportunities({base,read:show}),charter:show('docs/operating-charter.md'),base,openKinds});
  if(!plan){summary('Director: no authorized task at '+base+'.');process.exit(0);}
  await query('INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -76,7 +78,8 @@ if(stage==='assign'){
   cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN});
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');
  if(!generated.result){
-  await advance(plan.id,'blocked',assignmentRoles.implementation,{reason:('all_routes_unavailable: '+(generated.blocker??generated.reason)).slice(0,300)});
+  const capacity=(generated.attempts??[]).every(a=>['daily_quota','rate_limited'].includes(a.outcome)||/unavailable|context_limit|not_authorized/.test(a.code??''));
+  await advance(plan.id,'blocked',assignmentRoles.implementation,{reason:((capacity?'all_routes_unavailable: ':'no_valid_candidate: ')+(generated.blocker??generated.reason)).slice(0,300)});
   summary('Implementation ('+assignmentRoles.implementation+') blocked: every approved route failed in this run: '+(generated.blocker??generated.reason)+'. QA still runs the suite on the base.');
   process.exit(0);
  }
@@ -147,5 +150,7 @@ if(stage==='assign'){
  if(!existsSync(files.plan))process.exit(0);
  const plan=load(files.plan);
  // Keep the PR link and evidence; record where the run stopped.
- await query("UPDATE director_assignments SET status='blocked',reason=?,updated_at=unixepoch() WHERE id=? AND status NOT IN ('deployed','blocked')",'workflow_failure '+runUrl,plan.id);
+ await query("UPDATE director_assignments SET status='blocked',reason=?,updated_at=unixepoch() WHERE id=? AND status NOT IN ('deployed','blocked','merged')",'workflow_failure '+runUrl,plan.id);
+ // A merged change whose deploy is unverified keeps holding the director.
+ await query("UPDATE director_assignments SET reason=?,updated_at=unixepoch() WHERE id=? AND status='merged'",'deploy_unverified '+runUrl,plan.id);
 }else throw Error('invalid_stage');

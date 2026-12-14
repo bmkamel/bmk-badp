@@ -6,9 +6,12 @@ import {editSendAnchor,materializeDashboardCandidate} from '../src/dashboard-tas
 import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,assertDistinctRoster} from '../src/director-assignment.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+// A fixture base where the mobile edit button gap is open, so the test does not
+// depend on gaps that the director may already have closed in the live tree.
+const fixtureRead=path=>path==='preview/chat-page.mjs'?read(path).split('\n').filter(l=>!l.includes('#workspace-edit-send { width: 100%')).join('\n'):read(path);
 const base='d'.repeat(40);
 const charter=read('docs/operating-charter.md');
-const opportunities=discoverDashboardOpportunities({base,read});
+const opportunities=discoverDashboardOpportunities({base,read:fixtureRead});
 const id='0b0e0f00-0000-4000-8000-000000000001';
 
 test('the director assigns one authorized task with five distinct roster roles and one branch',()=>{
@@ -21,6 +24,8 @@ test('the director assigns one authorized task with five distinct roster roles a
  assert.notEqual(plan.roles.implementation,plan.roles.release);
  assert.equal(planAssignment({opportunities,charter,base,id,openKinds:[plan.kind]})?.kind===plan.kind,false,'a task with an open PR is not assigned twice');
  assert.equal(planAssignment({opportunities,charter:'no owner policy',base,id}),null,'no permit without the owner charter');
+ const kinds=[];let excluded=[];for(let p;(p=planAssignment({opportunities,charter,base,id,openKinds:excluded}));){kinds.push(p.kind);excluded=[...excluded,p.kind];}
+ assert.ok(!kinds.includes('dashboard-preview-adaptive-height')&&!kinds.includes('dashboard-mobile-send-affordance')&&!kinds.includes('dashboard-mobile-task-links'),'gated native and competitive kinds stay on their own path');
 });
 
 test('research re-derives the permit; QA accepts only the assigned files',()=>{
@@ -30,7 +35,7 @@ test('research re-derives the permit; QA accepts only the assigned files',()=>{
  assert.throws(()=>researchAssignment({...plan,kind:'dashboard-data-freshness'},{charter,base}),/assignment_authorization_invalid/);
  assert.throws(()=>researchAssignment(plan,{charter,base:'e'.repeat(40)}),/assignment_authorization_invalid/);
  const file=plan.allowedFiles[0];
- const candidate={id:plan.id,kind:plan.kind,base,files:Object.fromEntries(plan.allowedFiles.map(p=>[p,read(p)+'\n']))};
+ const candidate={id:plan.id,kind:plan.kind,base,files:Object.fromEntries(plan.allowedFiles.map(p=>[p,fixtureRead(p)+'\n']))};
  assert.match(checkCandidate(candidate,plan),/^[a-f0-9]{64}$/);
  assert.throws(()=>checkCandidate({...candidate,files:{...candidate.files,'preview/auth.mjs':'x'}},plan),/candidate_paths_outside_assignment/);
  assert.throws(()=>checkCandidate({...candidate,base:'f'.repeat(40)},plan),/candidate_mismatch/);

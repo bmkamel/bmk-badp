@@ -2,6 +2,8 @@ import {randomUUID,createHash} from 'node:crypto';
 import {eligibleDashboardTasks,dashboardTaskContract} from './dashboard-task-engineering.mjs';
 import {authorizeDashboardTask,validateDashboardAuthorization} from './engineering-authorization.mjs';
 import {roleActivation} from './role-activation.mjs';
+import {requiresCompanyDirector} from './company-release-manager.mjs';
+import {competitiveKind} from './competitive-learning.mjs';
 
 // Direct self-development. The BADP director assigns one bounded task per run
 // from current repository evidence, without the legacy engineering queue.
@@ -12,6 +14,8 @@ export const assignmentRoles=Object.freeze({
  research:'public-researcher',
  implementation:'frontend-engineer',
  qa:'quality-lead',
+ // Review is the independent workspace preview director workflow on the PR head
+ // (a separate local open-weight model), plus BADP CI.
  review:'scope-reviewer',
  release:'release-verifier',
 });
@@ -26,12 +30,16 @@ export function assertDistinctRoster(roles=assignmentRoles){
  return true;
 }
 
-// The director picks the highest-priority authorized task that has no open PR.
+// Kinds that need the native local model, competitive evidence or a company
+// director approval artifact stay with their own gated path.
+export const directKind=kind=>kind!==competitiveKind&&!requiresCompanyDirector(kind);
+// The director picks the highest-priority authorized task that is not excluded:
+// open PRs, legacy work still in progress, and kinds already tried at this base.
 export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID()}={}){
  assertDistinctRoster();
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^[a-f0-9-]{36}$/.test(id))throw Error('invalid_assignment_input');
  for(const opportunity of eligibleDashboardTasks(opportunities)){
-  if(opportunity.base!==base||openKinds.includes(opportunity.kind))continue;
+  if(opportunity.base!==base||openKinds.includes(opportunity.kind)||!directKind(opportunity.kind))continue;
   const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
   if(!authorization)continue;
   return Object.freeze({id,kind:opportunity.kind,base,branch:'badp/engineering-'+id,roles:assignmentRoles,

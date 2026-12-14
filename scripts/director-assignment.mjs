@@ -53,13 +53,18 @@ if(stage==='assign'){
  const active=await query("SELECT id,kind,status,stage_owner FROM director_assignments WHERE status NOT IN ('deployed','blocked') AND created_at>unixepoch()-?",activeAssignmentSeconds);
  if(active.length){summary('Director: assignment '+active[0].id+' ('+active[0].kind+') is still at '+active[0].status+' with '+active[0].stage_owner+'.');process.exit(0);}
  const open=await github('/pulls?state=open&per_page=100');
- const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE status IN ('queued','running')")).map(r=>r.kind);
+ // Legacy work that holds a live lease or has a PR stays with the legacy path.
+ // A legacy task that is only queued (no lease, no PR) is handed to the director.
+ const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE (status='running' AND lease_until>unixepoch()) OR (status IN ('queued','running') AND pr IS NOT NULL)")).map(r=>r.kind);
  const tried=(await query('SELECT kind FROM director_assignments WHERE base_sha=?',base)).map(r=>r.kind);
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  const plan=planAssignment({opportunities:discoverDashboardOpportunities({base,read:show}),charter:show('docs/operating-charter.md'),base,openKinds});
  if(!plan){summary('Director: no authorized task at '+base+'.');process.exit(0);}
  await query('INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id) VALUES (?,?,?,?,?,?,?,?,?)',
   plan.id,plan.kind,base,plan.branch,JSON.stringify(plan.roles),JSON.stringify({opportunity:plan.opportunity.id}),'assigned',assignmentRoles.research,run);
+ // Hand-off is recorded on the legacy row; nothing is deleted.
+ const handed=await query("UPDATE engineering_model_tasks SET status='paused',reason=? WHERE kind=? AND status='queued' AND pr IS NULL RETURNING id",'handed_to_director:'+plan.id,plan.kind);
+ if(handed.length)summary('Director took over legacy task '+handed.map(r=>r.id).join(', ')+' (kept, marked paused).');
  writeFileSync(files.plan,JSON.stringify(plan));
  output('ready','true');output('id',plan.id);
  summary('Director assigned '+plan.kind+' ('+plan.id+') at '+base.slice(0,7)+': '+Object.entries(plan.roles).map(([k,v])=>k+'='+v).join(', '));

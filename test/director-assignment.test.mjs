@@ -78,4 +78,7 @@ test('the legacy queue stops intake and claims but logs the leases it still hold
  assert.ok(pause>0&&pause<script.indexOf('task=await discoverAndClaim(localCandidate)'),'the pause is checked before any discovery or claim');
  assert.match(script,/Legacy queue intake and claims paused; current work: /);
  assert.ok(!/DELETE FROM engineering_(model_tasks|queue|usage)/.test(script),'nothing is deleted');
+ const director=read('scripts/director-assignment.mjs');
+ assert.match(director,/SET status='paused',reason=\? WHERE kind=\? AND status='queued' AND pr IS NULL/,'a queued legacy task without a PR is handed over, not deleted');
+ assert.ok(!/DELETE FROM/.test(director));
 });

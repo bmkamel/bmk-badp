@@ -87,8 +87,15 @@ if(mode==='propose'){
   else{
    if(claim)activity.setTask(claim.gap);
    const sources=automated?[]:await fetchSources();
-   const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer,
-    fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
+   const guardedInfer=claim?async request=>{
+    const control=await statement('SELECT paused FROM engineering_control WHERE id=1');
+    if(control.results[0]?.paused!==0)throw Error('emergency_stop');
+    const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+    if(!claim.qualified.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
+    return infer(request);
+   }:infer;
+   const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer:guardedInfer,
+    fixedPlan:claim?.plan??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
    save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
   }
  }catch(error){

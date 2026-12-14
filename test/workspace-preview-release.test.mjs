@@ -72,6 +72,21 @@ test('a single plain CSS rule with a theme variable is in scope; anything else s
  assert.equal((await reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(rule),infer:approve})).decision,'approve');
  for(const bad of [rule.replace('var(--accent)','var(--accent) url(x)'),rule.replace('var(--accent)','expression(alert(1))'),rule+' #send { display: none; }','#allow-ai { background: url(https://x) }'])
   await assert.rejects(reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(bad),infer:async()=>assert.fail('reached model')}),/review_scope/,bad);
+ for(const bad of ['#workspace-preview-frame { position: fixed; }','#allow-ai { opacity: 0; }','#send { display: none; }','#allow-ai { z-index: 9999; }'])
+  await assert.rejects(reviewWorkspacePreview({...context,changedPaths:['preview/chat-page.mjs'],patch:diff(bad),infer:async()=>assert.fail('reached model')}),/review_scope/,bad);
+});
+
+test('a reviewer answer is exactly one verdict; anything else holds, and a large diff is held for a person',async()=>{
+ const {reviewerVerdict,reviewerRoutes,reviewerPatchLimit}=await import('../src/workspace-preview-release.mjs');
+ assert.equal(reviewerVerdict('{"verdict":"approve"}'),'{"verdict":"approve"}');
+ assert.equal(reviewerVerdict('```json\n{"verdict":"reject","reason":"adds a URL"}\n```'),'{"verdict":"reject"}');
+ for(const bad of ['I would return {"verdict":"approve"} only if safe; so {"verdict":"reject"}','{"verdict":"approve","note":"x"}','[{"verdict":"approve"}]','{"verdict":"maybe"}',''])
+  assert.throws(()=>reviewerVerdict(bad),/director_verdict/,bad);
+ const gemma=reviewerRoutes.find(r=>r.provider==='workers-ai');
+ await assert.rejects(reviewWorkspacePreview({...context,patch:'x'.repeat(reviewerPatchLimit+1),reviewer:gemma,implementer:'cerebras',infer:async()=>assert.fail('reached model')}),/review_scope/);
+ const script=(await import('node:fs')).readFileSync(new URL('../scripts/workspace-preview-api-director.mjs',import.meta.url),'utf8');
+ assert.match(script,/if\(answered\|\|/,'any answered verdict is final');
+ assert.match(script,/merge-base/);
 });
 
 test('the gate job runs the reviewer from the base revision with model keys only',async()=>{

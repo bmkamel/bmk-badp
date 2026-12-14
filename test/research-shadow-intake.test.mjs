@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome,qaRepairFeedback} from '../scripts/research-shadow-intake.mjs';
-import {proposeCandidate,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,preflightPrepared,implementPrepared,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
 const qualified=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
@@ -84,7 +84,10 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  assert.match(lane,/BADP_RESEARCH_LANE: \$\{\{ inputs.lane \}\}/);
  assert.match(lane,/agent-proposal-\$\{\{ inputs.lane \}\}-\$\{\{ github.run_attempt \}\}/);
  assert.match(lane,/pattern: agent-\*-\$\{\{ inputs.lane \}\}-\$\{\{ github.run_attempt \}\}/);
- assert.match(lane,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
+ assert.match(lane,/preflight:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
+ assert.match(lane,/implement:\n    needs: \[propose, preflight\]/);
+ assert.match(lane,/verify:\n    needs: implement\n    if: needs.implement.outputs.ready == 'true'/);
+ assert.match(lane,/BADP_PREPARE_ONLY: 'true'/);
  assert.match(lane,/permissions:\n  contents: read/);
  assert.doesNotMatch(lane,/contents: write|pull-requests: write|actions: write|local-model-server/);
  assert.match(lane,/unshare --net/);
@@ -214,4 +217,30 @@ test('QA rejection can retry on the same base with explicit feedback and a three
   assert.equal(await claimResearchShadow(statement,{...args,run:'23'}),null);
   assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);
  }finally{db.close();}
+});
+
+test('preparation never invokes the implementer; implementation needs exact successful preflight evidence',async()=>{
+ const plan={id:'fixture-change',title:'Fixture change',objective:'Change greeting',allowedPaths:['preview/greeting.mjs'],acceptance:['Greeting changes'],risk:'low',searchTerms:['Hello']};
+ const pick={planner:'product-owner',testAuthor:'unit-test-specialist',implementer:'frontend-engineer',reviewer:'company-director',verifiers:['quality-lead','scope-reviewer'],advisors:[]};
+ const calls=[];
+ const infer=async({agent})=>{
+  calls.push(agent.id);
+  const value=agent.id==='test-author'?{path:'test/agent-fixture-change.test.mjs',content:"import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {greet} from '../preview/greeting.mjs';\ntest('greet',()=>assert.equal(greet(),'Hi'));"}:
+   {patches:[{path:'preview/greeting.mjs',find:"'Hello'",replace:"'Hi'"}],rationale:'Update greeting'};
+  return {content:JSON.stringify(value),provider:'fixture',model:'fixture'};
+ };
+ const common={base,editableFiles:plan.allowedPaths,readFile:()=>"export const greet=()=> 'Hello';",infer,squad:()=>pick};
+ const prepared=await proposeCandidate({...common,fixedPlan:plan,prepareOnly:true});
+ assert.equal(prepared.mode,'shadow-prepared');
+ assert.deepEqual(calls,['test-author']);
+ const preflight={ready:true,reason:'ready',base,testDigest:prepared.test.digest,preparedDigest:sha256(JSON.stringify(prepared))};
+ for(const tampered of [{...preflight,ready:false},{...preflight,base:'b'.repeat(40)},{...preflight,testDigest:'0'.repeat(64)},{...preflight,preparedDigest:'0'.repeat(64)}]){
+  await assert.rejects(()=>implementPrepared({...common,prepared,preflight:tampered}),/preflight_not_ready/);
+ }
+ assert.deepEqual(calls,['test-author']);
+ const result=await implementPrepared({...common,prepared,preflight});
+ assert.equal(result.mode,'shadow');
+ assert.equal(result.test.digest,prepared.test.digest);
+ assert.equal(result.published,false);
+ assert.deepEqual(calls,['test-author','implementer']);
 });

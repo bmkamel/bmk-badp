@@ -1,3 +1,4 @@
+import {routineRequest} from './office-disposition.mjs';
 import {officeRoster} from './office-roster.mjs';
 import {leadership} from '../src/company-leadership.mjs';
 import {roleProfiles} from './office-roles.mjs';
@@ -24,7 +25,13 @@ const urlLink = v => {
 const unique = list => list.filter((x, i) => x && list.findIndex(y => y?.url === x.url) === i);
 
 // Task state -> accountable owner and next action. "you" means the project owner.
-function ownership(source, status, reason, paused) {
+function ownership(source, status, reason, paused, command) {
+ if(status==='historical')return ['company-director',L('Current release satisfies this contract. Original attempt retained for audit.','الإصدار الحالي يحقق شروط المهمة. المحاولة الأصلية محفوظة للمراجعة.')];
+ if(status==='transferred')return ['company-director',L('Follow the director assignment','تابع التكليف لدى المدير العام')];
+ if(source==='intake' && routineRequest(command)){
+  if(status==='needs_scope')return ['company-director',L('Review at the next director cycle','يراجعه المدير العام في الدورة التالية')];
+  if(status==='inspected')return ['company-director',L('Reviewed in the linked cycle. No permission changed.','تمت المراجعة في الدورة المرتبطة دون تغيير الصلاحيات.')];
+ }
  if (source === 'intake') {
   if (status === 'needs_scope') return ['you', L('Add scope to this request so the product owner can write a contract', 'حدّد نطاق هذا الطلب ليكتب مالك المنتج عقده')];
   if (status === 'paused') return ['you', L('Resume the request when ready', 'استأنف الطلب عندما تكون جاهزاً')];
@@ -48,9 +55,9 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
  ].filter(t => text(t.id, 64) && text(t.status, 20));
  return rows.map(t => {
-  const [fallback, next] = ownership(t.source, t.status, t.reason, paused);
+  const [fallback, next] = ownership(t.source, t.status, t.reason, paused,t.command);
   const owner = t.status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
-  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence)]);
+  const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun)]);
   return Object.freeze({id: text(t.id, 64), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
  }).sort((a, b) => b.requestedAt - a.requestedAt);
@@ -82,7 +89,7 @@ export function officeState({qualifiedRows = [], activity = [], paused = false, 
  const qualification = qualificationOf(qualifiedRows);
  const verified = qualification.size > 0;
 const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified'}));
- const open = assignments.filter(a => !['verified', 'inspected'].includes(a.status));
+ const open = assignments.filter(a => !['verified', 'inspected', 'historical', 'transferred'].includes(a.status));
  const colleagues = officeRoster.map(role => {
   const profile = roleProfiles.find(p => p.id === role.id);
   const last = feed.find(a => a.role_id === role.id) ?? null;

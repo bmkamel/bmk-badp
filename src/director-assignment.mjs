@@ -5,6 +5,16 @@ import {roleActivation} from './role-activation.mjs';
 import {requiresCompanyDirector} from './company-release-manager.mjs';
 import {requireLeadershipDecision} from './company-leadership.mjs';
 import {competitiveKind} from './competitive-learning.mjs';
+import {rankRoutes} from '../preview/route-ranking.mjs';
+import {officeEvidenceKind} from './office-evidence-contract.mjs';
+
+// Match production routing without reading provider credentials or reserving quota.
+// The implementation stage still performs the authoritative atomic reservation.
+export function directorCapacityAvailable(kind,routing={}){
+ if(kind===officeEvidenceKind)return true;
+ return rankRoutes(['cerebras','openrouter-free','groq','workers-ai'].map(id=>[id]),{...routing,kind}).length>0;
+}
+
 
 // Direct self-development. The BADP director assigns one bounded task per run
 // from current repository evidence, without the legacy engineering queue.

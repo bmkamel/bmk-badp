@@ -1,3 +1,4 @@
+import {exactIndentationRepair} from './upstream-edit-refinement.mjs';
 import {skillFor} from '../preview/team-skills.mjs';
 import {freeRoutes} from './free-route-rotation.mjs';
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
@@ -38,6 +39,30 @@ export async function askAgent(infer,agent,user,validate){
 }
 const ask=(infer,agentOrId,user,validate)=>askAgent(infer,typeof agentOrId==='string'?freeAgents[agentOrId]:agentOrId,user,validate);
 
+// Refine edits against the actual current source, not truncated prompt excerpts.
+// Inspired by GPT Engineer's _improve_loop and salvage_correct_hunks
+// (gpt_engineer/core/default/steps.py, blob 6b46263424550f75f2faca0ca58e03c9c897e3d3).
+// BADP keeps the original immutable snapshot and uses the stricter exact gate.
+export function refineImplementation(value,contract,files){
+ const checked=validateImplementation(value,contract);
+ const patches=[];
+ let current={...files};
+ for(const patch of checked.patches){
+  const source=current[patch.path];
+  let canonical=patch;
+  if(typeof source==='string'&&!source.includes(patch.find)){
+   const repair=exactIndentationRepair(source,patch.find,patch.replace);
+   if(repair)canonical={path:patch.path,...repair};
+  }
+  current=applyCandidatePatches(contract,current,[canonical]);
+  patches.push(canonical);
+ }
+ const result=applyCandidatePatches(contract,files,patches);
+ if(contract.allowedPaths.every(path=>result[path]===files[path]))throw Error('candidate_no_effect');
+ return {...checked,patches};
+}
+
+
 // The squad decides who implements and which advisors (at most two) comment
 // first. Roles come from the activation registry; the defaults are the core five.
 export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null,repairFeedback=null,prepareOnly=false}={}){
@@ -70,7 +95,7 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  if(prepareOnly)return Object.freeze({mode:'shadow-prepared',base,research,contract:{...contract,searchTerms},
   test:{path:test.value.path,content:test.value.content,digest:test.value.digest},squad:pick,stages,advice,published:false});
  const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
- const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateImplementation(v,contract));
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>refineImplementation(v,contract,files));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
  applyCandidatePatches(contract,files,impl.value.patches);
  record(pick?.implementer??'implementer',impl,{patches:impl.value.patches.length});
@@ -98,7 +123,7 @@ export async function implementPrepared({prepared,preflight,base,editableFiles,r
  const implementer=pick.implementer==='frontend-engineer'?'implementer':agentFor(pick.implementer);
  const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,advice:prepared.advice,
   ...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>{
-  const value=validateImplementation(v,contract);applyCandidatePatches(contract,files,value.patches);return value;
+  return refineImplementation(v,contract,files);
  });
  return Object.freeze({mode:'shadow',base,research:prepared.research,contract:{...contract,searchTerms},test:locked,
   patches:impl.value.patches,rationale:impl.value.rationale,squad:pick,

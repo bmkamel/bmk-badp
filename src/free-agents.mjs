@@ -92,7 +92,10 @@ export function excerptContext(files,terms,{radius=6,budget=9000}={}){
   lines.forEach((line,i)=>{if(terms.some(t=>line.includes(t)))for(let j=Math.max(0,i-radius);j<=Math.min(lines.length-1,i+radius);j++)hits.add(j);});
   if(!hits.size)for(let j=0;j<Math.min(lines.length,radius*2);j++)hits.add(j);
   let block='';let last=-2;
-  for(const j of [...hits].sort((a,b)=>a-b)){block+=(j!==last+1?'\n...\n':'')+lines[j].slice(0,400)+'\n';last=j;}
+  for(const j of [...hits].sort((a,b)=>a-b)){// Never send silently truncated source as an editable anchor.
+   const line=lines[j];const piece=(j!==last+1?'\n...\n':'')+line+'\n';
+   if(Buffer.byteLength(block+piece)>Math.max(0,budget-used-Buffer.byteLength('--- '+path+' ---'))){last=-2;continue;}
+   block+=piece;last=j;}
   const entry='--- '+path+' ---'+block;
   if(used+Buffer.byteLength(entry)>budget)break;
   out.push(entry);used+=Buffer.byteLength(entry);

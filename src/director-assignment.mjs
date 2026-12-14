@@ -22,6 +22,8 @@ export const assignmentRoles=Object.freeze({
 export const assignmentStatuses=Object.freeze(['assigned','implemented','qa_passed','pr_open','merged','deployed','blocked']);
 // An assignment that is neither finished nor older than this holds the director.
 export const activeAssignmentSeconds=3*3600;
+// Verified releases per hour that may start the next cycle directly.
+export const nextCycleHourlyCap=3;
 
 export function assertDistinctRoster(roles=assignmentRoles){
  const ids=Object.values(roles);

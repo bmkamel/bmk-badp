@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCycleHourlyCap} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -152,11 +152,16 @@ if(stage==='assign'){
   qaDigest:process.env.QA_DIGEST,run:runUrl,deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
  await advance(plan.id,'deployed',assignmentRoles.release,{evidence:JSON.stringify(evidence)});
  summary('Deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified at https://badp-r1-preview.bmkamel.workers.dev/api/health');
- // A deploy dispatched by the workflow token starts no workflow_run, so the
- // director starts its own next cycle. It queues behind this run (no cancel) and
- // idles when no authorized task is left, so the chain ends by itself.
- await github('/actions/workflows/director-assignments.yml/dispatches','POST',{ref:'main'});
- summary('Next director cycle dispatched.');
+ // The deploy above was dispatched by the workflow token, which may not start
+ // the workflow_run trigger, so the director queues its own next cycle. A second
+ // pending run collapses into one (same concurrency group); the assign job still
+ // honours BADP_ENGINEERING_PAUSED and idles when no authorized task is left.
+ // At most nextCycleHourlyCap releases per hour chain directly; the cron picks up after.
+ try{
+  const recent=(await query("SELECT COUNT(*) AS n FROM director_assignments WHERE status='deployed' AND updated_at>unixepoch()-3600"))[0]?.n??0;
+  if(recent>=nextCycleHourlyCap)summary('Next cycle left to the schedule: '+recent+' releases in the last hour.');
+  else{await github('/actions/workflows/director-assignments.yml/dispatches','POST',{ref:'main'});summary('Next director cycle dispatched.');}
+ }catch(error){summary('Next cycle not dispatched ('+String(error?.message??error).slice(0,120)+'); the schedule will start it.');}
 }else if(stage==='block'){
  if(!existsSync(files.plan))process.exit(0);
  const plan=load(files.plan);

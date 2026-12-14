@@ -57,7 +57,7 @@ const d1={prepare:sql=>({bind:(...params)=>({run:async()=>{
  return {meta:data.result[0].meta};}})})};
 async function dashboardRouting(){
  const [clock]=await query('SELECT unixepoch() AS now');
- return {now:Number(clock.now),history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
+ return {now:Number(clock.now),...(stage==='assign'?{configured:[['cerebras','CEREBRAS_CONFIGURED'],['openrouter-free','OPENROUTER_CONFIGURED'],['groq','GROQ_CONFIGURED'],['workers-ai','WORKERS_AI_CONFIGURED']].filter(([,key])=>process.env[key]==='true').map(([id])=>id)}:{}),history:await query("SELECT * FROM director_routes WHERE kind LIKE 'dashboard-%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256"),
   budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
 }
 const advance=(id,status,owner,fields={})=>{
@@ -162,7 +162,7 @@ if(stage==='assign'){
   const [used]=await query("SELECT count(*) AS n FROM director_assignments WHERE created_at>=CAST(unixepoch()/86400 AS INTEGER)*86400 AND json_extract(research,'$.localProfile') IS NOT NULL");
   if(profile&&Number(used?.n)===0){
    plan={...plan,localProfile:profile};
-   summary('Director: explicitly enabled local fallback selected; maximum one local attempt per UTC day.');
+   summary('Director: automatic or explicitly selected local fallback; maximum one local attempt per UTC day.');
   }else{
   await outcome('research-only');
   summary('Director: provider capacity deferred; no assignment or implementation. Existing schedule will re-evaluate capacity.');

@@ -1,0 +1,58 @@
+import {randomUUID,createHash} from 'node:crypto';
+import {eligibleDashboardTasks,dashboardTaskContract} from './dashboard-task-engineering.mjs';
+import {authorizeDashboardTask,validateDashboardAuthorization} from './engineering-authorization.mjs';
+import {roleActivation} from './role-activation.mjs';
+
+// Direct self-development. The BADP director assigns one bounded task per run
+// from current repository evidence, without the legacy engineering queue.
+// Each stage has its own owner from the existing roster, runs in its own job,
+// and one task has one branch. The director never implements or approves.
+export const assignmentRoles=Object.freeze({
+ director:'company-director',
+ research:'public-researcher',
+ implementation:'frontend-engineer',
+ qa:'quality-lead',
+ review:'scope-reviewer',
+ release:'release-verifier',
+});
+export const assignmentStatuses=Object.freeze(['assigned','implemented','qa_passed','pr_open','merged','deployed','blocked']);
+// An assignment that is neither finished nor older than this holds the director.
+export const activeAssignmentSeconds=3*3600;
+
+export function assertDistinctRoster(roles=assignmentRoles){
+ const ids=Object.values(roles);
+ if(new Set(ids).size!==ids.length)throw Error('roles_not_distinct');
+ for(const id of ids)if(!roleActivation.some(r=>r.id===id))throw Error('unknown_role:'+id);
+ return true;
+}
+
+// The director picks the highest-priority authorized task that has no open PR.
+export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID()}={}){
+ assertDistinctRoster();
+ if(!/^[a-f0-9]{40}$/.test(base??'')||!/^[a-f0-9-]{36}$/.test(id))throw Error('invalid_assignment_input');
+ for(const opportunity of eligibleDashboardTasks(opportunities)){
+  if(opportunity.base!==base||openKinds.includes(opportunity.kind))continue;
+  const authorization=authorizeDashboardTask({kind:opportunity.kind,opportunity,charter});
+  if(!authorization)continue;
+  return Object.freeze({id,kind:opportunity.kind,base,branch:'badp/engineering-'+id,roles:assignmentRoles,
+   allowedFiles:[...dashboardTaskContract(opportunity.kind).files],opportunity,authorization});
+ }
+ return null;
+}
+
+// Research re-derives the permit from the charter at the same base; a stale or
+// tampered plan stops here, before any provider is called.
+export function researchAssignment(plan,{charter,base}={}){
+ if(!plan||plan.base!==base||!validateDashboardAuthorization({kind:plan.kind,opportunity:plan.opportunity,authorization:plan.authorization,charter,base}))throw Error('assignment_authorization_invalid');
+ return Object.freeze({opportunity:{title:plan.opportunity.title,requirement:plan.opportunity.requirement,evidence:plan.opportunity.evidence},
+  policy:{path:plan.authorization.policyPath,sha256:plan.authorization.policySha256,rule:plan.authorization.ruleId},
+  goal:dashboardTaskContract(plan.kind).goal,base});
+}
+
+// QA accepts only the planned files, exactly as the trusted materializer produced them.
+export function checkCandidate(candidate,plan){
+ if(!candidate||candidate.id!==plan.id||candidate.kind!==plan.kind||candidate.base!==plan.base)throw Error('candidate_mismatch');
+ const files=Object.keys(candidate.files??{}).sort();
+ if(JSON.stringify(files)!==JSON.stringify([...plan.allowedFiles].sort()))throw Error('candidate_paths_outside_assignment');
+ return createHash('sha256').update(JSON.stringify(files.map(f=>[f,candidate.files[f]]))).digest('hex');
+}

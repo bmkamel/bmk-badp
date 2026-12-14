@@ -217,6 +217,16 @@ if (mode === 'prepare') {
     console.log('Engineering claims paused by owner');
     process.exit(0);
   }
+  // Legacy intake and claims are paused in favour of direct director assignments.
+  // Record the leases still held, so running work can finish or be handed off.
+  if (JSON.parse(readFileSync(new URL('../config/legacy-queue.json',import.meta.url),'utf8')).intake==='paused') {
+    const leases=[
+      ...await query("SELECT id,kind,status,run_id,lease_until,pr FROM engineering_queue WHERE status='running'"),
+      ...await query("SELECT id,kind,status,run_id,lease_until,pr,attempts FROM engineering_model_tasks WHERE status IN ('running','queued')"),
+    ];
+    console.log('Legacy queue intake and claims paused; current work: '+JSON.stringify(leases));
+    process.exit(0);
+  }
   const localFile=process.env.RUNNER_TEMP+'/native-open-weight.json';
   let localCandidate;
   if(process.env.BADP_NATIVE_LOCAL_READY==='true'){

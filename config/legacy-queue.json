@@ -1,0 +1,5 @@
+{
+ "note": "The legacy engineering queue no longer takes new intake or claims. Direct director assignments (.github/workflows/director-assignments.yml) replace it. Running work keeps its lease and can still publish or recover. Tasks, audit records and PR links are kept. Set intake to open to resume.",
+ "intake": "paused",
+ "since": "2026-12-14"
+}

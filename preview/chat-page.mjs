@@ -30,6 +30,8 @@ function client() {
     daily_limit: t('Daily task limit reached. Try again tomorrow.', 'بلغت الحد اليومي للمهام. حاول مجددًا غدًا.'),
     invalid_attachment: t('Attach a TXT, MD, CSV or JSON file up to 4 KB.', 'أرفق ملف TXT أو MD أو CSV أو JSON بحجم لا يتجاوز 4 كيلوبايت.'),
     invalid_state: t('The task has changed. Check its latest status.', 'تغيّرت حالة المهمة. اطّلع على حالتها الحالية.'),
+    unsupported_edit: t('Name the new title in quotes, for example: Change the title to "Cairo Bakery".', 'اكتب العنوان الجديد بين علامتي تنصيص، مثلًا: غيّر العنوان إلى «مخبز القاهرة».'),
+    invalid_base: t('Only a version that is ready for review can be edited.', 'يمكن تعديل النسخة الجاهزة للمراجعة فقط.'),
     engineering_attachment: t('Remove the attachment to inspect the repository. Attachments are supported in chat requests.', 'أزل المرفق لإجراء فحص المستودع. تدعم طلبات المحادثة إرفاق الملفات.'),
   };
   async function api(path, options) {
@@ -171,9 +173,16 @@ function client() {
       prompt.className = 'message';
       article.append(prompt);
       if (task.attachment_name) article.append(node('small', task.attachment_name));
+      if (task.versionOf) {
+        const base = tasks.find(other => other.id === task.versionOf);
+        const lineage = node('small', t('New version of: ', 'نسخة جديدة من: ') + (base ? base.prompt : t('an earlier task', 'مهمة سابقة')));
+        lineage.dir = 'auto';
+        lineage.className = 'version-of';
+        article.append(lineage);
+      }
       const category = {design:t('Design','تصميم'),report:t('Report','تقرير'),
         code:t('Programming draft','مسودة برمجية'),general:t('General request','طلب عام')}[task.kind];
-      const status = [category, labels[task.state] ?? task.state].filter(Boolean).join(' · ');
+      const status = [task.versionOf ? t('Edited version', 'نسخة معدّلة') : category, labels[task.state] ?? task.state].filter(Boolean).join(' · ');
       const phase = task.state === 'running' && labels[task.stage] ? ' · '+labels[task.stage] : '';
       article.append(node('p', status+phase));
       const actions = node('div');
@@ -399,6 +408,23 @@ function client() {
     } catch (err) { show(err); }
     finally { $('send').disabled = false; }
   };
+  $('workspace-edit-form').onsubmit = async event => {
+    event.preventDefault();
+    const input = $('workspace-edit-input');
+    const status = $('workspace-edit-status');
+    status.textContent = '';
+    if (!activePreviewId || !input.value.trim()) return;
+    $('workspace-edit-send').disabled = true;
+    try {
+      const payload = {id: crypto.randomUUID(), prompt: input.value, editOf: activePreviewId};
+      await api('', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+      input.value = '';
+      status.textContent = t('New version created. The original is unchanged.', 'اتعملت نسخة جديدة. النسخة الأصلية زي ما هي.');
+      await refresh();
+    } catch (err) {
+      status.textContent = names[err.message] ?? t('The edit could not be saved. Try again.', 'تعذّر حفظ التعديل. حاول مجددًا.');
+    } finally { $('workspace-edit-send').disabled = false; }
+  };
   refresh().catch(show);
   const loadEngineering=()=>{
     refreshEngineering().then(()=>{
@@ -486,6 +512,10 @@ textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 .preview-stage{display:grid;min-width:0;justify-items:center;background:var(--raised);border-radius:12px}
 #workspace-preview[data-size=phone] #workspace-preview-frame{max-width:392px}
 #workspace-preview[data-size=tablet] #workspace-preview-frame{max-width:642px}
+#workspace-edit-form{display:grid;gap:.4rem;margin-block-start:var(--gutter)}#workspace-edit-form label{font-weight:700}
+.edit-row{display:flex;flex-wrap:wrap;gap:8px}.edit-row input{flex:1 1 220px;min-width:0;min-height:44px}.edit-row button{min-height:44px}
+.hint{margin:0;color:var(--muted);font-size:.9rem}
+.version-of{display:block;color:var(--muted);overflow-wrap:anywhere}
 #workspace-preview-width{margin-block:0 .6rem;font-size:.82rem;color:var(--muted)}
 .activity-heading{margin-block:var(--gutter) .6rem}
 article{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:14px 16px;margin-block-end:10px}
@@ -538,7 +568,12 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 <button type="button" data-size="fit" aria-controls="workspace-preview-frame" aria-pressed="true">${t('Fit to space','ملء المساحة')}</button></div>
 <button type="button" id="workspace-preview-refresh">${t('Reload preview','إعادة تحميل المعاينة')}</button></div>
 <p id="workspace-preview-width" dir="auto"></p>
-<div class="preview-stage"><iframe id="workspace-preview-frame" title="${t('Generated task preview','المعاينة الناتجة عن المهمة')}" sandbox="" referrerpolicy="no-referrer"></iframe></div></section>
+<div class="preview-stage"><iframe id="workspace-preview-frame" title="${t('Generated task preview','المعاينة الناتجة عن المهمة')}" sandbox="" referrerpolicy="no-referrer"></iframe></div>
+<form id="workspace-edit-form" class="edit-form"><label for="workspace-edit-input">${t('Edit this version','تعديل هذه النسخة')}</label>
+<p id="workspace-edit-hint" class="hint">${t('Change one visible element. Example: Change the title to "Cairo Bakery". A new version is saved and this one stays unchanged.','غيّر عنصرًا ظاهرًا واحدًا. مثال: غيّر العنوان إلى «مخبز القاهرة». هتتحفظ نسخة جديدة والنسخة دي هتفضل زي ما هي.')}</p>
+<div class="edit-row"><input id="workspace-edit-input" name="edit" dir="auto" maxlength="200" required aria-describedby="workspace-edit-hint workspace-edit-status">
+<button id="workspace-edit-send" type="submit">${t('Save as new version','حفظ كنسخة جديدة')}</button></div>
+<p id="workspace-edit-status" role="status" dir="auto"></p></form></section>
 <h2 class="activity-heading" id="activity-heading">${t('Conversation and results','المحادثة والنتائج')}</h2>
 <section id="history" aria-labelledby="activity-heading"></section>
 <p id="empty" class="empty-state">${t('New requests and their previews will appear here.','الطلبات الجديدة ونتايج المعاينة هتظهر هنا.')}</p></section>

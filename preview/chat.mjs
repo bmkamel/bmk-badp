@@ -2,12 +2,33 @@ import {createDevelopmentRunner} from '../src/development-runner.mjs';
 import {d1RunStore} from '../src/d1-run-store.mjs';
 import {createStaticSandboxExecutor} from '../src/static-sandbox.mjs';
 
-import {renderResult,taskKind} from './chat-result.mjs';
+import {renderResult,taskKind,html as escapeHtml} from './chat-result.mjs';
 
 const projectId = 'badp-chat';
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const encoder = new TextEncoder();
 const statement = (db, sql, ...params) => db.prepare(sql).bind(...params);
+// A version is an edit of an earlier task's preview. Its link lives in the existing
+// attachment_text column with attachment_name NULL; user attachments always carry
+// a name, so the two never collide and no schema change is needed.
+export function versionLink(task) {
+  if (!task || task.attachment_name !== null || typeof task.attachment_text !== 'string') return null;
+  try {
+    const link = JSON.parse(task.attachment_text);
+    return uuid.test(link?.versionOf ?? '') && typeof link.heading === 'string' ? link : null;
+  } catch { return null; }
+}
+// The bounded editor changes exactly one visible element: the page title.
+export function parseEdit(prompt) {
+  const match = /(?:\b(?:title|heading)\b|العنوان)[^"“«]{0,40}["“«]([^"”»]{1,80})["”»]/iu.exec(prompt);
+  const heading = match?.[1].trim();
+  return heading ? {heading} : null;
+}
+const replaceHeading = (html, heading) => {
+  const start = html.indexOf('<h1>'), end = html.indexOf('</h1>', start);
+  if (start < 0 || end < 0) throw Error('edit_target_missing');
+  return html.slice(0, start + 4) + escapeHtml(heading) + html.slice(end);
+};
 const internal = (db, owner, id) => statement(db, 'SELECT * FROM chat_tasks WHERE owner=? AND id=?', owner, id).first();
 
 export async function boundedJson(request) {
@@ -84,7 +105,18 @@ async function execute(env, owner, id) {
       await store.renewLease(...args);
     }};
     const kind = taskKind(current.prompt);
+    const link = versionLink(current);
     const generator = {async generate({phase}) {
+      if (link && phase === 'plan') return {plan: {goal: current.prompt, steps: [
+        {id: 'inspect', kind: 'inspect', description: 'Load the version being edited', dependsOn: []},
+        {id: 'test', kind: 'test', description: 'Validate offline static markup', dependsOn: ['inspect']},
+        {id: 'preview', kind: 'preview', description: 'Save the new version for review', dependsOn: ['test']},
+      ]}};
+      if (link) {
+        const base = await d1RunStore(db).latestArtifact(link.versionOf, projectId, 'preview');
+        if (typeof base?.html !== 'string') throw Error('edit_base_missing');
+        return {patches: [{path: 'app/index.html', content: replaceHeading(base.html, link.heading)}]};
+      }
       if (phase === 'plan') return {plan: {goal: current.prompt, steps: [
         {id: 'inspect', kind: 'inspect', description: 'Interpret the request and choose its permitted path', dependsOn: []},
         {id: 'test', kind: 'test', description: 'Validate offline static markup', dependsOn: ['inspect']},
@@ -134,12 +166,13 @@ export async function chatRoute(request, env, context, headers) {
   try {
     if (url.pathname === '/api/chat' && request.method === 'GET') {
       const {results} = await statement(db,
-        "SELECT id,prompt,attachment_name,state,created_at,updated_at FROM chat_tasks WHERE owner=? ORDER BY created_at DESC,rowid DESC LIMIT 30",
+        "SELECT id,prompt,attachment_name,attachment_text,state,created_at,updated_at FROM chat_tasks WHERE owner=? ORDER BY created_at DESC,rowid DESC LIMIT 30",
         owner).all();
       const store = d1RunStore(db);
       const latest = await Promise.all(results.map(async row => {
         const run = await store.getRun(row.id, projectId);
-        return {...row, kind: taskKind(row.prompt), stage: run?.stage ?? null};
+        const {attachment_text, ...visible} = row;
+        return {...visible, kind: taskKind(row.prompt), stage: run?.stage ?? null, versionOf: versionLink(row)?.versionOf ?? null};
       }));
       return reply({tasks: latest});
     }
@@ -147,9 +180,23 @@ export async function chatRoute(request, env, context, headers) {
       let payload;
       try { payload = await boundedJson(request); }
       catch (error) { return reply({error: 'invalid_input'}, error.message === 'input_too_large' ? 413 : 400); }
-      const {id, prompt, attachment, allowAi} = payload ?? {};
+      const {id, prompt, attachment, allowAi, editOf} = payload ?? {};
       if (!uuid.test(id ?? '') || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
         return reply({error: 'invalid_input'}, 400);
+      }
+      if (editOf !== undefined) {
+        const edit = parseEdit(prompt);
+        if (!uuid.test(editOf ?? '') || attachment || !edit) return reply({error: edit ? 'invalid_input' : 'unsupported_edit'}, 400);
+        const base = await internal(db, owner, editOf);
+        if (base?.state !== 'review' || !await d1RunStore(db).latestArtifact(editOf, projectId, 'preview')) return reply({error: 'invalid_base'}, 409);
+        await statement(db,
+          "INSERT OR IGNORE INTO chat_tasks(id,owner,prompt,attachment_name,attachment_text,allow_ai,state) SELECT ?,?,?,NULL,?,0,'queued' WHERE (SELECT count(*) FROM chat_tasks WHERE owner=? AND created_at/86400=unixepoch()/86400)<12",
+          id, owner, prompt.trim(), JSON.stringify({versionOf: editOf, heading: edit.heading}), owner).run();
+        const stored = await internal(db, owner, id);
+        if (!stored) return reply({error: 'daily_limit'}, 429);
+        if (versionLink(stored)?.versionOf !== editOf) return reply({error: 'invalid_input'}, 409);
+        await start(id);
+        return reply({id}, 202);
       }
       if (attachment && (typeof attachment.name !== 'string' || attachment.name.length > 120 ||
         !/\.(txt|md|json|csv)$/i.test(attachment.name) || typeof attachment.text !== 'string' ||
@@ -178,7 +225,7 @@ export async function chatRoute(request, env, context, headers) {
       }
       const run = await store.getRun(id, projectId);
       const test = await store.latestArtifact(id, projectId, 'test');
-      return reply({state: task.state, stage: run?.stage, checks: test?.checks ?? []});
+      return reply({state: task.state, stage: run?.stage, checks: test?.checks ?? [], versionOf: versionLink(task)?.versionOf ?? null});
     }
     if (request.method === 'POST' && (action === 'pause' || action === 'resume')) {
       const sql = action === 'pause'

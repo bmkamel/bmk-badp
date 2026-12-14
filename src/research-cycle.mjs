@@ -8,8 +8,20 @@ const sources={
  targets:'https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html',
  lovable:'https://docs.lovable.dev/llms.txt',
  github:'https://api.github.com/search/repositories?q=topic%3Aai-agents+archived%3Afalse+is%3Apublic+stars%3A%3E500&sort=updated&per_page=5',
- replit:'https://docs.replit.com/llms.txt'
+ replit:'https://docs.replit.com/llms.txt',
+ codex:'https://learn.chatgpt.com/docs/llms.txt',
+ openhands:'https://docs.openhands.dev/llms.txt',
+ opencode:'https://opencode.ai/docs/'
 };
+// Agent references are evidence only: normalize to reviewed topic names.
+const agentTopics={
+ sandbox:/\bsandbox(?:ing|ed|es)?\b/i,
+ 'multi-agent':/\bmulti[ -]agent\b|\bsubagents?\b/i,
+ 'code-review':/\bcode[ -]review\b/i,
+ mcp:/\bMCP\b|\bModel Context Protocol\b/i,
+ observability:/\bobservability\b|\btelemetry\b/i
+};
+const agentSources=new Set(['codex','openhands','opencode']);
 export async function discoverSources(fetcher=fetch){
  return Promise.all(Object.entries(sources).map(async([name,url])=>{
   const ref={name,url,publisher:new URL(url).hostname,at:new Date().toISOString()};
@@ -30,7 +42,10 @@ export async function discoverSources(fetcher=fetch){
      .map(x=>({repo:x.full_name,url:'https://github.com/'+x.full_name,updated:/^\d{4}-\d\d-\d\dT/.test(x.updated_at)?x.updated_at.slice(0,20):null,license:/^[\w.-]{1,32}$/.test(x.license?.spdx_id??'')?x.license.spdx_id:'unknown',
       topics:['sandbox','observability','code-review','multi-agent','mcp'].filter(t=>x.topics?.includes(t))}));
    }else if(name==='targets')result.enhanced=/44 by 44 CSS pixels/i.test(raw.replace(/<[^>]+>/g,'').replace(/\s+/g,' '));
-   else result.features=['version history','visual edits','browser testing','security scan','custom domains','design system'].filter(t=>raw.toLowerCase().includes(t));
+   else if(agentSources.has(name)){
+    const plain=raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<[^>]+>/g,' ');
+    result.features=Object.entries(agentTopics).filter(([,pattern])=>pattern.test(plain)).map(([topic])=>topic);
+   }else result.features=['version history','visual edits','browser testing','security scan','custom domains','design system'].filter(t=>raw.toLowerCase().includes(t));
    return result;
   }catch{return {...ref,unavailable:true};}
  }));

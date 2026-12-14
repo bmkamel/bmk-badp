@@ -11,7 +11,7 @@ import {competitiveKind} from './competitive-learning.mjs';
 // Each stage has its own owner from the existing roster, runs in its own job,
 // and one task has one branch. The director never implements or approves.
 export const assignmentRoles=Object.freeze({
- director:'company-director',
+ director:'product-owner',
  research:'public-researcher',
  implementation:'frontend-engineer',
  qa:'quality-lead',
@@ -46,7 +46,8 @@ export const directKind=kind=>kind!==competitiveKind&&!requiresCompanyDirector(k
 // open PRs, legacy work still in progress, and kinds already tried at this base.
 export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID()}={}){
  assertDistinctRoster();
- requireLeadershipDecision(assignmentRoles.director,'select-authorized-work');
+ requireLeadershipDecision(assignmentRoles.director,'prioritize-intake');
+ requireLeadershipDecision(assignmentRoles.director,'approve-department-work');
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^[a-f0-9-]{36}$/.test(id))throw Error('invalid_assignment_input');
  for(const opportunity of eligibleDashboardTasks(opportunities)){
   if(opportunity.base!==base||openKinds.includes(opportunity.kind)||!directKind(opportunity.kind))continue;

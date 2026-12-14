@@ -222,6 +222,30 @@
    "run": "49235305040",
    "qualifiedAt": "2026-12-14",
    "execution": "model"
+  },
+  "design-systems-specialist": {
+   "wave": 2,
+   "run": "49262059986",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "backend-engineer": {
+   "wave": 4,
+   "run": "49262055328",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "integration-engineer": {
+   "wave": 4,
+   "run": "49262055328",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "platform-engineer": {
+   "wave": 4,
+   "run": "49262055328",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
   }
  }
 }

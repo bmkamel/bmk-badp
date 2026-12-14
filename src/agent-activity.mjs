@@ -69,7 +69,7 @@ export function createActivityRecorder({db, runId = null, onError = () => {}} = 
   async recordQualification(results, qualified) {
    for (const r of results ?? []) {
     if (!known.has(r?.role)) continue;
-    if (r.passed && !qualified.includes(r.role)) await note({role: r.role, phase: 'qualify', state: 'needs_owner', summary: 'Passed qualification; add to BADP_QUALIFIED_ROLES to admit'});
+    if (r.passed && !qualified.includes(r.role)) await note({role: r.role, phase: 'qualify', state: 'needs_owner', summary: 'Passed qualification; record evidence in the reviewed ledger to admit'});
     else await note({role: r.role, phase: 'qualify', state: r.passed ? 'done' : 'failed', summary: r.passed ? 'Qualified' : clip(r.error ?? r.check ?? 'Qualification check failed', 120)});
    }
   },

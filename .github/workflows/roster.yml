@@ -1,0 +1,29 @@
+name: BADP roster reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['config/qualified-roles.json', 'src/role-activation.mjs', 'src/company-roster.mjs', 'scripts/roster.mjs', 'scripts/reconcile-roles.mjs', '.github/workflows/roster.yml']
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: badp-roster
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/reconcile-roles.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

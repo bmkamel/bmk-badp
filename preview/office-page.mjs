@@ -26,7 +26,7 @@ function client() {
   const statusLabel = {running:t('Running','يعمل الآن'), waiting:t('Waiting on you','ينتظرك'), blocked:t('Blocked','متعثر'), assigned:t('Assigned','مكلّف'),
     completed:t('Completed','مكتمل'), available:t('Available','متاح'), needs_qualification:t('Needs qualification','يحتاج تأهيلاً'), not_verified:t('Not verified','غير متحقق')};
   const taskStatus = {queued:t('Queued','في الانتظار'), running:t('Running','قيد التنفيذ'), blocked:t('Blocked','متعثرة'), paused:t('Paused','متوقفة'),
-    verified:t('Shipped','تم شحنها'), needs_scope:t('Needs scope','تحتاج نطاقاً'), inspected:t('Inspected','تم فحصها')};
+    verified:t('Verified','تم التحقق'), needs_scope:t('Needs scope','تحتاج نطاقاً'), inspected:t('Inspected','تم فحصها')};
   const qualLabel = {qualified:t('Qualified','مؤهَّل'), not_qualified:t('Not qualified yet','غير مؤهل بعد'), not_verified:t('Not verified: no qualification record','غير متحقق: لا يوجد سجل تأهيل')};
   const phaseLabel = {qualify:t('qualification','التأهيل'), research:t('research','البحث'), plan:t('planning','التخطيط'), advise:t('advice','المشورة'),
     test:t('locked test','الاختبار المقفل'), implement:t('implementation','التنفيذ'), verify:t('verification','التحقق'), review:t('review','المراجعة')};
@@ -90,7 +90,17 @@ function client() {
     $('office-unverified').hidden = st.qualificationVerified;
   }
 
-  function renderTeam() {
+  // Re-rendering replaces buttons; keep keyboard focus on the same control.
+  function keepFocus(draw) {
+    const a = document.activeElement;
+    const rowId = a?.closest?.('.row')?.dataset.id;
+    const chip = a?.classList?.contains('chipbtn') ? [a.parentElement.id, [...a.parentElement.children].indexOf(a)] : null;
+    draw();
+    if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
+    else if (chip) $(chip[0])?.children[chip[1]]?.focus();
+  }
+  function renderTeam() { keepFocus(drawTeam); }
+  function drawTeam() {
     const filters = $('team-filters');
     filters.replaceChildren();
     for (const f of ['all', ...order]) {
@@ -131,7 +141,8 @@ function client() {
     }
   }
 
-  function renderAssignments() {
+  function renderAssignments() { keepFocus(drawAssignments); }
+  function drawAssignments() {
     const filters = $('task-filters');
     filters.replaceChildren();
     const sets = {open:openSet, you:a => a.owner === 'you', blocked:a => a.status === 'blocked', shipped:a => a.shipped, all:() => true};
@@ -149,7 +160,7 @@ function client() {
     for (const a of rows) {
       const li = el('li', 'task');
       const top = el('div', 'task-top');
-      top.append(el('b', null, a.title), el('span', 'pill t-' + a.status, taskStatus[a.status] ?? a.status));
+      top.append(el('b', null, a.title), el('span', 'pill t-' + a.status, a.shipped ? t('Shipped','تم شحنها') : taskStatus[a.status] ?? a.status));
       li.append(top);
       const owner = el('p', 'owner');
       owner.append(el('span', 'muted', t('Accountable owner: ','المسؤول: ')));
@@ -270,6 +281,7 @@ function client() {
     selected = id;
     renderTeam(); renderDetail();
     if (!wide.matches) $('detail-close').focus();
+    else document.querySelector('.row[data-id="' + CSS.escape(id) + '"]')?.focus();
   }
   $('detail-close').addEventListener('click', () => {
     const id = selected; selected = null; renderTeam(); renderDetail();
@@ -370,7 +382,7 @@ nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav a{display:inline-
 .feed li.f-running{border-color:var(--run)}.feed li.f-needs_owner{border-color:var(--wait)}.feed li.f-failed{border-color:var(--bad)}.feed small{color:var(--muted)}
 .quota{display:grid;gap:8px;font-size:.8rem}.quota li{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
 .bar{grid-column:1/-1;height:6px;border-radius:9px;background:var(--raised);overflow:hidden}.bar span{display:block;height:100%;background:var(--accent)}.bar.full span{background:var(--wait)}
-#detail{display:none}
+#detail{display:none}.layout:not(.with-detail) #detail{display:none!important}
 #detail.open{display:block;position:fixed;inset:auto 0 0 0;z-index:40;max-height:86vh;overflow:auto;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:12px 16px 24px;box-shadow:0 -12px 40px #0007}
 .detail-head{display:flex;gap:12px;align-items:center}.detail-head h2{margin:0;font-size:1.1rem}.detail-head p{margin:2px 0 4px}
 .box{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--raised)}.box h3{margin:0 0 4px;font-size:.85rem;color:var(--muted)}.box p{margin:0 0 4px}

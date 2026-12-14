@@ -14,9 +14,14 @@ export async function officeRoute(request, env, headers) {
   all('SELECT role_id,qualified FROM agent_roles'),
   all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 200'),
   first('SELECT paused FROM engineering_control WHERE id=1'),
-  all('SELECT id,command,status,run_id,requested_at FROM engineering_intake WHERE owner=? ORDER BY requested_at DESC LIMIT 15', owner),
+  // Every open item is included so owner-action counts stay exact; closed history is capped.
+  all(`SELECT id,command,status,run_id,requested_at FROM engineering_intake WHERE owner=? AND (status<>'inspected' OR id IN
+   (SELECT id FROM engineering_intake WHERE owner=? AND status='inspected' ORDER BY requested_at DESC LIMIT 10)) ORDER BY requested_at DESC LIMIT 200`, owner, owner),
   all(`SELECT * FROM (SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason FROM engineering_queue WHERE owner=?
-   UNION ALL SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,reason FROM engineering_model_tasks WHERE owner=?) ORDER BY requested_at DESC LIMIT 40`, owner, owner),
+   UNION ALL SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,reason FROM engineering_model_tasks WHERE owner=?) AS t
+   WHERE status<>'verified' OR id IN (SELECT id FROM (SELECT id,requested_at FROM engineering_queue WHERE owner=? AND status='verified'
+    UNION ALL SELECT id,requested_at FROM engineering_model_tasks WHERE owner=? AND status='verified') ORDER BY requested_at DESC LIMIT 20)
+   ORDER BY requested_at DESC LIMIT 300`, owner, owner, owner, owner),
   all('SELECT provider,model,requests,tokens FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)'),
  ]);
  return reply(officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,

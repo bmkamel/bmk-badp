@@ -56,7 +56,7 @@ test('running only from a fresh activity row, linked to its task and run; stale 
 });
 
 test('completed roles link to their evidence; waiting roles name what they wait for',()=>{
- const s=officeState({qualifiedRows:all,caps,now,activity:[
+ const s=officeState({qualifiedRows:all.map(r=>r.role_id==='technical-writer'?{...r,qualified:0}:r),caps,now,activity:[
   {id:3,role_id:'company-director',run_id:'222',phase:'review',state:'done',summary:'Approved in shadow',started_at:now-300,ended_at:now-290},
   {id:2,role_id:'technical-writer',run_id:'8',phase:'qualify',state:'needs_owner',summary:'Passed qualification',started_at:now-400,ended_at:now-400},
  ]});
@@ -117,4 +117,31 @@ test('control room page: team and assignment boards, bilingual, private, no exte
  assert.match(ar,/لوحة التكليفات/u);assert.match(en,/Assignments/u);
  assert.doesNotMatch(ar+officeScript,/<(img|link|iframe)\b|src="https?:/u);
  assert.doesNotMatch(officeScript,/innerHTML/u);
+});
+
+test('review fixes: ownership beats missing qualification, old rows expire, pause moves the next action to you',()=>{
+ const tasks=[{id:'a',kind:'language-names',status:'blocked',reason:'attempts_exhausted',requested_at:now},{id:'b',kind:'theme-actions',status:'queued',requested_at:now}];
+ const unverified=officeState({caps,now,tasks});
+ assert.equal(by(unverified,'maintenance-engineer').status,'blocked');
+ assert.equal(unverified.stats.blocked,1);
+ const old=officeState({qualifiedRows:all,caps,now,activity:[{id:1,role_id:'public-researcher',run_id:'9',phase:'research',state:'running',started_at:now-3*24*3600}]});
+ assert.equal(by(old,'public-researcher').status,'available','a run stale for days is history, not a blocker');
+ const admitted=officeState({qualifiedRows:all,caps,now,activity:[{id:1,role_id:'tool-evaluator',run_id:'8',phase:'qualify',state:'needs_owner',started_at:now-60,ended_at:now-60}]});
+ assert.equal(by(admitted,'tool-evaluator').status,'available','an admitted role no longer waits on you');
+ const paused=officeState({qualifiedRows:all,caps,now,tasks,paused:true});
+ assert.equal(paused.assignments.find(a=>a.id==='b').owner,'you');
+ const inspected=officeState({qualifiedRows:all,caps,now,intake:[{id:'i',command:'x',status:'inspected',requested_at:now}]});
+ assert.equal(by(inspected,'product-owner').status,'available');
+});
+
+test('office API keeps every open item beyond the history caps',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql'])sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
+ const ins=sql.prepare("INSERT INTO engineering_intake(id,owner,command,status,requested_at) VALUES (?,?,?,?,?)");
+ for(let i=0;i<4;i++)ins.run('old'+i,'1','x','needs_scope',100+i);
+ for(let i=0;i<20;i++)ins.run('new'+i,'1','x','inspected',1000+i);
+ const db={prepare(q){return {bind(...a){return {all:async()=>({results:sql.prepare(q).all(...a)}),first:async()=>sql.prepare(q).get(...a)??null};}};}};
+ const body=await (await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1'},{})).json();
+ assert.equal(body.stats.waitingOnYou,4);
+ assert.equal(body.assignments.filter(a=>a.status==='inspected').length,10);
 });

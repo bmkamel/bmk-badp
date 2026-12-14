@@ -95,6 +95,8 @@ test('office page and API stay private, local and bilingual',async()=>{
  assert.match(ar,/dir="rtl"/u);
  assert.match(ar,/غرفة تحكم BADP/u);
  assert.match(ar,/<script src="\/dashboard\/office\.js"><\/script>/u);
+ const urls=(ar+officeScript).match(/https?:\/\/[^\s'"`)]+/gu)??[];
+ assert.ok(urls.every(u=>u==='http://www.w3.org/2000/svg'),'no external URLs: '+urls.join(' '));
  assert.doesNotMatch(officeScript,/innerHTML/u,'text is set with textContent only');
  assert.match(officePage('en'),/dir="ltr"/u);
 });

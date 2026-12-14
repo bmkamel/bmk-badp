@@ -23,13 +23,14 @@ const urlLink = v => {
 const unique = list => list.filter((x, i) => x && list.findIndex(y => y?.url === x.url) === i);
 
 // Task state -> accountable owner and next action. "you" means the project owner.
-function ownership(source, status, reason) {
+function ownership(source, status, reason, paused) {
  if (source === 'intake') {
   if (status === 'needs_scope') return ['you', L('Add scope to this request so the product owner can write a contract', 'حدّد نطاق هذا الطلب ليكتب مالك المنتج عقده')];
   if (status === 'paused') return ['you', L('Resume the request when ready', 'استأنف الطلب عندما تكون جاهزاً')];
-  if (status === 'inspected') return ['product-owner', L('Inspection done; turn findings into a contract', 'اكتمل الفحص؛ حوّل النتائج إلى عقد')];
+  if (status === 'inspected') return ['product-owner', L('Inspection recorded; no action needed', 'سُجّل الفحص؛ لا إجراء مطلوب')];
   return ['product-owner', L('Inspect the request and write one low-risk contract', 'افحص الطلب واكتب عقداً واحداً منخفض المخاطر')];
  }
+ if (paused && ['queued', 'running'].includes(status)) return ['you', L('Engineering is paused; resume it to continue', 'التشغيل الهندسي متوقف؛ استأنفه للمتابعة')];
  if (status === 'queued') return ['implementation-lead', L('Picked up by the next scheduled queue run', 'يلتقطها تشغيل القائمة المجدول التالي')];
  if (status === 'running') return ['frontend-engineer', L('Implementation in progress in the linked run', 'التنفيذ جارٍ في التشغيل المرتبط')];
  if (status === 'paused') return ['you', L('Resume the task from the dashboard', 'استأنف المهمة من لوحة التحكم')];
@@ -40,13 +41,13 @@ function ownership(source, status, reason) {
   : L('Diagnose the block' + (why ? ': ' + why : ''), 'شخّص سبب التعثر' + (why ? ': ' + why : ''))];
 }
 
-export function buildAssignments(tasks = [], intake = []) {
+export function buildAssignments(tasks = [], intake = [], {paused = false} = {}) {
  const rows = [
   ...(Array.isArray(tasks) ? tasks : []).map(t => ({...t, source: 'task', title: text(t.kind, 120)})),
   ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
  ].filter(t => text(t.id, 64) && text(t.status, 20));
  return rows.map(t => {
-  const [owner, next] = ownership(t.source, t.status, t.reason);
+  const [owner, next] = ownership(t.source, t.status, t.reason, paused);
   const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence)]);
   return Object.freeze({id: text(t.id, 64), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
@@ -78,7 +79,7 @@ export function officeState({qualifiedRows = [], activity = [], paused = false, 
  })).sort((a, b) => b.started_at - a.started_at || b.id - a.id);
  const qualification = qualificationOf(qualifiedRows);
  const verified = qualification.size > 0;
- const assignments = buildAssignments(tasks, intake).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified'}));
+const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified'}));
  const open = assignments.filter(a => !['verified', 'inspected'].includes(a.status));
  const colleagues = officeRoster.map(role => {
   const profile = roleProfiles.find(p => p.id === role.id);
@@ -86,14 +87,17 @@ export function officeState({qualifiedRows = [], activity = [], paused = false, 
   const q = qualification.get(role.id) ?? 'not_verified';
   const mine = open.filter(a => a.owner === role.id);
   const fresh = last && now - (last.ended_at ?? last.started_at) < recent;
+  // A qualification request clears once the role is admitted, and expires after a week.
+  const asking = last?.state === 'needs_owner' && !(last.phase === 'qualify' && q === 'qualified') && now - (last.ended_at ?? last.started_at) < 7 * 24 * 3600;
+  const blockedTask = mine.find(a => a.status === 'blocked');
   let status = 'available', current = null, evidence = null;
   if (last?.state === 'running' && now - last.started_at < staleAfter) { status = 'running'; current = {task: last.task, phase: last.phase, url: last.url}; }
-  else if (last?.state === 'needs_owner') { status = 'waiting'; current = {task: last.summary, phase: last.phase, url: last.url}; }
+  else if (asking) { status = 'waiting'; current = {task: last.summary, phase: last.phase, url: last.url}; }
+  else if (blockedTask) { status = 'blocked'; current = {task: blockedTask.title, assignment: blockedTask.id, url: blockedTask.evidence[0]?.url ?? null}; }
+  else if (mine.length) { status = 'assigned'; current = {task: mine[0].title, assignment: mine[0].id, url: mine[0].evidence[0]?.url ?? null}; }
   else if (q === 'not_verified') status = 'not_verified';
   else if (q === 'not_qualified') status = 'needs_qualification';
-  else if (last?.state === 'running' || (last?.state === 'failed' && fresh)) { status = 'blocked'; current = {task: last.state === 'running' ? 'stalled' : last.summary, phase: last.phase, url: last.url}; }
-  else if (mine.some(a => a.status === 'blocked')) { status = 'blocked'; const a = mine.find(x => x.status === 'blocked'); current = {task: a.title, assignment: a.id, url: a.evidence[0]?.url ?? null}; }
-  else if (mine.length) { status = 'assigned'; current = {task: mine[0].title, assignment: mine[0].id, url: mine[0].evidence[0]?.url ?? null}; }
+  else if ((last?.state === 'running' || last?.state === 'failed') && fresh) { status = 'blocked'; current = {task: last.state === 'running' ? 'stalled' : last.summary, phase: last.phase, url: last.url}; }
   else if (last?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: last.summary ?? last.task, url: last.url}; }
   const qualificationTask = q === 'qualified' ? null : L(`Run the free agent team workflow with qualify-wave ${role.wave}`, `شغّل مسار فريق الوكلاء بخيار qualify-wave ${role.wave}`);
   return Object.freeze({id: role.id, team: role.team, wave: role.wave, execution: role.execution, title: role.title, titleAr: role.titleAr,

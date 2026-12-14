@@ -11,7 +11,17 @@ cleanup() {
 trap cleanup EXIT
 disk=$(df -PB1 "$work" | awk 'NR == 2 {print $4}')
 memory=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+# Automatic mode selects the largest admitted local profile that fits before
+# downloading anything. Only the separately authorized director task uses it.
+if [[ "$profile" == auto && "${2:-}" == --director-local-proposal ]]; then
+  if node "$repo/scripts/open-weight-cpu-manifest.mjs" qwen-coder-7b "$disk" "$memory" >/dev/null 2>&1; then
+    profile=qwen-coder-7b
+  else
+    profile=qwen-coder-1.5b
+  fi
+fi
 config=$(node "$repo/scripts/open-weight-cpu-manifest.mjs" "$profile" "$disk" "$memory")
+echo "Selected pinned CPU profile: $profile"
 mapfile -t model <<< "$config"
 cd "$work"
 curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 \

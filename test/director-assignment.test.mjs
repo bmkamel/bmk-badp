@@ -51,7 +51,10 @@ const secrets=text=>[...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort(
 test('each stage runs with only the access it needs (verified on the actual workflow)',()=>{
  assert.match(workflow,/\npermissions: \{\}\n/,'nothing is granted by default');
  assert.ok(!/admin|write-all|permissions: write/.test(workflow),'no blanket permission');
- assert.deepEqual([...new Set(secrets(job('assign')))],['CLOUDFLARE_API_TOKEN'],'the pace and assign steps share the one D1 token');
+ assert.deepEqual([...new Set(secrets(job('assign')))],['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
+ for(const line of job('assign').split('\n').filter(l=>/secrets\.(?:CEREBRAS|GROQ|OPENROUTER|CLOUDFLARE_WORKERS_AI)/.test(l))){
+  assert.match(line,/_CONFIGURED:.*secrets\.[A-Z_]+ != ''/,'only boolean presence reaches the assignment stage');
+ }
  assert.deepEqual(secrets(job('research')),['CLOUDFLARE_API_TOKEN']);
  assert.deepEqual(secrets(job('implement')),['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
  assert.deepEqual(secrets(job('qa')),[],'QA gets no secrets');
@@ -159,6 +162,9 @@ test('director defers exhausted providers before claiming, but preserves reviewe
  assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now}),true);
  assert.equal(directorCapacityAvailable(kind,{budgets,now:now+86400}),false,'supplied budgets always represent the current database day');
  assert.equal(directorCapacityAvailable(kind,{budgets:[],now:now+86400}),true);
+ assert.equal(directorCapacityAvailable(kind,{budgets:[],now,configured:[]}),false);
+ assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now,configured:['groq']}),false);
+ assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now,configured:['cerebras']}),true);
  const history=providers.map(provider=>({provider,recorded:now,outcome:'rate_limited'}));
  assert.equal(directorCapacityAvailable(kind,{history,now}),false);
  assert.equal(directorCapacityAvailable(kind,{history,now:now+901}),true);

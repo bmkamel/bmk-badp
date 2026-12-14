@@ -12,7 +12,8 @@ import {officeEvidenceKind} from './office-evidence-contract.mjs';
 // The implementation stage still performs the authoritative atomic reservation.
 export function directorCapacityAvailable(kind,routing={}){
  if(kind===officeEvidenceKind)return true;
- return rankRoutes(['cerebras','openrouter-free','groq','workers-ai'].map(id=>[id]),{...routing,kind}).length>0;
+ const routes=['cerebras','openrouter-free','groq','workers-ai'].filter(id=>routing.configured===undefined||routing.configured.includes(id));
+ return rankRoutes(routes.map(id=>[id]),{...routing,kind}).length>0;
 }
 
 

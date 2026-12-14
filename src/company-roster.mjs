@@ -1,6 +1,6 @@
 const records = [
  ['company-director','governance','Company director','Review checked release candidates, approve or hold, and hand approved scoped work to the native publisher.','release-approval,product-governance,acceptance','release-check'],
- ['staffing-scout','people-ops','Staffing scout','Assemble a minimal specialist squad and require isolated qualification.','staffing,team-design,qualification','plan'],
+ ['staffing-scout','people-ops','HR manager','Resolve capability gaps, define specialist roles and qualification criteria, and assemble bounded squads.','staffing,team-design,qualification','plan'],
  ['capacity-planner','people-ops','Capacity planner','Allocate qualified staff within approved capacity and cost limits.','capacity,staffing','plan'],
  ['skills-assessor','people-ops','Skills assessor','Verify fixture evidence before a specialist is eligible.','qualification,tool-evaluation','verify'],
  ['public-researcher','research','Public research analyst','Find primary public sources and record citations and their limits.','public-research,evidence','observe'],

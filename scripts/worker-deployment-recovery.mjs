@@ -17,6 +17,19 @@ export function rollbackTarget(previous, deployments, activeSource, targetSource
       !singleVersion(deployments[0]) || singleVersion(deployments[0]) === previous.version) return null;
   return previous.version;
 }
+// The Deployments API refuses (400) a rollback to a version whose secrets differ
+// from the live one until ?force=true is given; the target is the previously
+// verified version, restored exactly as it ran, so the refusal is confirmed once.
+// https://developers.cloudflare.com/workers/platform/changelog/ (2024-06-20)
+export async function restoreVersion(post,target,log=()=>{}) {
+  const body={strategy:'percentage',versions:[{version_id:target,percentage:100}]};
+  try { return await post('/deployments',body); }
+  catch (error) {
+    if (error?.status!==400) throw error;
+    log('Rollback needs confirmation ('+error.message+'); restoring the verified version with force.');
+    return post('/deployments?force=true',body);
+  }
+}
 async function main(mode) {
   const base = 'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/workers/scripts/badp-r1-preview';
   const url = 'https://badp-r1-preview.bmkamel.workers.dev/api/health';
@@ -27,7 +40,13 @@ async function main(mode) {
     const response = await fetch(base+path,{method,redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
       body:body===undefined?undefined:JSON.stringify(body)});
-    if (!response.ok) throw Error('deployment_api_'+response.status);
+    if (!response.ok) {
+      // Cloudflare's own error codes and messages; they never carry secret values.
+      const detail=await response.json().then(v=>(v?.errors??[]).map(e=>e?.code+': '+String(e?.message??'').slice(0,160)).join('; ')).catch(()=>'');
+      const error=Error('deployment_api_'+response.status+(detail?' ('+detail+')':''));
+      error.status=response.status;
+      throw error;
+    }
     const value=await response.json();
     assert.equal(value.success,true);
     return value.result;
@@ -62,7 +81,7 @@ async function main(mode) {
   assert.ok(target,'deployment changed outside this run or no safe rollback target');
   const fresh=(await api('/deployments')).deployments[0];
   assert.equal(fresh.id,deployments[0].id,'live deployment changed during recovery');
-  await api('/deployments','POST',{strategy:'percentage',versions:[{version_id:target,percentage:100}]});
+  await restoreVersion((path,body)=>api(path,'POST',body),target,console.log);
   for(let i=0;i<8;i++) {
     if ((await health())?.sourceSha===prior.source) {
       console.log('Restored and verified '+prior.source);

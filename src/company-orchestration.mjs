@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {requireLeadershipDecision} from './company-leadership.mjs';
 import {companyRoster} from './company-roster.mjs';
 
 const validId=v=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,47}$/u.test(v);
@@ -30,7 +31,7 @@ function role(id){
 export function assembleSpecialtySquad({requestId,specialty,revision,activeSquads=0,idleSlots=3}={}){
  if(!validId(requestId)||!validId(specialty)||!sha(revision)||!Number.isSafeInteger(activeSquads)||activeSquads<0||
    !Number.isSafeInteger(idleSlots)||idleSlots<0||idleSlots>companyPolicy.maximumParallel)throw Error('invalid_staffing_request');
- const owner=role('staffing-scout').id;
+ const owner=requireLeadershipDecision(role('staffing-scout').id,'open-specialist-candidate');
  const permanent=companyRoster.find(member=>member.capabilities.includes(specialty));
  if(permanent)return {status:'covered-by-roster',owner,specialty,assignedRole:permanent.id,spawned:false};
  if(activeSquads>=companyPolicy.maximumSandboxSquads||idleSlots<1)return {status:'capacity-deferred',owner,specialty,spawned:false};

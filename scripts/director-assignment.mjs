@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {generateDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
-import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCycleHourlyCap} from '../src/director-assignment.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,activeAssignmentSeconds,nextCycleHourlyCap,rerunAfterCapacityFailure} from '../src/director-assignment.mjs';
 import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
@@ -33,6 +33,11 @@ async function request(url,token,method='GET',body){
  if(!r.ok)throw Error('api_'+method+'_'+r.status);
  return r.status===204?null:r.json();
 }
+const githubText=async endpoint=>{
+ const r=await fetch('https://api.github.com/repos/'+repository+endpoint,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN},signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error('api_GET_'+r.status);
+ return r.text();
+};
 const github=(endpoint,method,body,token=process.env.GH_TOKEN)=>request('https://api.github.com/repos/'+repository+endpoint,token,method,body);
 async function query(sql,...params){
  const data=await request('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',process.env.CF_TOKEN,'POST',{sql,params});
@@ -130,8 +135,31 @@ if(stage==='assign'){
  summary('Release ('+assignmentRoles.release+'): opened PR #'+pr.number);
  const runs=sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100');
  await waitForPullRequestWorkflow({commitSha:commit.sha,repository,branch:plan.branch,workflowRunsForCommit:runs,maxAttempts:60,interval:10000,pause:delay});
- if(plan.allowedFiles.some(p=>previewRuntimePaths.includes(p)))await waitForPullRequestWorkflow({commitSha:commit.sha,repository,branch:plan.branch,maxAttempts:60,interval:15000,
-  workflow:trustedPullRequestWorkflows.workspacePreview,workflowRunsForCommit:runs,jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),pause:delay});
+ const workspace=trustedPullRequestWorkflows.workspacePreview;
+ const director=()=>waitForPullRequestWorkflow({commitSha:commit.sha,repository,branch:plan.branch,maxAttempts:60,interval:15000,
+  workflow:workspace,workflowRunsForCommit:runs,jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),pause:delay});
+ if(plan.allowedFiles.some(p=>previewRuntimePaths.includes(p)))try{await director();}catch(error){
+  if(error?.message!=='required_check_failed')throw error;
+  // Same trust filter as the gate: this repository's own pull_request run.
+  const trusted=r=>r?.name===workspace.name&&r.path===workspace.path&&r.event==='pull_request'&&r.head_sha===commit.sha&&r.head_branch===plan.branch&&
+   r.repository?.full_name===repository&&r.head_repository?.full_name===repository&&Number.isSafeInteger(r.id)&&r.id>0;
+  const latest=async()=>((await runs(commit.sha)).workflow_runs??[]).filter(trusted).sort((a,b)=>a.id-b.id).at(-1);
+  let retried=false,run;
+  try{
+   run=await latest();
+   retried=!!run&&await rerunAfterCapacityFailure({run,jobs:(await github('/actions/runs/'+run.id+'/attempts/1/jobs')).jobs,
+    jobLog:id=>githubText('/actions/jobs/'+id+'/logs'),
+    // A 201 with an empty body fails to parse as JSON; that alone means accepted.
+    rerun:()=>github('/actions/runs/'+run.id+'/rerun-failed-jobs','POST').catch(e=>{if(!(e instanceof SyntaxError))throw e;})});
+  }catch(probe){summary('Capacity rerun not possible: '+String(probe?.message??probe).slice(0,120));throw error;}
+  if(!retried)throw error;
+  summary('Workspace director stopped for runner capacity before reviewing; rerunning it once on the same head.');
+  // Wait until GitHub shows the new attempt, so the gate never reads the old verdict.
+  let started=false;
+  for(let i=0;i<30&&!started;i++){await delay(10000);started=((await latest())?.run_attempt??1)>1;}
+  if(!started)throw error;
+  await director();
+ }
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'base changed during review');
  const record=await github('/pulls/'+pr.number);
  assert.equal(record.head.sha,commit.sha,'PR head changed during review');

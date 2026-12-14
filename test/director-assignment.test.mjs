@@ -64,7 +64,7 @@ test('each stage runs with only the access it needs (verified on the actual work
 test('release waits for BADP CI and the independent workspace director on the exact head, then verifies the deployed sha',()=>{
  const script=read('scripts/director-assignment.mjs');
  assert.match(script,/waitForPullRequestWorkflow\(\{commitSha:commit\.sha/);
- assert.match(script,/workflow:trustedPullRequestWorkflows\.workspacePreview/);
+ assert.match(script,/const workspace=trustedPullRequestWorkflows\.workspacePreview;/);assert.match(script,/workflow:workspace,/);
  assert.match(script,/merge_method:'squash'/);
  assert.match(script,/health\?\.sourceSha===merged/);
  assert.match(workflow,/workflows: \['BADP Preview Deploy'\]/,'recurs after each deploy');
@@ -89,4 +89,28 @@ test('the legacy queue stops intake and claims but logs the leases it still hold
  assert.match(director,/SET status='paused',reason=\? WHERE kind=\? AND pr IS NULL AND \(status='queued' OR \(status='running' AND lease_until<=unixepoch\(\)\)\)/,'a queued legacy task without a PR is handed over, not deleted');
  assert.ok(!/DELETE FROM/.test(director));
  assert.ok(director.indexOf("SET status='paused'")<director.indexOf('INSERT INTO director_assignments'),'hand-off happens before the assignment is recorded');
+});
+
+test('the release reruns the workspace director once only when its runner lacked capacity',async()=>{
+ const {rerunAfterCapacityFailure}=await import('../src/director-assignment.mjs');
+ const run={id:7,run_attempt:1,conclusion:'failure'};
+ const jobs=[{id:1,name:'independent-qa',conclusion:'success'},{id:2,name:'director-approval',conclusion:'failure'}];
+ const capacity='2026-12-14T10:20:01.0Z   REVIEW_PR: 219\n2026-12-14T10:20:01.0Z ##[endgroup]\n2026-12-14T10:20:01.1Z insufficient_cpu_runner_capacity\n2026-12-14T10:20:01.2Z ##[error]Process completed with exit code 1.';
+ let reruns=0;const rerun=async()=>{reruns++;};
+ assert.equal(await rerunAfterCapacityFailure({run,jobs,jobLog:async id=>{assert.equal(id,2);return capacity;},rerun}),true);
+ assert.equal(reruns,1);
+ for(const [why,args] of [
+  ['a real rejection',{run,jobs,jobLog:async()=>'Director decision: reject (scope)'}],
+  ['a second attempt',{run:{...run,run_attempt:2},jobs,jobLog:async()=>capacity}],
+  ['independent QA failed too',{run,jobs:[{...jobs[0],conclusion:'failure'},jobs[1]],jobLog:async()=>capacity}],
+  ['no run',{run:undefined,jobs,jobLog:async()=>capacity}],
+  ['independent QA timed out',{run,jobs:[{...jobs[0],conclusion:'timed_out'},jobs[1]],jobLog:async()=>capacity}],
+  ['independent QA cancelled',{run,jobs:[{...jobs[0],conclusion:'cancelled'},jobs[1]],jobLog:async()=>capacity}],
+  ['the director was cancelled, not stopped',{run,jobs:[jobs[0],{...jobs[1],conclusion:'cancelled'}],jobLog:async()=>capacity}],
+  ['the token appears in model output',{run,jobs,jobLog:async()=>'##[endgroup]\nloading model\nreview: insufficient_cpu_runner_capacity\n##[error]Process completed with exit code 1.'}],
+ ])assert.equal(await rerunAfterCapacityFailure({...args,rerun}),false,why);
+ assert.equal(reruns,1,'nothing else reruns the gate');
+ const script=read('scripts/director-assignment.mjs');
+ assert.match(script,/if\(error\?\.message!=='required_check_failed'\)throw error;/);
+ assert.match(script,/if\(!retried\)throw error;/);
 });

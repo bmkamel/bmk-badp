@@ -1,18 +1,30 @@
 import {developmentSchemas} from './development-schemas.mjs';
 // Explicit zero-price router, no paid fallback. Requires trusted admission and
 // public-source approval. An API key is supplied only by the operator at runtime.
-export function createOpenRouterFreeTransport({apiKey,admission,publicSourceApproved=false,fetcher=fetch,onUsage}={}){
- if(typeof apiKey!=='string'||!apiKey.trim()||typeof admission?.reserve!=='function'||publicSourceApproved!==true)throw Error('cloud_not_authorized');
+export function createOpenRouterFreeTransport({apiKey,backupApiKey,admission,publicSourceApproved=false,fetcher=fetch,onUsage}={}){
+ const keys=[...new Set([apiKey,backupApiKey].filter(key=>typeof key==='string'&&key.trim()))];
+ if(!keys.length||typeof admission?.reserve!=='function'||publicSourceApproved!==true)throw Error('cloud_not_authorized');
  let busy=false;
+ let keyIndex=0;
  return async ({messages,jsonOutput=false,phase})=>{
   if(busy)throw Error('cloud_busy');
   if(!Array.isArray(messages)||messages.length!==2||messages[0]?.role!=='system'||messages[1]?.role!=='user'||messages.some(m=>typeof m.content!=='string')||Buffer.byteLength(JSON.stringify(messages))>100000)throw Error('invalid_messages');
   if(/-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:ghp_|github_pat_|sk-proj-|sk-or-v1-)[A-Za-z0-9_-]{16,}/.test(JSON.stringify(messages)))throw Error('possible_secret');
   busy=true;
   try{
+   const request=async key=>{
    const permit=await admission.reserve({providerId:'openrouter-free',phase:'patch',inputBytes:Buffer.byteLength(JSON.stringify(messages)),maxCompletionTokens:2048});
    if(permit?.allowed!==true)throw Error('cloud_quota_denied');
-   const r=await fetcher('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify({model:'openrouter/free',messages:messages.map(m=>({role:m.role,content:m.content})),max_tokens:2048,temperature:0,stream:false,...(jsonOutput===true?{response_format:(Object.hasOwn(developmentSchemas,phase)?{type:'json_schema',json_schema:{name:'badp_'+phase,strict:true,schema:developmentSchemas[phase]}}:{type:'json_object'})}:{}),provider:{max_price:{prompt:0,completion:0,request:0},data_collection:'deny',...(jsonOutput===true?{require_parameters:true}:{})}})});
+   return fetcher('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({model:'openrouter/free',messages:messages.map(m=>({role:m.role,content:m.content})),max_tokens:2048,temperature:0,stream:false,...(jsonOutput===true?{response_format:(Object.hasOwn(developmentSchemas,phase)?{type:'json_schema',json_schema:{name:'badp_'+phase,strict:true,schema:developmentSchemas[phase]}}:{type:'json_object'})}:{}),provider:{max_price:{prompt:0,completion:0,request:0},data_collection:'deny',...(jsonOutput===true?{require_parameters:true}:{})}})});
+   };
+   let r=await request(keys[keyIndex]);
+   // A second credential is for revoked/invalid credentials only. Every HTTP
+   // attempt reserves the same provider quota; never switch on 403/429 or cost.
+   if(r.status===401&&keyIndex===0&&keys.length===2){
+    await r.body?.cancel();
+    keyIndex=1;
+    r=await request(keys[keyIndex]);
+   }
    if(!r.ok){
     const code=r.status===401?'cloud_auth_rejected':r.status===403?'cloud_policy_rejected':r.status===429?'cloud_rate_limited':(r.status===400||r.status===422)?'cloud_request_rejected':r.status>=500?'cloud_upstream_unavailable':'cloud_http_unexpected';
     throw Error(code);

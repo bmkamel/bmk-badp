@@ -93,14 +93,14 @@ jobs:
     if: >-
       github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
       vars.BADP_ENGINEERING_PAUSED != 'true' &&
-      (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+      ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+       (vars.BADP_SHADOW_AUTO_ENABLED == 'true' && (github.event_name == 'schedule' ||
        (github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.path == '.github/workflows/director-assignments.yml' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_sha == github.sha))
+        github.event.workflow_run.head_sha == github.sha))))
     strategy:
       fail-fast: false
       max-parallel: 3

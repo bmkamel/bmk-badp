@@ -28,7 +28,7 @@ export function technicalCandidates(kind){
  const contract=dashboardTaskContract(kind);
  if(!contract||!directKind(kind))return [];
  const paths=contract.files;
- if(kind==='dashboard-office-release-evidence')return ['reliability-architect','integration-architect','solution-architect'];
+ if(['dashboard-office-release-evidence','dashboard-director-evidence-query'].includes(kind))return ['reliability-architect','integration-architect','solution-architect'];
  if(kind==='dashboard-retry-visibility')return ['reliability-architect','integration-architect','solution-architect'];
  if(paths.includes('preview/engineering.mjs'))return ['integration-architect','solution-architect'];
  if(paths.length===1&&paths[0]==='preview/chat-page.mjs')return ['design-systems-specialist','solution-architect'];

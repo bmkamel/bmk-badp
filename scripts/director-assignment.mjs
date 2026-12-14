@@ -1,3 +1,4 @@
+import {localDirectorProfile,acceptLocalDirector} from '../src/director-local-model.mjs';
 import {runBatch} from './team-batch.mjs';
 import {runQualificationWork} from './qualification-work.mjs';
 import {departmentReview} from './department-review.mjs';
@@ -147,7 +148,7 @@ if(stage==='assign'){
   if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
  const approved=opportunities.filter(o=>proposals.some(p=>p.gap===o.requirement&&p.decision==='approved'));
  const requested=requests.map(r=>approved.find(o=>o.requirement===r.requirement)).find(Boolean);
- const plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds,technicalCapacity}):null;
+ let plan=available?planAssignment({opportunities:requested?[requested]:approved,charter,base,openKinds,technicalCapacity}):null;
  if(!plan){
   const status=!available?'blocked':proposals.length?'research-only':'idle';
   await outcome(status);
@@ -157,9 +158,16 @@ if(stage==='assign'){
  // Keep research and baseline evidence, but never claim a model task when
  // every approved route is already excluded by the production ranker.
  if(!directorCapacityAvailable(plan.kind,await dashboardRouting())){
+  const profile=localDirectorProfile(plan.kind,process.env.LOCAL_PROFILE_REQUESTED);
+  const [used]=await query("SELECT count(*) AS n FROM director_assignments WHERE created_at>=CAST(unixepoch()/86400 AS INTEGER)*86400 AND json_extract(research,'$.localProfile') IS NOT NULL");
+  if(profile&&Number(used?.n)===0){
+   plan={...plan,localProfile:profile};
+   summary('Director: explicitly enabled local fallback selected; maximum one local attempt per UTC day.');
+  }else{
   await outcome('research-only');
   summary('Director: provider capacity deferred; no assignment or implementation. Existing schedule will re-evaluate capacity.');
   process.exit(0);
+  }
  }
  assert.equal((await github('/commits/main')).sha,base,'superseded during research');
  await assertOperating(plan);
@@ -170,10 +178,10 @@ if(stage==='assign'){
  const handed=await query("UPDATE engineering_model_tasks SET status='paused',reason=? WHERE kind=? AND pr IS NULL AND (status='queued' OR (status='running' AND lease_until<=unixepoch())) RETURNING id",'handed_to_director:'+plan.id,plan.kind);
  if(handed.length)summary('Director took over legacy task '+handed.map(r=>r.id).join(', ')+' (kept, marked paused).');
  await query('INSERT INTO director_assignments(id,kind,base_sha,branch,roles,research,status,stage_owner,run_id) VALUES (?,?,?,?,?,?,?,?,?)',
-  plan.id,plan.kind,base,plan.branch,JSON.stringify(plan.roles),JSON.stringify({opportunity:plan.opportunity.id}),'assigned',assignmentRoles.research,run);
+  plan.id,plan.kind,base,plan.branch,JSON.stringify(plan.roles),JSON.stringify({opportunity:plan.opportunity.id,localProfile:plan.localProfile??null}),'assigned',assignmentRoles.research,run);
  await linkRequests(query,plan);
  writeFileSync(files.plan,JSON.stringify(plan));
- output('ready','true');output('id',plan.id);
+ output('ready','true');output('id',plan.id);output('local_profile',plan.localProfile??'');
  summary('Director assigned '+plan.kind+' ('+plan.id+') at '+base.slice(0,7)+': '+Object.entries(plan.roles).map(([k,v])=>k+'='+v).join(', '));
 }else if(stage==='research'){
  const plan=load(files.plan);
@@ -181,7 +189,7 @@ if(stage==='assign'){
  const research=researchAssignment(plan,{charter:show('docs/operating-charter.md'),base});
  await activity(research.technical.actor,'plan',plan.kind,'Verified '+research.technical.paths.join(', '));
  writeFileSync(files.research,JSON.stringify(research));
- await advance(plan.id,'assigned',assignmentRoles.implementation,{research:JSON.stringify(research)});
+ await advance(plan.id,'assigned',assignmentRoles.implementation,{research:JSON.stringify({...research,localProfile:plan.localProfile??null})});
  summary('Research ('+assignmentRoles.research+'): '+research.opportunity.title+' under '+research.policy.path+' @ '+research.policy.sha256.slice(0,12));
 }else if(stage==='implement'){
  const plan=load(files.plan),research=load(files.research);
@@ -198,9 +206,10 @@ if(stage==='assign'){
    run,provider,plan.kind,status,elapsed,Number.isFinite(usage?.cost)?usage.cost:null);
  };
  await start(assignmentRoles.implementation,'implement',plan.kind);
- const generated=await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
+ const generated=plan.localProfile?acceptLocalDirector({packet:load(temp+'/director-local-proposal.json'),plan,run,attempt:process.env.GITHUB_RUN_ATTEMPT,source:sources[plan.allowedFiles[0]]}):await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
   apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN});
+ if(plan.localProfile)await record(generated.provider,'accepted',undefined);
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');
  if(!generated.result){
   await outcome('blocked');
@@ -248,7 +257,7 @@ if(stage==='assign'){
   '- Director: '+plan.roles.director+' selected '+plan.kind+' at '+base+'.',
   '- Research: '+plan.roles.research+': '+research.opportunity.title+' ('+research.opportunity.requirement+'); policy '+research.policy.path+' @ '+research.policy.sha256+'.',
   '- Technical authority: '+research.technical.actor+' verified the registered contract and allowed paths.',
-  '- Implementation: '+plan.roles.implementation+' via '+(candidate.provider==='BADP-reviewed-transform'?'reviewed deterministic transform ':'free route ')+candidate.provider+'; attempts: '+candidate.attempts.map(a=>a.provider+':'+a.outcome).join(' -> ')+'.',
+  '- Implementation: '+plan.roles.implementation+' via '+(candidate.provider==='BADP-reviewed-transform'?'reviewed deterministic transform ':candidate.provider.startsWith('llama-cpp-')?'local open-weight route ':'free route ')+candidate.provider+'; attempts: '+candidate.attempts.map(a=>a.provider+':'+a.outcome).join(' -> ')+'.',
   '- QA: '+plan.roles.qa+': sandbox check and full suite passed on digest '+process.env.QA_DIGEST+'.',
   '- Review: BADP CI and the independent workspace preview director must pass on this exact head.',
   '- Release: '+plan.roles.release+' merges only after both, then deploys and verifies the live sourceSha.'].join('\n');

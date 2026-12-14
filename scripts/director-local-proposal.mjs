@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {researchAssignment} from '../src/director-assignment.mjs';
+import {proposeLocalDirector,localDirectorProfile} from '../src/director-local-model.mjs';
+import {directorEvidencePath} from '../src/director-evidence-contract.mjs';
+
+const env=process.env,profile=process.argv[2],temp=env.RUNNER_TEMP;
+assert.equal(env.GITHUB_REPOSITORY,'bmkamel/bmk-badp');
+assert.equal(env.GITHUB_REF,'refs/heads/main');
+assert.ok(temp);
+const base=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:5000}).trim();
+assert.equal(base,env.GITHUB_SHA);
+const show=path=>execFileSync('git',['show',base+':'+path],{encoding:'utf8',timeout:5000,maxBuffer:400000});
+const plan=JSON.parse(readFileSync(temp+'/assignment.json','utf8'));
+const research=JSON.parse(readFileSync(temp+'/research.json','utf8'));
+assert.equal(plan.base,base);
+assert.equal(localDirectorProfile(plan.kind,profile),profile);
+assert.equal(plan.localProfile,profile);
+assert.deepEqual(research,researchAssignment(plan,{charter:show('docs/operating-charter.md'),base}));
+const packet=await proposeLocalDirector({plan,run:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,profile,source:show(directorEvidencePath)});
+writeFileSync(temp+'/director-local-proposal.json',JSON.stringify(packet),{flag:'wx'});
+console.log('Pinned local proposal validated for '+plan.kind+' on '+base+' using '+profile+'; independent QA still required.');

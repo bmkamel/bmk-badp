@@ -58,6 +58,8 @@ export async function finishResearchShadow(statement,{base,run,gap,outcome}){
  const state=outcome==='handoff_ready'?'done':'failed';
  const result=await statement(`UPDATE agent_activity SET state=?,summary=?,ended_at=unixepoch()
   WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND run_id=? AND state='running'
+  AND NOT EXISTS(SELECT 1 FROM agent_activity newer WHERE newer.role_id='company-director'
+   AND newer.phase='plan' AND newer.route=agent_activity.route AND newer.task=agent_activity.task AND newer.id>agent_activity.id)
   RETURNING id`,state,outcome,'shadow-'+base,gap,run);
  return result.results.length===1;
 }
@@ -76,6 +78,7 @@ export function createResearchHandoff({base,run,gap,proposal,evidence,review,dig
   typeof proposal.test?.content!=='string'||proposal.test.digest!==digest(proposal.test.content)||
   evidence.testDigest!==proposal.test.digest||
   !['accepted','baseFailed','candidatePassed','suitePassed','testUnchanged'].every(k=>evidence[k]===true)||
+  Object.keys(evidence.candidateDigests??{}).length!==plan.allowedPaths.length||
   !plan.allowedPaths.every(p=>/^[a-f0-9]{64}$/.test(evidence.candidateDigests?.[p]??''))||
   review?.verdict!=='approve'||review.modelReviewed!==true||review.eligibleForPublication!==true||review.published!==false)
   return null;

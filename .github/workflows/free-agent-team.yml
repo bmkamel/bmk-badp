@@ -103,9 +103,9 @@ jobs:
         github.event.workflow_run.head_sha == github.sha))
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        lane: [ui, office]
+        lane: [ui, office, release]
     uses: ./.github/workflows/free-agent-research-lane.yml
     with:
       lane: ${{ matrix.lane }}

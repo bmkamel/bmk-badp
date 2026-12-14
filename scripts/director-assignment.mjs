@@ -82,6 +82,9 @@ if(stage==='assign'){
  summary('Research ('+assignmentRoles.research+'): '+research.opportunity.title+' under '+research.policy.path+' @ '+research.policy.sha256.slice(0,12));
 }else if(stage==='implement'){
  const plan=load(files.plan),research=load(files.research);
+ const expected=researchAssignment(plan,{charter:show('docs/operating-charter.md'),base});
+ assert.deepEqual(research,expected,'implementation: technical mandate or research changed after authorization');
+ summary('Technical director ('+expected.technical.actor+'): verified delegated paths '+expected.technical.paths.join(', '));
  const sources=Object.fromEntries(plan.allowedFiles.map(p=>[p,show(p)]));
  const record=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
  const generated=await generateDashboardCandidate({kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,

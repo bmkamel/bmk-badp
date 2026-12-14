@@ -3,6 +3,7 @@ import {eligibleDashboardTasks,dashboardTaskContract} from './dashboard-task-eng
 import {authorizeDashboardTask,validateDashboardAuthorization} from './engineering-authorization.mjs';
 import {roleActivation} from './role-activation.mjs';
 import {requiresCompanyDirector} from './company-release-manager.mjs';
+import {requireLeadershipDecision} from './company-leadership.mjs';
 import {competitiveKind} from './competitive-learning.mjs';
 
 // Direct self-development. The BADP director assigns one bounded task per run
@@ -39,6 +40,7 @@ export const directKind=kind=>kind!==competitiveKind&&!requiresCompanyDirector(k
 // open PRs, legacy work still in progress, and kinds already tried at this base.
 export function planAssignment({opportunities,charter,base,openKinds=[],id=randomUUID()}={}){
  assertDistinctRoster();
+ requireLeadershipDecision(assignmentRoles.director,'select-authorized-work');
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^[a-f0-9-]{36}$/.test(id))throw Error('invalid_assignment_input');
  for(const opportunity of eligibleDashboardTasks(opportunities)){
   if(opportunity.base!==base||openKinds.includes(opportunity.kind)||!directKind(opportunity.kind))continue;
@@ -54,9 +56,20 @@ export function planAssignment({opportunities,charter,base,openKinds=[],id=rando
 // tampered plan stops here, before any provider is called.
 export function researchAssignment(plan,{charter,base}={}){
  if(!plan||plan.base!==base||!validateDashboardAuthorization({kind:plan.kind,opportunity:plan.opportunity,authorization:plan.authorization,charter,base}))throw Error('assignment_authorization_invalid');
- return Object.freeze({opportunity:{title:plan.opportunity.title,requirement:plan.opportunity.requirement,evidence:plan.opportunity.evidence},
+ for(const [stage,actor] of Object.entries(assignmentRoles))if(plan.roles?.[stage]!==actor)throw Error('assignment_role_mismatch');
+ const technical=technicalMandate(plan);
+ return Object.freeze({technical,opportunity:{title:plan.opportunity.title,requirement:plan.opportunity.requirement,evidence:plan.opportunity.evidence},
   policy:{path:plan.authorization.policyPath,sha256:plan.authorization.policySha256,rule:plan.authorization.ruleId},
   goal:dashboardTaskContract(plan.kind).goal,base});
+}
+
+// The technical director's bounded contract is checked by trusted code before a
+// provider is called, not taken from a model or a user-controlled role field.
+export function technicalMandate(plan) {
+ const actor=requireLeadershipDecision('solution-architect','set-technical-contract');
+ const paths=dashboardTaskContract(plan.kind)?.files;
+ if(!Array.isArray(paths)||!paths.length||JSON.stringify(plan.allowedFiles)!==JSON.stringify([...paths]))throw Error('technical_scope_mismatch');
+ return Object.freeze({actor,paths:[...paths]});
 }
 
 // QA accepts only the planned files, exactly as the trusted materializer produced them.

@@ -17,7 +17,8 @@ function database(last){
 // A D1-shaped adapter over node:sqlite, so the production code path runs unchanged.
 const d1=sql=>({prepare:q=>({bind:(...p)=>({run:async()=>({meta:sql.prepare(q).run(...p)})})})});
 const query=sql=>async(q,...p)=>{sql.prepare(q).run(...p);return [];};
-const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8');
+// The gap stays open in this fixture even after BADP ships the rule live.
+const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8').split('\n').filter(line=>!/^@media \(max-width: \d+px\) \{ #workspace-edit-send \{/.test(line)).join('\n');
 const rule='@media (max-width: 560px) { #workspace-edit-send { width: 100%; min-height: 48px; } }';
 const proposal=JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+rule}]});
 

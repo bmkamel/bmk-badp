@@ -4,8 +4,11 @@ import {readFileSync} from 'node:fs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {eligibleDashboardTasks,editSendAnchor,hasMobileEditSend,materializeDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
 
-const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8');
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+// A fixture base with the gap open: the live page may already carry the rule
+// once BADP has shipped it, and the tests must keep passing then.
+const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8').split('\n').filter(line=>!/^@media \(max-width: \d+px\) \{ #workspace-edit-send \{/.test(line)).join('\n');
+const live=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const read=path=>path==='preview/chat-page.mjs'?page:live(path);
 const base='c'.repeat(40);
 const rule='@media (max-width: 560px) { #workspace-edit-send { width: 100%; min-height: 48px; } }';
 

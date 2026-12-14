@@ -39,7 +39,7 @@ const ask=(infer,agentOrId,user,validate)=>askAgent(infer,typeof agentOrId==='st
 
 // The squad decides who implements and which advisors (at most two) comment
 // first. Roles come from the activation registry; the defaults are the core five.
-export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null}={}){
+export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null,fixedPlan=null}={}){
  assertIndependentAgents();
  if(!sha.test(base??'')||!Array.isArray(editableFiles)||!editableFiles.length||typeof readFile!=='function'||typeof infer!=='function')throw Error('invalid_pipeline_input');
  const stages=[];
@@ -51,7 +51,8 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
   research=r.value;record('researcher',r);
  }
  const inventory=editableFiles.map(path=>({path,bytes:Buffer.byteLength(readFile(path))}));
- const plan=await ask(infer,'planner',{editableFiles:inventory,opportunities:opportunities.slice(0,5),research},v=>validatePlan(v,editableFiles));
+ const plan=fixedPlan?{value:validatePlan(fixedPlan,editableFiles),provider:'local-policy',model:null,route:'reviewed-research-contract'}:
+  await ask(infer,'planner',{editableFiles:inventory,opportunities:opportunities.slice(0,5),research},v=>validatePlan(v,editableFiles));
  const {contract,searchTerms}=plan.value;record('planner',plan,{contract:contract.id});
  const files=Object.fromEntries(contract.allowedPaths.map(p=>[p,readFile(p)]));
  const context=excerptContext(files,searchTerms);

@@ -568,6 +568,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 .project-metrics button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .project-metrics strong{font-size:1.3rem;color:var(--accent)}
 .project-filters{display:grid;gap:10px}.project-filters label:first-child{display:grid;gap:4px}
+#engineering-filter { min-height: 44px; }
 #engineering-result-count,.engineering-footnote,#engineering-inspection{font-size:.84rem;color:var(--muted);margin-block:10px}
 #engineering-error{color:var(--failure)}
 #engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}

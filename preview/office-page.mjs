@@ -97,12 +97,14 @@ function client() {
     const a = document.activeElement;
     const rowId = a?.closest?.('.row')?.dataset.id;
     const seatId = a?.closest?.('.seat')?.dataset?.id, onOwner = a?.closest?.('.seat.owner');
+    const talkLink = a?.closest?.('#team-talk a')?.getAttribute('href');
     const chip = a?.classList?.contains('chipbtn') ? [a.parentElement.id, [...a.parentElement.children].indexOf(a)] : null;
     draw();
     if (seatId) document.querySelector('.seat[data-id="' + CSS.escape(seatId) + '"]')?.focus();
     else if (onOwner) document.querySelector('.seat.owner')?.focus();
     else if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
     else if (chip) $(chip[0])?.children[chip[1]]?.focus();
+    else if (talkLink) [...document.querySelectorAll('#team-talk a')].find(x => x.getAttribute('href') === talkLink)?.focus();
   }
   const map = $('office-map');
   const lobby = {id:'all',en:'Lobby',ar:'الاستقبال',color:'#a87938'};
@@ -141,7 +143,6 @@ function client() {
   const marks = {running:'…', waiting:'!', blocked:'×', assigned:'•', completed:'✓', needs_qualification:'?', not_verified:'?'};
   function figure(g, color, h, bodyClass) {
     g.append(s('ellipse', {cx:0, cy:14, rx:22, ry:8, class:'shadow'}),
-      s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}),
       s('path', {d:'M-10 0 Q-10 -17 0 -17 Q10 -17 10 0 Z', ...(bodyClass ? {class:bodyClass} : {fill:color})}),
       s('circle', {cx:0, cy:-24, r:7.5, fill:skins[h % skins.length]}),
       s('path', {d:'M-7.5 -25 Q-8 -33.5 0 -33.5 Q8 -33.5 7.5 -25 Q3.5 -29.5 0 -29.5 Q-3.5 -29.5 -7.5 -25 Z', fill:hairs[(h >>> 3) % hairs.length]}));
@@ -157,14 +158,26 @@ function client() {
     const tx = s('text', {x:0, y:2.5, 'text-anchor':'middle'}); tx.textContent = mark; b.append(tx);
     g.append(b);
   }
-  function seat(scene, c, x, y) {
+  function seat(scene, c, x, y, motion) {
     const g = s('g', {class:'seat st-' + c.status + (selected === c.id ? ' sel' : ''), transform:`translate(${x} ${y})`, tabindex:'0', role:'button',
       'aria-label':nameOf(c) + ' · ' + statusLabel[c.status]});
     g.dataset.id = c.id;
-    const tip = s('title', {}); tip.textContent = [nameOf(c), statusLabel[c.status], headline(c)].filter(Boolean).join(' · '); g.append(tip);
-    figure(g, teamOf(c.team)?.color ?? '#64748b', hash(c.id));
+    const mate = motion && motion.target !== 'owner' ? state.colleagues.find(x => x.id === motion.target) : null;
+    const going = !motion ? '' : motion.target === 'owner' ? t('On the way to you','في الطريق إليك') : t('Handing off to ','يسلّم إلى ') + (mate ? nameOf(mate) : motion.target);
+    const tip = s('title', {}); tip.textContent = [nameOf(c), statusLabel[c.status], going, headline(c)].filter(Boolean).join(' · '); g.append(tip);
+    // The chair and desk stay; the person (and their bubble) walks.
+    g.append(s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}));
+    const who = s('g', {class:'who' + (motion ? ' walk-' + motion.kind : '')});
+    if (motion) {
+      who.style.setProperty('--dx', motion.dx + 'px'); who.style.setProperty('--dy', motion.dy + 'px');
+      // Phase from the wall clock so the 10 s refresh does not restart the walk.
+      who.style.animationDelay = -(Date.now() % 7000) + 'ms';
+    }
+    figure(who, teamOf(c.team)?.color ?? '#64748b', hash(c.id));
+    if (motion && motion.kind !== 'owner') who.append(s('rect', {x:6, y:-14, width:9, height:11, rx:1.5, class:'paper'}));
+    if (marks[c.status]) bubble(who, marks[c.status]);
+    g.append(who);
     desk(g);
-    if (marks[c.status]) bubble(g, marks[c.status]);
     const go = () => select(c.id, true);
     g.addEventListener('click', go);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
@@ -175,6 +188,7 @@ function client() {
     const g = s('g', {class:'seat owner' + (waiting ? ' st-waiting' : ''), transform:'translate(160 104)', tabindex:'0', role:'button',
       'aria-label':t('You','أنت') + ' · ' + fmt(waiting) + ' ' + t('waiting on you','ينتظرونك')});
     const tip = s('title', {}); tip.textContent = g.getAttribute('aria-label'); g.append(tip);
+    g.append(s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}));
     figure(g, null, hash('owner'), 'owner-body');
     if (waiting) bubble(g, waiting > 9 ? '9+' : String(waiting));
     const go = () => { switchTab('assignments'); $('tab-assignments').focus(); };
@@ -186,14 +200,21 @@ function client() {
     scene.append(s('rect', {x:214, y:128, width:56, height:16, rx:6, class:'sofa'}), s('rect', {x:214, y:118, width:56, height:12, rx:5, class:'sofa back'}));
   }
   function drawFloor() {
+    const at = {}, plan = new Map();
+    for (const item of teams) {
+      const members = state.colleagues.filter(c => c.team === item.id).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+      const slots = floorSlots(Math.min(members.length, 12));
+      for (const p of slots) at[members[p.index].id] = {x:p.x, y:p.y};
+      plan.set(item.id, {members, slots});
+    }
     for (const item of roomLabels) {
       const {scene, count, box} = scenes.get(item.id);
       scene.replaceChildren();
       shell(scene, item.color);
       box.classList.toggle('here', item.id === room);
       if (item.id === 'all') { owner(scene); count.textContent = fmt(state.stats.waitingOnYou) + ' ' + t('waiting on you','ينتظرونك'); continue; }
-      const members = state.colleagues.filter(c => c.team === item.id).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-      for (const p of floorSlots(Math.min(members.length, 12))) seat(scene, members[p.index], p.x, p.y);
+      const {members, slots} = plan.get(item.id);
+      for (const p of slots) seat(scene, members[p.index], p.x, p.y, motionOf(members[p.index], state.colleagues, at));
       const live = ['running','waiting','blocked'].filter(st => members.some(c => c.status === st));
       count.textContent = live.length ? live.map(st => fmt(members.filter(c => c.status === st).length) + ' ' + statusLabel[st]).join(' · ') : fmt(members.length) + ' ' + t('colleagues','زملاء');
     }
@@ -226,8 +247,40 @@ function client() {
   });
   move('all');
   function renderTeam() { keepFocus(drawTeam); }
+  function drawTalk() {
+    const box = $('team-talk');
+    box.replaceChildren();
+    const threads = coordination(state.feed, state.colleagues);
+    if (!threads.length) { box.append(el('p', 'muted', t('No recorded conversation yet. Handoffs appear here once agents record work.','لا يوجد حديث مسجل بعد. تظهر التسليمات هنا عندما يسجل الوكلاء عملهم.'))); return; }
+    const who = id => state.colleagues.find(x => x.id === id);
+    for (const th of threads) {
+      const run = el('section', 'talk-run');
+      const head = el('header');
+      if (th.url) head.append(link({kind:'run', url:th.url}));
+      else head.append(el('b', null, !/^\d+$/.test(th.run) ? (th.messages[0]?.text || t('Recorded work','عمل مسجل')) : t('Run #','تشغيل #') + th.run));
+      run.append(head);
+      const ol = el('ol');
+      for (const m of th.messages) {
+        const c = who(m.from), li = el('li', 'msg m-' + m.state);
+        li.append(avatar(c, 30));
+        const b = el('div', 'bubbletext');
+        const to = m.to === 'owner' ? t('you','أنت') : m.to ? (who(m.to) ? nameOf(who(m.to)) : m.to) : '';
+        const name = el('b', null, nameOf(c));
+        b.append(name);
+        if (to) b.append(document.createTextNode(ar ? ' ← ' + to : ' → ' + to));
+        b.append(el('div', 'route', (phaseLabel[m.phase] ?? m.phase) + ' · ' + (stateLabel[m.state] ?? m.state)));
+        if (m.text) b.append(el('p', null, m.text));
+        b.append(el('time', null, when(m.at)));
+        li.append(b);
+        ol.append(li);
+      }
+      run.append(ol);
+      box.append(run);
+    }
+  }
   function drawTeam() {
     drawFloor();
+    drawTalk();
     const filters = $('team-filters');
     filters.replaceChildren();
     const roster = state.colleagues.filter(c => room === 'all' || c.team === room);
@@ -394,6 +447,39 @@ function client() {
       }
     }
   });
+  const taskError = code => ({
+    400:t('Check the task text and retry.','تحقق من نص المهمة وحاول مجدداً.'),
+    401:t('Sign in again to continue.','سجّل الدخول مجدداً للمتابعة.'),
+    403:t('Tasks can only be sent from this page while signed in.','يمكن إرسال المهام من هذه الصفحة فقط أثناء تسجيل الدخول.'),
+    429:t('Daily task limit reached. Try again tomorrow.','وصلت للحد اليومي للمهام. حاول غداً.')
+  })[code] || t('The task queue is temporarily unavailable.','طابور المهام غير متاح مؤقتاً.');
+  const taskButton = $('role-task'), taskStatusLine = $('role-task-status');
+  taskButton.addEventListener('click', async () => {
+    const roleId = selected, message = input.value.trim();
+    const c = state?.colleagues.find(x => x.id === roleId);
+    if (!c || chat.hidden) return;
+    if (!message) { taskStatusLine.textContent = t('Write the task first.','اكتب المهمة أولاً.'); input.focus(); return; }
+    taskButton.disabled = true;
+    taskStatusLine.textContent = t('Sending…','جارٍ الإرسال…');
+    try {
+      const r = await fetch('/api/engineering', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'},
+        // The role is noted by its id: ids never match the intake scope words, so the note cannot change the scope decision.
+        body:JSON.stringify({action:'inspect', id:crypto.randomUUID(), command:message + '\n(@' + c.id + ')'})});
+      const result = await r.json().catch(() => ({}));
+      if (selected !== roleId) return;
+      if (!r.ok) taskStatusLine.textContent = taskError(r.status);
+      else {
+        input.value = '';
+        taskStatusLine.textContent = (result.status === 'queued'
+          ? t('Queued with the product owner, noting ','دخلت طابور مالك المنتج مع الإشارة إلى ')
+          : t('Recorded with the product owner, noting ','سُجّلت لدى مالك المنتج مع الإشارة إلى ')) + nameOf(c) + '. '
+          + (result.status === 'queued' ? t('Track it under Assignments.','تابعها في التكليفات.')
+          : t('It needs a clearer scope (say which screen or page) before work starts.','تحتاج نطاقاً أوضح (اذكر الشاشة أو الصفحة) قبل بدء العمل.'));
+        load();
+      }
+    } catch { if (selected === roleId) taskStatusLine.textContent = taskError(503); }
+    finally { taskButton.disabled = false; }
+  });
   function renderDetail() {
     const panel = $('detail'), body = $('detail-body');
     const c = state.colleagues.find(x => x.id === selected);
@@ -412,6 +498,7 @@ function client() {
     talk.addEventListener('click', () => {
       chat.hidden = false;
       $('role-chat-title').textContent = t('Talk to ','تحدث مع ') + nameOf(c);
+      taskStatusLine.textContent = '';
       renderRoleChat();
       input.focus();
     });
@@ -583,6 +670,20 @@ nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav a{display:inline-
 @media(min-width:620px){#office-map{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.seat.st-running .bubble{animation:bob 1.6s ease-in-out infinite}.seat.st-running .screen{animation:glow 1.2s ease-in-out infinite alternate}.seat:hover{filter:brightness(1.08)}}
 @keyframes bob{50%{transform:translate(11px,-47px)}}@keyframes glow{to{opacity:.55}}
+.paper{fill:#fff;stroke:color-mix(in srgb,var(--ink) 40%,transparent);stroke-width:.8}
+@media(prefers-reduced-motion:no-preference){.walk-owner,.walk-visit,.walk-door{animation:walk 7s ease-in-out infinite}}
+@keyframes walk{0%,15%{transform:none}40%,70%{transform:translate(var(--dx),var(--dy))}95%,100%{transform:none}}
+.talk{margin-block:14px}.talk h2{font-size:1.05rem;margin:0 0 2px}
+#team-talk{display:grid;gap:10px;margin-block-start:8px}
+.talk-run{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--surface)}
+.talk-run>header{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.85rem}
+.talk-run ol{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:6px}
+.msg{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:start}
+.msg .bubbletext{background:var(--raised);border-radius:12px;padding:6px 9px;min-width:0}
+.msg.m-needs_owner .bubbletext{outline:2px solid var(--accent)}.msg.m-failed .bubbletext{outline:1px dashed #dc2626}
+.msg b{font-size:.85rem}.msg .route{font-size:.8rem;color:var(--muted)}.msg p{margin:2px 0 0;overflow-wrap:anywhere;font-size:.9rem}
+.msg time{font-size:.75rem;color:var(--muted)}
+.role-task{margin-block-start:6px}#role-task-note{font-size:.8rem}
 .role-talk{margin-block-start:8px}
 #role-chat{margin-block-start:12px;padding:10px;background:var(--raised);border-radius:12px}
 #role-chat-list{display:grid;gap:6px;max-block-size:230px;overflow:auto;list-style:none;padding:0}
@@ -643,7 +744,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <button type="button" role="tab" id="tab-shipped" aria-controls="shipped-board">${t('Shipped and activity','ما تم شحنه والنشاط')}</button></div>
 <div class="layout" id="layout">
 <main>
-<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles not yet qualified or with no qualification record.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار لم تتأهل بعد أو بلا سجل تأهيل.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
+<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles not yet qualified or with no qualification record.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار لم تتأهل بعد أو بلا سجل تأهيل.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><section class="talk" aria-labelledby="team-talk-title"><h2 id="team-talk-title">${t('Team conversation','حديث الفريق')}</h2><p class="muted">${t('Recorded handoffs between agents, newest run first. Read-only: built from the activity record, nothing is invented.','التسليمات المسجلة بين الوكلاء، الأحدث أولاً. للقراءة فقط: مأخوذة من سجل النشاط ولا شيء مختلَق.')}</p><div id="team-talk"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>
@@ -651,7 +752,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <div><div class="side"><h2>${t('Free quota today','الحصة المجانية اليوم')}</h2><ul class="quota" id="quota"></ul></div>
 <div class="side"><h2>${t('Activity','النشاط')}</h2><p class="muted" id="feed-empty" hidden>${t('No work recorded yet.','لم يُسجَّل عمل بعد.')}</p><ul class="feed" id="feed"></ul><p class="muted" id="updated"></p></div></div></section>
 </main>
-<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Read-only: no work or approvals are triggered.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form></section></aside>
+<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Chatting is read-only and triggers no work or approvals; only the task button below files a request.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات؛ زر المهمة بالأسفل فقط هو اللي بيسجّل طلباً.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form><button type="button" id="role-task" class="role-task">${t('Send as a task to the team','أرسل كمهمة للفريق')}</button><p id="role-task-note" class="muted">${t('A task goes to the product owner queue. Nothing changes until it passes tests, independent review and the protected release.','المهمة تروح لطابور مالك المنتج. لا شيء يتغير قبل أن تجتاز الاختبارات والمراجعة المستقلة والنشر المحمي.')}</p><p id="role-task-status" role="status" class="muted"></p></section></aside>
 </div>
 <script type="application/json" id="office-teams">${teams}</script>
 <script src="/dashboard/office.js"></script></html>`;
@@ -670,4 +771,43 @@ export function floorSlots(n) {
   }
   return slots;
 }
-export const officeScript = floorSlots.toString() + ';(' + client.toString() + ')();';
+// Team conversation: recorded activity rows grouped by run, each addressed by
+// the role's recorded handoff. Unknown roles are dropped; nothing is invented.
+export function coordination(feed, colleagues) {
+  const known = new Map(colleagues.map(c => [c.id, c]));
+  const runs = new Map();
+  for (const a of feed ?? []) {
+    const c = known.get(a.role_id);
+    if (!c) continue;
+    const key = a.run_id != null && a.run_id !== '' ? String(a.run_id) : a.task ? 'task:' + a.task : 'row:' + a.id;
+    if (!runs.has(key)) runs.set(key, []);
+    const handoff = c.profile?.handoff;
+    // Qualification is a role's own exam, not work passed on, so it hands nothing off.
+    const to = a.state === 'needs_owner' ? 'owner' : a.state === 'done' && handoff && a.phase !== 'qualify' ? handoff : null;
+    runs.get(key).push({from:c.id, to, phase:a.phase ?? '', state:a.state ?? '', text:[a.task, a.summary].filter(Boolean).join(' — '),
+      at:Number(a.started_at) || 0, id:Number(a.id) || 0, url:typeof a.url === 'string' ? a.url : ''});
+  }
+  return [...runs].map(([run, rows]) => {
+    rows.sort((x, y) => x.at - y.at || x.id - y.id);
+    const messages = rows.slice(-6).map(({id, ...m}) => m);
+    return {run, url:[...rows].reverse().find(m => m.url)?.url ?? '', latest:rows[rows.length - 1].at, messages};
+  }).sort((x, y) => y.latest - x.latest).slice(0, 5).map(({latest, ...t}) => t);
+}
+
+// Movement from recorded status only: a role waiting on the owner walks to the
+// lobby side of its room, a finished handoff walks to the teammate (same room)
+// or to the door (other room). Everyone else stays at their desk.
+export function motionOf(c, colleagues, at) {
+  const p = at?.[c.id];
+  if (!p) return null;
+  if (c.status === 'waiting') return {kind:'owner', target:'owner', dx:Math.round((160 - p.x) * .5), dy:Math.round((190 - p.y) * .5)};
+  const target = c.profile?.handoff;
+  if (c.status !== 'completed' || c.last?.state !== 'done' || !target) return null;
+  if (target === 'owner') return {kind:'owner', target:'owner', dx:Math.round((160 - p.x) * .5), dy:Math.round((190 - p.y) * .5)};
+  const mate = colleagues.find(x => x.id === target);
+  const q = at[target];
+  if (mate && mate.team === c.team && q) return {kind:'visit', target, dx:Math.round((q.x - p.x) * .7), dy:Math.round((q.y - p.y) * .7)};
+  return {kind:'door', target, dx:Math.round((160 - p.x) * .5), dy:Math.round((196 - p.y) * .5)};
+}
+
+export const officeScript = [floorSlots, coordination, motionOf].map(f => f.toString()).join(';') + ';(' + client.toString() + ')();';

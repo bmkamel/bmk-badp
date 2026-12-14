@@ -499,7 +499,7 @@ function client() {
     403:t('This conversation is not available for your account.','هذه المحادثة غير متاحة لحسابك.'),
     404:t('This role is unavailable.','هذا الدور غير متاح.'),
     429:t('Chat quota is temporarily exhausted.','حصة المحادثة نفدت مؤقتاً.')
-  })[code] || t('Role chat is temporarily unavailable.','محادثة الدور غير متاحة مؤقتاً.');
+  })[code] || t('Every free model route is busy right now. Try again in a minute.','كل مسارات النماذج المجانية مشغولة الآن. حاول مجدداً بعد دقيقة.');
   function renderRoleChat() {
     if (chat.hidden || !selected) return;
     const thread = chats.get(selected);

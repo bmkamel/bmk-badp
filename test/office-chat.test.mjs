@@ -54,7 +54,7 @@ test('responds as the chosen AI specialist and shares the existing free quota', 
   for (let i = 0; i < 5; i++) {
     const response = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {roleId: 'browser-qa', reply: 'أراجع الواجهة وأوثق النتائج.'});
+    assert.deepEqual(await response.json(), {roleId: 'browser-qa', reply: 'أراجع الواجهة وأوثق النتائج.', provider: 'openrouter-free'});
   }
   assert.equal((await officeChatRoute(request(payload), f.env, {}, f.fetcher)).status, 429);
   assert.equal(f.calls, 5);

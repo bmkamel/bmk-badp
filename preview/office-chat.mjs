@@ -30,36 +30,67 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
   if ([message, ...history.map(turn => turn.content)].some(value => secretLike.test(value))) {
     return reply({error: 'sensitive_input'}, 400);
   }
-  if (!env.ENGINE_DB || !env.OPENROUTER_API_KEY) return reply({error: 'model_unavailable'}, 503);
-  try {
-    // Same allowance as the existing owner-chat route; not an extra daily pool.
-    const permit = await env.ENGINE_DB.prepare(
-      "INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES ('openrouter-chat',CAST(unixepoch()/86400 AS INTEGER),1,2048) ON CONFLICT(provider,day) DO UPDATE SET requests=requests+1,units=units+2048 WHERE requests<5 AND units+2048<=10240",
-    ).run();
-    if (permit.meta.changes !== 1) return reply({error: 'daily_limit'}, 429);
-    const instruction = [
-      'You are an AI adviser for BADP in the following role, not a human or a running worker.',
-      'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
-      'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
-      'Role: ' + (lang === 'ar' ? role.titleAr : role.title),
-      'Charter: ' + (lang === 'ar' ? role.charterAr : role.charter),
-      'Authority: ' + profile.authority[lang],
-      'Inputs: ' + profile.inputs[lang] + '. Outputs: ' + profile.outputs[lang],
-    ].join('\n');
-    const res = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
-      headers: {Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json'},
-      body: JSON.stringify({model: 'openrouter/free', max_tokens: 300,
-        provider: {max_price: {prompt: 0, completion: 0, request: 0}, data_collection: 'deny'},
-        messages: [{role: 'system', content: instruction},
-          ...history.map(({role, content}) => ({role, content})), {role: 'user', content: message.trim()}]}),
-    });
-    if (!res.ok) return reply({error: 'model_unavailable'}, 503);
-    const data = await res.json();
-    const answer = data.choices?.[0]?.message?.content;
-    if (data.usage?.cost !== 0 || !validText(answer)) return reply({error: 'model_unavailable'}, 503);
-    return reply({roleId, reply: answer.trim()});
-  } catch {
-    return reply({error: 'model_unavailable'}, 503);
+  if (!env.ENGINE_DB || (!env.OPENROUTER_API_KEY && !env.AI)) return reply({error: 'model_unavailable'}, 503);
+  const instruction = [
+    'You are an AI adviser for BADP in the following role, not a human or a running worker.',
+    'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
+    'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
+    'Role: ' + (lang === 'ar' ? role.titleAr : role.title),
+    'Charter: ' + (lang === 'ar' ? role.charterAr : role.charter),
+    'Authority: ' + profile.authority[lang],
+    'Inputs: ' + profile.inputs[lang] + '. Outputs: ' + profile.outputs[lang],
+  ].join('\n');
+  const messages = [{role: 'system', content: instruction},
+    ...history.map(({role, content}) => ({role, content})), {role: 'user', content: message.trim()}];
+  // Free routes in order. Each spends only its own daily allowance, so one
+  // provider's outage, slowness or spent quota no longer silences role chat.
+  let limited = 0, available = 0;
+  for (const route of [openRouterFree, workersAi]) {
+    const result = await route(env, messages, fetcher).catch(() => ({failed: true}));
+    if (result.reply) return reply({roleId, reply: result.reply, provider: result.provider});
+    if (!result.skipped) available++;
+    if (result.limited) limited++;
   }
+  return available && limited === available ? reply({error: 'daily_limit'}, 429) : reply({error: 'model_unavailable'}, 503);
+}
+
+// One permit per attempt from a provider's own row of ai_daily_budget.
+async function permit(env, provider, requests, units) {
+  const row = await env.ENGINE_DB.prepare(
+    "INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES ('" + provider + "',CAST(unixepoch()/86400 AS INTEGER),1,2048) ON CONFLICT(provider,day) DO UPDATE SET requests=requests+1,units=units+2048 WHERE requests<" + requests + ' AND units+2048<=' + units,
+  ).run();
+  return row.meta.changes === 1;
+}
+
+// OpenRouter's zero-price router. Shares the owner-chat allowance (5 a day);
+// the reply is used only when OpenRouter reports a cost of exactly 0.
+async function openRouterFree(env, messages, fetcher) {
+  if (!env.OPENROUTER_API_KEY) return {skipped: true};
+  if (!await permit(env, 'openrouter-chat', 5, 10240)) return {limited: true};
+  const res = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20000),
+    headers: {Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify({model: 'openrouter/free', max_tokens: 300, usage: {include: true},
+      provider: {max_price: {prompt: 0, completion: 0, request: 0}, data_collection: 'deny'}, messages}),
+  });
+  if (!res.ok) return {failed: true};
+  const data = await res.json();
+  const answer = data.choices?.[0]?.message?.content;
+  return data.usage?.cost === 0 && validText(answer) ? {reply: answer.trim(), provider: 'openrouter-free'} : {failed: true};
+}
+
+// Cloudflare Workers AI through the Worker's own AI binding: no API key leaves
+// GitHub. Capped at 10 short replies a day, a small slice of the free daily
+// Neuron allocation the team already budgets for; a quota error is a failure,
+// never a reason to pay. https://developers.cloudflare.com/workers-ai/platform/pricing/
+async function workersAi(env, messages) {
+  if (!env.AI?.run) return {skipped: true};
+  if (!await permit(env, 'workers-ai-chat', 10, 20480)) return {limited: true};
+  let timer;
+  const out = await Promise.race([
+    env.AI.run('@cf/google/gemma-4-26b-a4b-it', {messages, max_tokens: 300, temperature: 0.3}),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(Error('timeout')), 25000); }),
+  ]).finally(() => clearTimeout(timer));
+  const answer = typeof out?.response === 'string' ? out.response : out?.choices?.[0]?.message?.content;
+  return validText(answer) ? {reply: answer.trim(), provider: 'workers-ai'} : {failed: true};
 }

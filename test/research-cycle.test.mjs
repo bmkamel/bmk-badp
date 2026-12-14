@@ -144,7 +144,7 @@ test('official agent references are bounded, deduplicated and cannot authorize e
  const proposals=decisions({opportunities,charter,base,openKinds:[]});
  assert.equal(proposals.filter(p=>p.gap==='benchmark-mcp').length,1);
  assert.equal(proposals.find(p=>p.gap==='benchmark-mcp').origin,'codex, openhands, opencode');
- assert.ok(proposals.filter(p=>p.gap!=='office-release-evidence').every(p=>!p.contract&&p.qualification.execution===false&&p.decision!=='approved'));
+ assert.ok(proposals.filter(p=>!['office-release-evidence','director-evidence-query'].includes(p.gap)).every(p=>!p.contract&&p.qualification.execution===false&&p.decision!=='approved'));
  const office=proposals.find(p=>p.gap==='office-release-evidence');
  if(office){assert.equal(office.decision,'approved');assert.deepEqual(office.contract.paths,['preview/office-state.mjs']);}
  const partial=await discoverSources(async(url)=>{

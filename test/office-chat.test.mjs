@@ -16,7 +16,7 @@ function setup() {
   sql.exec('CREATE TABLE ai_daily_budget(provider TEXT,day INTEGER,requests INTEGER,units INTEGER,PRIMARY KEY(provider,day))');
   let calls = 0;
   return {sql, get calls() { return calls; }, env: {OPENROUTER_API_KEY: 'test', ENGINE_DB: {
-    prepare(query) { return {run: () => ({meta: sql.prepare(query).run()})}; },
+    prepare(query) { const run = (...args) => ({meta: sql.prepare(query).run(...args)}); return {run: () => run(), bind: (...args) => ({run: () => run(...args)})}; },
   }}, async fetcher(target, req) {
     calls++;
     assert.equal(target, 'https://openrouter.ai/api/v1/chat/completions');
@@ -54,7 +54,7 @@ test('responds as the chosen AI specialist and shares the existing free quota', 
   for (let i = 0; i < 5; i++) {
     const response = await officeChatRoute(request(payload), f.env, {}, f.fetcher);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {roleId: 'browser-qa', reply: 'أراجع الواجهة وأوثق النتائج.'});
+    assert.deepEqual(await response.json(), {roleId: 'browser-qa', reply: 'أراجع الواجهة وأوثق النتائج.', provider: 'openrouter-free'});
   }
   assert.equal((await officeChatRoute(request(payload), f.env, {}, f.fetcher)).status, 429);
   assert.equal(f.calls, 5);

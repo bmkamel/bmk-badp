@@ -30,36 +30,77 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
   if ([message, ...history.map(turn => turn.content)].some(value => secretLike.test(value))) {
     return reply({error: 'sensitive_input'}, 400);
   }
-  if (!env.ENGINE_DB || !env.OPENROUTER_API_KEY) return reply({error: 'model_unavailable'}, 503);
-  try {
-    // Same allowance as the existing owner-chat route; not an extra daily pool.
-    const permit = await env.ENGINE_DB.prepare(
-      "INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES ('openrouter-chat',CAST(unixepoch()/86400 AS INTEGER),1,2048) ON CONFLICT(provider,day) DO UPDATE SET requests=requests+1,units=units+2048 WHERE requests<5 AND units+2048<=10240",
-    ).run();
-    if (permit.meta.changes !== 1) return reply({error: 'daily_limit'}, 429);
-    const instruction = [
-      'You are an AI adviser for BADP in the following role, not a human or a running worker.',
-      'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
-      'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
-      'Role: ' + (lang === 'ar' ? role.titleAr : role.title),
-      'Charter: ' + (lang === 'ar' ? role.charterAr : role.charter),
-      'Authority: ' + profile.authority[lang],
-      'Inputs: ' + profile.inputs[lang] + '. Outputs: ' + profile.outputs[lang],
-    ].join('\n');
-    const res = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
-      headers: {Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json'},
-      body: JSON.stringify({model: 'openrouter/free', max_tokens: 300,
-        provider: {max_price: {prompt: 0, completion: 0, request: 0}, data_collection: 'deny'},
-        messages: [{role: 'system', content: instruction},
-          ...history.map(({role, content}) => ({role, content})), {role: 'user', content: message.trim()}]}),
-    });
-    if (!res.ok) return reply({error: 'model_unavailable'}, 503);
-    const data = await res.json();
-    const answer = data.choices?.[0]?.message?.content;
-    if (data.usage?.cost !== 0 || !validText(answer)) return reply({error: 'model_unavailable'}, 503);
-    return reply({roleId, reply: answer.trim()});
-  } catch {
-    return reply({error: 'model_unavailable'}, 503);
+  if (!env.ENGINE_DB || (!env.OPENROUTER_API_KEY && !env.AI)) return reply({error: 'model_unavailable'}, 503);
+  const instruction = [
+    'You are an AI adviser for BADP in the following role, not a human or a running worker.',
+    'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
+    'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
+    'Role: ' + (lang === 'ar' ? role.titleAr : role.title),
+    'Charter: ' + (lang === 'ar' ? role.charterAr : role.charter),
+    'Authority: ' + profile.authority[lang],
+    'Inputs: ' + profile.inputs[lang] + '. Outputs: ' + profile.outputs[lang],
+  ].join('\n');
+  const messages = [{role: 'system', content: instruction},
+    ...history.map(({role, content}) => ({role, content})), {role: 'user', content: message.trim()}];
+  // Free routes in order. Each spends only its own daily allowance, so one
+  // provider's outage, slowness or spent quota no longer silences role chat.
+  let limited = 0, available = 0;
+  // One deadline for the whole request so the owner never waits much past 20 s.
+  const deadline = Date.now() + 20000;
+  for (const route of [openRouterFree, workersAi]) {
+    const result = await route(env, messages, fetcher, deadline).catch(() => ({failed: true}));
+    if (result.reply) return reply({roleId, reply: result.reply, provider: result.provider});
+    if (!result.skipped) available++;
+    if (result.limited) limited++;
   }
+  return available && limited === available ? reply({error: 'daily_limit'}, 429) : reply({error: 'model_unavailable'}, 503);
+}
+
+// One permit per attempt from a provider's own row of ai_daily_budget.
+const budgetSql = 'INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES (?1,CAST(unixepoch()/86400 AS INTEGER),1,?2) ' +
+  'ON CONFLICT(provider,day) DO UPDATE SET requests=requests+1,units=units+excluded.units WHERE requests<?3 AND units+excluded.units<=?4';
+async function permit(env, provider, requests, units, cost = 2048) {
+  const row = await env.ENGINE_DB.prepare(budgetSql).bind(provider, cost, requests, units).run();
+  return row.meta.changes === 1;
+}
+
+// OpenRouter's zero-price router. Shares the owner-chat allowance (5 a day);
+// the reply is used only when OpenRouter reports a cost of exactly 0.
+async function openRouterFree(env, messages, fetcher, deadline) {
+  if (!env.OPENROUTER_API_KEY) return {skipped: true};
+  if (!await permit(env, 'openrouter-chat', 5, 10240)) return {limited: true};
+  const res = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(Math.min(10000, Math.max(1000, deadline - Date.now()))),
+    headers: {Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify({model: 'openrouter/free', max_tokens: 300, usage: {include: true},
+      provider: {max_price: {prompt: 0, completion: 0, request: 0}, data_collection: 'deny'}, messages}),
+  });
+  // OpenRouter's own rate limit means today's free allowance there is spent.
+  if (res.status === 429) return {limited: true};
+  if (!res.ok) return {failed: true};
+  const data = await res.json();
+  const answer = data.choices?.[0]?.message?.content;
+  return data.usage?.cost === 0 && validText(answer) ? {reply: answer.trim(), provider: 'openrouter-free'} : {failed: true};
+}
+
+// Cloudflare Workers AI through the Worker's own AI binding: no API key leaves
+// GitHub. The free allocation is 10,000 Neurons a day per account; on Workers
+// Paid use beyond it is billed, so chat is held to 10 replies of at most 300
+// tokens a day, and each reply is also added to the shared 'workers-ai' units so
+// the engine's budget (src/d1-ai-budget.mjs) sees it. Engine (8 requests) plus
+// chat stay far inside the free allocation.
+// https://developers.cloudflare.com/workers-ai/platform/pricing/ (checked 2026-12-14)
+async function workersAi(env, messages, fetcher, deadline) {
+  if (!env.AI?.run) return {skipped: true};
+  const cost = new TextEncoder().encode(JSON.stringify(messages)).byteLength + 300;
+  if (!await permit(env, 'workers-ai-chat', 10, 40960, cost)) return {limited: true};
+  await env.ENGINE_DB.prepare("INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES ('workers-ai',CAST(unixepoch()/86400 AS INTEGER),0,?1) " +
+    'ON CONFLICT(provider,day) DO UPDATE SET units=units+excluded.units').bind(cost).run();
+  let timer;
+  const out = await Promise.race([
+    env.AI.run('@cf/google/gemma-4-26b-a4b-it', {messages, max_tokens: 300, temperature: 0.3}),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(Error('timeout')), Math.max(5000, deadline - Date.now())); }),
+  ]).finally(() => clearTimeout(timer));
+  const answer = typeof out?.response === 'string' ? out.response : out?.choices?.[0]?.message?.content;
+  return validText(answer) ? {reply: answer.trim(), provider: 'workers-ai'} : {failed: true};
 }

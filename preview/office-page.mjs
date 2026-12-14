@@ -498,8 +498,9 @@ function client() {
     401:t('Sign in again to continue.','سجّل الدخول مجدداً للمتابعة.'),
     403:t('This conversation is not available for your account.','هذه المحادثة غير متاحة لحسابك.'),
     404:t('This role is unavailable.','هذا الدور غير متاح.'),
-    429:t('Chat quota is temporarily exhausted.','حصة المحادثة نفدت مؤقتاً.')
-  })[code] || t('Role chat is temporarily unavailable.','محادثة الدور غير متاحة مؤقتاً.');
+    429:t('Chat quota is temporarily exhausted.','حصة المحادثة نفدت مؤقتاً.'),
+    503:t('Every free model route is busy right now. Try again in a minute.','كل مسارات النماذج المجانية مشغولة الآن. حاول مجدداً بعد دقيقة.')
+  })[code] || t('Role chat could not be reached. Check your connection and retry.','تعذّر الوصول لمحادثة الدور. تحقق من الاتصال وحاول مجدداً.');
   function renderRoleChat() {
     if (chat.hidden || !selected) return;
     const thread = chats.get(selected);
@@ -525,7 +526,7 @@ function client() {
       const result = await r.json();
       if (result.roleId !== roleId || typeof result.reply !== 'string' || !result.reply.trim()) throw Error('invalid_reply');
       thread.messages = [...thread.messages.slice(-18), {role:'user',content:message}, {role:'assistant',content:result.reply}];
-    } catch { thread.error = chatError(503); }
+    } catch { thread.error = chatError(0); }
     finally {
       thread.pending = false;
       if (selected === roleId) {

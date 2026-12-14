@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdtempSync,chmodSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {officeEvidenceKind,officeEvidencePath,officeEvidenceProposal,officeEvidencePresent} from '../src/office-evidence-contract.mjs';
+import {directorEvidenceKind,directorEvidencePath,directorEvidenceFixture,directorEvidencePresent} from '../src/director-evidence-contract.mjs';
 import {dashboardTaskContract,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 
 const base=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -14,19 +15,19 @@ const pull=()=>execFileSync('docker',['pull',image],{stdio:'inherit',timeout:900
 // Copy the immutable tracked tree and only overlay the independently
 // materialized candidate. This preserves transitive module dependencies,
 // without mounting the checkout, .git, runner temp, or its credentials.
-function officeSandbox(candidate){
+function officeSandbox(candidates,testFiles){
  const snapshot=mkdtempSync(join(tmpdir(),'badp-office-sandbox-'));
  try{
   const archive=execFileSync('git',['archive','--format=tar',base],{maxBuffer:64*1024*1024,timeout:20000});
   execFileSync('tar',['-xf','-','-C',snapshot],{input:archive,timeout:20000});
-  writeFileSync(join(snapshot,officeEvidencePath),candidate);
+  for(const [path,content] of Object.entries(candidates))writeFileSync(join(snapshot,path),content);
   chmodSync(snapshot,0o755);
   pull();
   execFileSync('docker',['run','--rm','--network','none','--read-only','--cap-drop','ALL',
    '--security-opt','no-new-privileges','--user','65534:65534','--pids-limit','64','--memory','256m','--cpus','1',
    '--tmpfs','/tmp:rw,nosuid,nodev,size=64m',
    '--mount','type=bind,source='+snapshot+',target=/repo,readonly',
-   '--workdir','/repo',image,'node','--test','/repo/test/office-release-evidence.test.mjs'],{stdio:'inherit',timeout:30000});
+   '--workdir','/repo',image,'node','--test',...testFiles.map(path=>'/repo/'+path)],{stdio:'inherit',timeout:30000});
  }finally{rmSync(snapshot,{recursive:true,force:true});}
 }
 
@@ -36,7 +37,10 @@ if(process.argv[2]==='--office-fixture'){
  const source=execFileSync('git',['show',base+':'+officeEvidencePath],{encoding:'utf8'});
  const candidate=officeEvidencePresent(source)?source:materializeDashboardCandidate(officeEvidenceKind,{[officeEvidencePath]:source},officeEvidenceProposal(source))[officeEvidencePath];
  assert.ok(verifyDashboardCandidate(officeEvidenceKind,{[officeEvidencePath]:candidate}));
- officeSandbox(candidate);
+ const route=execFileSync('git',['show',base+':'+directorEvidencePath],{encoding:'utf8'});
+ const routeCandidate=directorEvidencePresent(route)?route:materializeDashboardCandidate(directorEvidenceKind,{[directorEvidencePath]:route},directorEvidenceFixture())[directorEvidencePath];
+ assert.ok(verifyDashboardCandidate(directorEvidenceKind,{[directorEvidencePath]:routeCandidate}));
+ officeSandbox({[officeEvidencePath]:candidate,[directorEvidencePath]:routeCandidate},['test/office-release-evidence.test.mjs','test/director-evidence-contract.test.mjs']);
  process.exit(0);
 }
 
@@ -52,7 +56,11 @@ for(const path of contract.files){
  execFileSync(process.execPath,['--check',path],{stdio:'inherit',timeout:5000});
 }
 if(task.kind===officeEvidenceKind){
- officeSandbox(expected[officeEvidencePath]);
+ officeSandbox({[officeEvidencePath]:expected[officeEvidencePath]},['test/office-release-evidence.test.mjs']);
+ process.exit(0);
+}
+if(task.kind===directorEvidenceKind){
+ officeSandbox({[directorEvidencePath]:expected[directorEvidencePath]},['test/director-evidence-contract.test.mjs']);
  process.exit(0);
 }
 pull();

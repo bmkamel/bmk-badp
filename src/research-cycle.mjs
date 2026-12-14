@@ -1,3 +1,4 @@
+import {directorEvidenceKind,directorEvidencePath,directorEvidenceContract,directorEvidenceMissing} from './director-evidence-contract.mjs';
 import {officeEvidencePath,officeEvidenceKind,officeEvidenceContract,officeEvidenceMissing} from './office-evidence-contract.mjs';
 import {roadmap} from './benchmark-plan.mjs';
 import {inspectBaseline,qualify} from './qualification-review.mjs';
@@ -87,6 +88,15 @@ export function compare({sources,read,base,inventory}){
     origin:gaps.get('observability').origin,id:hash(JSON.stringify([base,requirement,[[officeEvidencePath,sha256]]])),base,
     evidence:[{path:officeEvidencePath,sha256}],allowedFiles:[officeEvidencePath],acceptanceTest:officeEvidenceKind,
     verifierAvailable:true,excludedReason:null,status:'review-required',executionAuthorized:false});
+  }else{
+   const route=read(directorEvidencePath);
+   if(directorEvidenceMissing(route)){
+    const requirement=directorEvidenceContract.requirement,sha256=hash(route);
+    opportunities.push({requirement,title:'Read recorded director QA and release evidence in the office',priority:directorEvidenceContract.priority,
+     origin:gaps.get('observability').origin,id:hash(JSON.stringify([base,requirement,[[directorEvidencePath,sha256]]])),base,
+     evidence:[{path:directorEvidencePath,sha256}],allowedFiles:[directorEvidencePath],acceptanceTest:directorEvidenceKind,
+     verifierAvailable:true,excludedReason:null,status:'review-required',executionAuthorized:false});
+   }
   }
  }
  const findings=[...opportunities,...gaps.values()].map(o=>{

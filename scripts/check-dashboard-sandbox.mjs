@@ -1,12 +1,48 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,chmodSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {officeEvidenceKind,officeEvidencePath,officeEvidenceProposal,officeEvidencePresent} from '../src/office-evidence-contract.mjs';
 import {dashboardTaskContract,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+
+const base=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const image=readFileSync(new URL('./locale-image.txt',import.meta.url),'utf8').trim();
+assert.match(image,/^node@sha256:[a-f0-9]{64}$/);
+const pull=()=>execFileSync('docker',['pull',image],{stdio:'inherit',timeout:90000});
+
+// Copy the immutable tracked tree and only overlay the independently
+// materialized candidate. This preserves transitive module dependencies,
+// without mounting the checkout, .git, runner temp, or its credentials.
+function officeSandbox(candidate){
+ const snapshot=mkdtempSync(join(tmpdir(),'badp-office-sandbox-'));
+ try{
+  const archive=execFileSync('git',['archive','--format=tar',base],{maxBuffer:64*1024*1024,timeout:20000});
+  execFileSync('tar',['-xf','-','-C',snapshot],{input:archive,timeout:20000});
+  writeFileSync(join(snapshot,officeEvidencePath),candidate);
+  chmodSync(snapshot,0o755);
+  pull();
+  execFileSync('docker',['run','--rm','--network','none','--read-only','--cap-drop','ALL',
+   '--security-opt','no-new-privileges','--user','65534:65534','--pids-limit','64','--memory','256m','--cpus','1',
+   '--tmpfs','/tmp:rw,nosuid,nodev,size=64m',
+   '--mount','type=bind,source='+snapshot+',target=/repo,readonly',
+   '--workdir','/repo',image,'node','--test','/repo/test/office-release-evidence.test.mjs'],{stdio:'inherit',timeout:30000});
+ }finally{rmSync(snapshot,{recursive:true,force:true});}
+}
+
+// PR CI must execute the very same sandbox as the live assignment, on a
+// candidate derived from the current tracked source, before merging.
+if(process.argv[2]==='--office-fixture'){
+ const source=execFileSync('git',['show',base+':'+officeEvidencePath],{encoding:'utf8'});
+ const candidate=officeEvidencePresent(source)?source:materializeDashboardCandidate(officeEvidenceKind,{[officeEvidencePath]:source},officeEvidenceProposal(source))[officeEvidencePath];
+ assert.ok(verifyDashboardCandidate(officeEvidenceKind,{[officeEvidencePath]:candidate}));
+ officeSandbox(candidate);
+ process.exit(0);
+}
 
 const task=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/engineering-candidate.json','utf8'));
 const contract=dashboardTaskContract(task.kind);
 if(!contract||task.pr)process.exit(0);
-const base=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 assert.equal(task.base,base);
 const sources=Object.fromEntries(contract.files.map(path=>[path,execFileSync('git',['show',base+':'+path],{encoding:'utf8'})]));
 const expected=materializeDashboardCandidate(task.kind,sources,task.proposal);
@@ -15,22 +51,11 @@ for(const path of contract.files){
  assert.equal(readFileSync(path,'utf8'),expected[path]);
  execFileSync(process.execPath,['--check',path],{stdio:'inherit',timeout:5000});
 }
-const image=readFileSync(new URL('./locale-image.txt',import.meta.url),'utf8').trim();
-assert.match(image,/^node@sha256:[a-f0-9]{64}$/);
-execFileSync('docker',['pull',image],{stdio:'inherit',timeout:90000});
-if(task.kind==='dashboard-office-release-evidence'){
- // Mount only reviewed source and this independent verifier, never .git or secrets.
- const root=process.cwd();
- execFileSync('docker',['run','--rm','--network','none','--read-only','--cap-drop','ALL',
-  '--security-opt','no-new-privileges','--user','65534:65534','--pids-limit','64','--memory','256m','--cpus','1',
-  '--tmpfs','/tmp:rw,nosuid,nodev,size=64m',
-  '--mount','type=bind,source='+root+'/preview,target=/repo/preview,readonly',
-  '--mount','type=bind,source='+root+'/src,target=/repo/src,readonly',
-  '--mount','type=bind,source='+root+'/docs,target=/repo/docs,readonly',
-  '--mount','type=bind,source='+root+'/test/office-release-evidence.test.mjs,target=/repo/test/office-release-evidence.test.mjs,readonly',
-  image,'node','--test','/repo/test/office-release-evidence.test.mjs'],{stdio:'inherit',timeout:30000});
+if(task.kind===officeEvidenceKind){
+ officeSandbox(expected[officeEvidencePath]);
  process.exit(0);
 }
+pull();
 const ui=readFileSync('preview/chat-page.mjs','utf8');
 const harness=`import assert from 'node:assert/strict';
 const chunks=[];for await(const chunk of process.stdin)chunks.push(chunk);

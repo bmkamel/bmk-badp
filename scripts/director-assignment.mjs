@@ -207,7 +207,7 @@ if(stage==='assign'){
  };
  await start(assignmentRoles.implementation,'implement',plan.kind);
  const generated=plan.localProfile?acceptLocalDirector({packet:load(temp+'/director-local-proposal.json'),plan,run,attempt:process.env.GITHUB_RUN_ATTEMPT,source:sources[plan.allowedFiles[0]]}):await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
-  apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
+  apiKey:process.env.OPENROUTER_API_KEY,backupApiKey:process.env.OPENROUTER_API_KEY_2,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN});
  if(plan.localProfile)await record(generated.provider,'accepted',undefined);
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');

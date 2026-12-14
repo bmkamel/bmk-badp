@@ -101,12 +101,14 @@ function client() {
     const rowId = a?.closest?.('.row')?.dataset.id;
     const seatId = a?.closest?.('.seat')?.dataset?.id, onOwner = a?.closest?.('.seat.owner');
     const talkLink = a?.closest?.('#team-talk a')?.getAttribute('href');
+    const liveId = a?.closest?.('.live-row')?.dataset.id;
     const chip = a?.classList?.contains('chipbtn') ? [a.parentElement.id, [...a.parentElement.children].indexOf(a)] : null;
     draw();
     if (seatId) document.querySelector('.seat[data-id="' + CSS.escape(seatId) + '"]')?.focus();
     else if (onOwner) document.querySelector('.seat.owner')?.focus();
     else if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
     else if (chip) $(chip[0])?.children[chip[1]]?.focus();
+    else if (liveId) document.querySelector('.live-row[data-id="' + CSS.escape(liveId) + '"]')?.focus();
     else if (talkLink) [...document.querySelectorAll('#team-talk a')].find(x => x.getAttribute('href') === talkLink)?.focus();
   }
   const map = $('office-map');
@@ -145,7 +147,7 @@ function client() {
   }
   const marks = {running:'…', waiting:'!', blocked:'×', assigned:'•', completed:'✓', needs_qualification:'?', not_verified:'?'};
   function figure(g, color, h, bodyClass, look) {
-    if (look?.gender === 'woman' && !['bun','ponytail'].includes(look.hairStyle)) g.append(s('rect', {x:-8, y:-30, width:16, height:look.hairStyle === 'long' ? 20 : 12, rx:5, fill:look.hair}));
+    if (look?.gender === 'woman' && !['bun','ponytail'].includes(look.hairStyle)) g.append(s('rect', {x:-10, y:-31, width:20, height:look.hairStyle === 'long' ? 19 : 12, rx:6, fill:look.hair}));
     g.append(s('ellipse', {cx:0, cy:14, rx:22, ry:8, class:'shadow'}),
       s('path', {d:'M-10 0 Q-10 -17 0 -17 Q10 -17 10 0 Z', ...(bodyClass ? {class:bodyClass} : {fill:color})}),
       s('circle', {cx:0, cy:-24, r:7.5, fill:look?.skin ?? skins[h % skins.length]}),
@@ -261,8 +263,8 @@ function client() {
   let view3d = null, view = '2d';
   const lowEnd = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
   // Viewer preferences for the 3D room, kept on this device only.
-  let view3dSettings = {light:'day', labels:false, low:false};
-  try { const kept = localStorage.getItem('badp-office-3d'); if (kept) Object.assign(view3dSettings, JSON.parse(kept)); else view3dSettings.low = Boolean(lowEnd); } catch {}
+  let view3dSettings = {light:'day', labels:false, low:Boolean(lowEnd)};
+  try { const kept = localStorage.getItem('badp-office-3d'); if (kept) Object.assign(view3dSettings, JSON.parse(kept)); } catch {}
   const lightControl = $('light-mode'), labelControl = $('role-labels'), lowControl = $('low-power');
   if (!['day','night'].includes(view3dSettings.light)) view3dSettings.light = 'day';
   lightControl.value = view3dSettings.light; labelControl.checked = Boolean(view3dSettings.labels);
@@ -286,7 +288,7 @@ function client() {
         teamColor:id => teamOf(id)?.color ?? '#64748b', accent:() => getComputedStyle(root).getPropertyValue('--accent').trim() || '#17547b',
         zoneName:id => id === 'all' ? t('Lobby · you','الاستقبال · أنت') : (ar ? teamOf(id)?.ar : teamOf(id)?.en) ?? id,
         headline, settings:() => view3dSettings,
-        lost:() => { view3d = null; setView('2d'); $('view-3d').disabled = true; }});
+        lost:() => { view3d = null; setView('2d'); }});
       if (!view3d) next = '2d';
     }
     view = next;
@@ -297,15 +299,16 @@ function client() {
     $('view-2d').setAttribute('aria-pressed', String(view === '2d'));
     $('view-3d-help').hidden = view !== '3d';
     $('view-3d-controls').hidden = view !== '3d';
-    if (view === '3d') { view3d.update(); view3d.focus(room); }
+    if (view === '3d' && view3d) { view3d.update(); view3d.focus(room); }
   }
-  $('view-3d').disabled = !webgl;
+  $('view-3d').disabled = true;
   $('view-3d').addEventListener('click', () => setView('3d', true));
   $('view-2d').addEventListener('click', () => setView('2d', true));
   let viewChosen = false;
   function initView() {
     if (viewChosen) return;
     viewChosen = true;
+    $('view-3d').disabled = !webgl;
     const auto = webgl && !lowEnd && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '3d' : '2d';
     setView(savedView === '3d' || savedView === '2d' ? savedView : auto);
   }
@@ -853,7 +856,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <button type="button" role="tab" id="tab-shipped" aria-controls="shipped-board">${t('Shipped and activity','ما تم شحنه والنشاط')}</button></div>
 <div class="layout" id="layout">
 <main>
-<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles not yet qualified or with no qualification record.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار لم تتأهل بعد أو بلا سجل تأهيل.')}</p><div class="viewbar" role="group" aria-label="${t('Office view','عرض المكتب')}"><button type="button" id="view-3d" aria-pressed="false">${t('3D view','عرض ثلاثي الأبعاد')}</button><button type="button" id="view-2d" aria-pressed="true">${t('2D view','عرض ثنائي الأبعاد')}</button></div><p id="view-3d-help" class="muted" hidden>${t('Drag to turn the office, use + and − to zoom, and choose a team name to walk there. Select a person to open their file. Walking shows recorded handoffs; dimmed people are not qualified yet.','اسحب لتدوير المكتب، واستخدم + و − للتكبير، واختر اسم فريق للانتقال إليه. اضغط على شخص لفتح ملفه. المشي يعكس التسليمات المسجلة؛ الأشخاص الباهتون لم يتأهلوا بعد.')}</p><div id="office-3d-wrap" class="w3" hidden><canvas id="office-3d" tabindex="0" role="img" aria-label="${t('3D office floor. Use the arrow keys to turn and + or − to zoom.','طابق المكتب ثلاثي الأبعاد. استخدم الأسهم للتدوير و + أو − للتكبير.')}"></canvas><div id="office-3d-overlay"></div><div class="w3-ctl"><button type="button" id="zoom-in" aria-label="${t('Zoom in','تكبير')}">+</button><button type="button" id="zoom-out" aria-label="${t('Zoom out','تصغير')}">−</button><button type="button" id="view-reset" aria-label="${t('Show the whole floor','عرض الطابق كاملاً')}">⤢</button></div></div><div id="view-3d-controls" class="ctl3" hidden><label>${t('Lighting','الإضاءة')} <select id="light-mode"><option value="day">${t('Day','نهار')}</option><option value="night">${t('Night','ليل')}</option></select></label><label><input type="checkbox" id="role-labels"> ${t('Role labels','أسماء الأدوار')}</label><label><input type="checkbox" id="low-power"> ${t('Low performance mode','وضع الأداء المنخفض')}</label></div><section id="live-work" class="live" aria-labelledby="live-work-title"><h3 id="live-work-title">${t('Working now','يعمل الآن')} <span id="live-work-count" class="pill"></span></h3><p id="live-work-empty" class="muted" hidden>${t('No role is running, waiting or blocked right now.','لا يوجد دور يعمل أو ينتظر أو متعثر الآن.')}</p><ul id="live-work-list"></ul></section><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><section class="talk" aria-labelledby="team-talk-title"><h2 id="team-talk-title">${t('Team conversation','حديث الفريق')}</h2><p class="muted">${t('Recorded handoffs between agents, newest run first. Read-only: built from the activity record, nothing is invented.','التسليمات المسجلة بين الوكلاء، الأحدث أولاً. للقراءة فقط: مأخوذة من سجل النشاط ولا شيء مختلَق.')}</p><div id="team-talk"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
+<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Select a colleague at their desk to open their file. Choose a room name, or use the arrow keys on room names, to show only that team. Dimmed desks are roles not yet qualified or with no qualification record.','اضغط على زميل في مكتبه لفتح ملفه. اختر اسم غرفة، أو استخدم مفاتيح الأسهم على أسماء الغرف، لعرض فريقها فقط. المكاتب الباهتة لأدوار لم تتأهل بعد أو بلا سجل تأهيل.')}</p><div class="viewbar" role="group" aria-label="${t('Office view','عرض المكتب')}"><button type="button" id="view-3d" aria-pressed="false">${t('3D view','عرض ثلاثي الأبعاد')}</button><button type="button" id="view-2d" aria-pressed="true">${t('2D view','عرض ثنائي الأبعاد')}</button></div><p id="view-3d-help" class="muted" hidden>${t('Drag sideways to turn the office (drag up or down with a mouse to tilt), use + and − to zoom, and choose a team name to walk there. Select a person to open their file. Walking shows recorded handoffs; dimmed people are not qualified yet.','اسحب أفقياً لتدوير المكتب (وبالماوس لأعلى أو لأسفل للإمالة)، واستخدم + و − للتكبير، واختر اسم فريق للانتقال إليه. اضغط على شخص لفتح ملفه. المشي يعكس التسليمات المسجلة؛ الأشخاص الباهتون لم يتأهلوا بعد.')}</p><div id="office-3d-wrap" class="w3" hidden><canvas id="office-3d" tabindex="0" role="img" aria-label="${t('3D office floor. Use the arrow keys to turn and + or − to zoom.','طابق المكتب ثلاثي الأبعاد. استخدم الأسهم للتدوير و + أو − للتكبير.')}"></canvas><div id="office-3d-overlay"></div><div class="w3-ctl"><button type="button" id="zoom-in" aria-label="${t('Zoom in','تكبير')}">+</button><button type="button" id="zoom-out" aria-label="${t('Zoom out','تصغير')}">−</button><button type="button" id="view-reset" aria-label="${t('Show the whole floor','عرض الطابق كاملاً')}">⤢</button></div></div><div id="view-3d-controls" class="ctl3" hidden><label>${t('Lighting','الإضاءة')} <select id="light-mode"><option value="day">${t('Day','نهار')}</option><option value="night">${t('Night','ليل')}</option></select></label><label><input type="checkbox" id="role-labels"> ${t('Role labels','أسماء الأدوار')}</label><label><input type="checkbox" id="low-power"> ${t('Low performance mode','وضع الأداء المنخفض')}</label></div><section id="live-work" class="live" aria-labelledby="live-work-title"><h3 id="live-work-title">${t('Working now','يعمل الآن')} <span id="live-work-count" class="pill"></span></h3><p id="live-work-empty" class="muted" hidden>${t('No role is running, waiting or blocked right now.','لا يوجد دور يعمل أو ينتظر أو متعثر الآن.')}</p><ul id="live-work-list"></ul></section><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><section class="talk" aria-labelledby="team-talk-title"><h2 id="team-talk-title">${t('Team conversation','حديث الفريق')}</h2><p class="muted">${t('Recorded handoffs between agents, newest run first. Read-only: built from the activity record, nothing is invented.','التسليمات المسجلة بين الوكلاء، الأحدث أولاً. للقراءة فقط: مأخوذة من سجل النشاط ولا شيء مختلَق.')}</p><div id="team-talk"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>

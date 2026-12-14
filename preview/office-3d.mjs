@@ -34,7 +34,10 @@ export function personLook(id) {
 // Floor plan in metres: team areas on a 4-column grid with corridors between
 // them, and a double-width lobby (the owner's desk) in the front row.
 export function layout3d(teams, colleagues) {
-  const W = 8, D = 6, G = 1.6, cols = 4;
+  const W = 8, G = 1.6, cols = 4;
+  // Four desks per row; a team area grows deeper when a team has more than 12 roles.
+  const most = Math.max(1, ...teams.map(t => colleagues.filter(c => c.team === t.id).length));
+  const deskRows = Math.max(3, Math.ceil(most / 4)), D = Math.max(6, deskRows * 1.85 + .45);
   const cx = col => (col - (cols - 1) / 2) * (W + G), cz = row => row * (D + G);
   const cells = [];
   for (let row = 0; cells.length < teams.length; row++)
@@ -44,13 +47,14 @@ export function layout3d(teams, colleagues) {
   const lobby = {id:'all', color:'#a87938', x:0, z:cz(2), w:2 * W + G, d:D, row:2};
   zones.push(lobby);
   const fill = [[0, 1], [0, 2], [1, 1], [1, 2], [0, 0], [0, 3], [1, 0], [1, 3], [2, 1], [2, 2], [2, 0], [2, 3]];
+  for (let r = 3; r < deskRows; r++) fill.push([r, 1], [r, 2], [r, 0], [r, 3]);
   const seats = {};
   for (const z of zones) {
     if (z.id === 'all') continue;
     const members = colleagues.filter(c => c.team === z.id).slice(0, fill.length);
     members.forEach((c, i) => {
       const [r, k] = fill[i];
-      seats[c.id] = {x:z.x + (k - 1.5) * 1.9, z:z.z + (r - 1) * 1.85 - .35, zone:z.id};
+      seats[c.id] = {x:z.x + (k - 1.5) * 1.9, z:z.z - D / 2 + .95 + r * 1.85, zone:z.id};
     });
   }
   const rows = Math.max(...zones.map(z => z.row)) + 1;
@@ -72,7 +76,8 @@ export function route3d(plan, from, to) {
   const ax = aisle(s, a);
   const route = [{x:s.x, z:s.z}, {x:ax, z:s.z}];
   const end = to === 'owner' ? [goal] : [{x:aisle(goal, b), z:goal.z}];
-  if (a === b) return [...route, {x:end[0].x, z:s.z}, ...end];
+  // Inside one area, cross along the free strip at its front rather than through a row of chairs.
+  if (a === b) { const strip = a.z + a.d / 2 - .2; return [...route, {x:ax, z:strip}, {x:end[0].x, z:strip}, ...end]; }
   const frontA = a.z + a.d / 2 + plan.G / 2, frontB = b.z + b.d / 2 + plan.G / 2;
   const bx = end[0].x;
   route.push({x:ax, z:frontA});
@@ -80,7 +85,7 @@ export function route3d(plan, from, to) {
   else {
     const inZone = (x, z0, z1) => plan.zones.some(z => z !== a && z !== b && Math.abs(x - z.x) < z.w / 2 &&
       Math.min(z0, z1) < z.z + z.d / 2 && Math.max(z0, z1) > z.z - z.d / 2);
-    const vx = [...plan.corridorX].sort((p, q) => Math.abs(p - (ax + bx) / 2) - Math.abs(q - (ax + bx) / 2)).find(x => !inZone(x, frontA, frontB));
+    const vx = [...plan.corridorX].sort((p, q) => Math.abs(p - (ax + bx) / 2) - Math.abs(q - (ax + bx) / 2)).find(x => !inZone(x, frontA, frontB)) ?? plan.corridorX[0];
     route.push({x:vx, z:frontA}, {x:vx, z:frontB}, {x:bx, z:frontB});
   }
   return [...route, ...end];
@@ -406,7 +411,8 @@ vc=lit>.5?c*tint:c*tint*(amb*.72+sun*d);gl_Position=vp*m*vec4(p,1.);}`;
       if (motion && !still()) {
         const key = c.id + '>' + motion.target;
         if (!routes.has(key)) routes.set(key, route3d(plan, c.id, motion.target === 'owner' || !plan.seats[motion.target] ? 'owner' : motion.target));
-        pose = walkAt(routes.get(key), sec + (look.top.length * 7 + c.id.length * 3) % 11, 1.1);
+        let ph = 0; for (const ch of c.id) ph = (ph * 31 + ch.charCodeAt(0)) % 997;
+        pose = walkAt(routes.get(key), sec + ph / 37, 1.1);
       }
       const seated = !pose.away;
       const heading = pose.heading == null ? (motion?.target === 'owner' ? Math.PI : 0) : pose.heading;
@@ -513,7 +519,8 @@ vc=lit>.5?c*tint:c*tint*(amb*.72+sun*d);gl_Position=vp*m*vec4(p,1.);}`;
   document.addEventListener('visibilitychange', kick);
   addEventListener('resize', kick);
   reduce.addEventListener?.('change', kick);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; api.lost(); });
+  // On a lost context, hand back to 2D with a fresh canvas so 3D can start again.
+  canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); raf = 0; plan = null; overlay.replaceChildren(); canvas.replaceWith(canvas.cloneNode()); api.lost(); });
 
   function overview() {
     const b = plan.bounds, portrait = wrap.clientHeight > wrap.clientWidth;

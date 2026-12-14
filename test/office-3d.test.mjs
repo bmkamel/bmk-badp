@@ -26,6 +26,15 @@ test('every role has one desk in its team area and no two desks overlap', () => 
     assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2, a.id + ' and ' + b.id + ' do not overlap');
   }
   assert.ok(plan.zones.some(z => z.id === 'all'), 'the lobby with the owner is on the floor');
+  const crowd = [...colleagues, ...Array.from({length: 7}, (_, i) => ({id: 'extra-' + i, team: 'quality', status: 'available'}))];
+  const big = layout3d(officeTeams, crowd);
+  assert.equal(Object.keys(big.seats).length, crowd.length, 'a team larger than 12 still gets a desk for everyone');
+  const q = big.zones.find(z => z.id === 'quality');
+  for (const c of crowd.filter(c => c.team === 'quality')) assert.ok(Math.abs(big.seats[c.id].z - q.z) < q.d / 2 - .9, c.id + ' desk fits the deeper area');
+  for (const [from, to] of [['extra-6', 'browser-qa'], ['extra-6', 'company-director']]) {
+    const route = route3d(big, from, to);
+    assert.ok(route.every(p => Number.isFinite(p.x) && Number.isFinite(p.z)), from + ' → ' + to + ' has a finite route');
+  }
 });
 
 test('people are a deterministic, original mix of women and men', () => {
@@ -54,7 +63,12 @@ test('walking routes start at the desk, end at the target and keep out of other 
       for (const z of plan.zones) if (!allowed.has(z.id)) assert.ok(!inside(p, z), `${from} → ${to} cuts through ${z.id}`);
     }
   }
-  const route = route3d(plan, 'browser-qa', 'quality-lead');
+  const same = route3d(plan, 'browser-qa', 'quality-lead'), seats = Object.entries(plan.seats).filter(([id]) => id !== 'browser-qa' && id !== 'quality-lead');
+  for (let i = 1; i < same.length; i++) for (let k = 0; k <= 20; k++) {
+    const p = {x: same[i - 1].x + (same[i].x - same[i - 1].x) * k / 20, z: same[i - 1].z + (same[i].z - same[i - 1].z) * k / 20};
+    for (const [id, s] of seats) assert.ok(Math.hypot(p.x - s.x, p.z - s.z) > .5, 'walks around ' + id + ' instead of through their chair');
+  }
+  const route = same;
   assert.deepEqual(walkAt(route, 0, 1.2).at, route[0], 'a walk starts seated at the desk');
   assert.equal(walkAt(route, 0, 1.2).moving, false);
 });

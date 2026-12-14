@@ -134,7 +134,7 @@ jobs:
               {type:"plain_text", name:"BADP_GROQ_FREE_VERIFIED", text:(env.BADP_GROQ_FREE_VERIFIED // "")}]
           else . end' > "$metadata"
           modules=()
-          for module in preview/*.mjs src/{development-runner,d1-run-store,static-sandbox,plan,patch-policy,pipeline,run-store,company-roster,free-model-budget}.mjs; do
+          for module in preview/*.mjs src/{development-runner,d1-run-store,static-sandbox,plan,patch-policy,pipeline,run-store,company-roster,company-leadership,free-model-budget}.mjs; do
             modules+=(-F "$module=@$module;type=application/javascript+module;filename=$module")
           done
           curl --fail --silent --show-error --max-time 30 -X PUT -H "Authorization: Bearer $CF_TOKEN" \

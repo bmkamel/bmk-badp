@@ -11,14 +11,11 @@ cleanup() {
 trap cleanup EXIT
 disk=$(df -PB1 "$work" | awk 'NR == 2 {print $4}')
 memory=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
-# Automatic mode selects the largest admitted local profile that fits before
-# downloading anything. Only the separately authorized director task uses it.
+# The one-line director contract is latency-sensitive, not a general coding task.
+# Run 49401626384 loaded 7B successfully but exceeded the inference timeout.
+# Prefer the smaller pinned model for this exact contract; 7B remains explicit.
 if [[ "$profile" == auto && "${2:-}" == --director-local-proposal ]]; then
-  if node "$repo/scripts/open-weight-cpu-manifest.mjs" qwen-coder-7b "$disk" "$memory" >/dev/null 2>&1; then
-    profile=qwen-coder-7b
-  else
-    profile=qwen-coder-1.5b
-  fi
+  profile=qwen-coder-1.5b
 fi
 config=$(node "$repo/scripts/open-weight-cpu-manifest.mjs" "$profile" "$disk" "$memory")
 echo "Selected pinned CPU profile: $profile"

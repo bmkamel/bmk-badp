@@ -11,19 +11,15 @@ import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 import {createActivityRecorder} from '../src/agent-activity.mjs';
 
-// Roles admitted after a recorded qualification run (config/qualified-roles.json,
-// changed only by reviewed PR) plus any in the BADP_QUALIFIED_ROLES variable.
-// Unknown names are ignored; the core wave-1 roles are the default.
-const coreRoles=roleActivation.filter(r=>r.wave===1).map(r=>r.id);
-const recorded=Object.keys(JSON.parse(readFileSync(new URL('../config/qualified-roles.json',import.meta.url),'utf8')).roles);
-const admitted=[...recorded,...(process.env.BADP_QUALIFIED_ROLES??'').split(',').map(s=>s.trim())].filter(id=>roleActivation.some(r=>r.id===id));
-const qualifiedRoles=[...new Set([...coreRoles,...admitted])];
+import {admissions} from "./roster.mjs";
+const qualifiedRoles=admissions();
 
 // Shadow run of the free agent team. propose and review use free model routes
 // with per-model D1 admission; verify runs offline without any credentials.
 // No mode opens a PR, merges, deploys or writes engineering tasks.
 const [mode,out,...inputs]=process.argv.slice(2);
 assert.ok(['propose','verify','review','qualify','probe'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify|probe <out> [inputs]');
+if(["propose","review"].includes(mode)&&!["company-director","product-owner"].every(id=>qualifiedRoles.includes(id)))throw Error("required role withdrawn");
 const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,timeout:10000});
 const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
 const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
@@ -68,7 +64,6 @@ async function d1Infer(){
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
  const activity=createActivityRecorder({db,runId:process.env.GITHUB_RUN_ID??null,onError:()=>{}});
- await activity.syncQualified(qualifiedRoles);
  return {infer,usage,activity};
 }
 
@@ -111,7 +106,7 @@ if(mode==='propose'){
  const result=await qualifyWave(wave,{infer:activity.wrapInfer(raw,{phase:'qualify',usage})});
  await activity.recordQualification(result.results,qualifiedRoles);
  save({status:'qualified',summary:activationSummary(),...result,
-  admitHint:'After review, add qualified roles to the BADP_QUALIFIED_ROLES repository variable.',usage});
+  admitHint:'After review, record evidence in config/qualified-roles.json via PR.',usage});
 }else if(mode==='verify'){
  assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
  const proposed=load(inputs[0]);

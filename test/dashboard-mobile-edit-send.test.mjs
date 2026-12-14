@@ -28,3 +28,9 @@ test('only the exact one-line CSS rule is accepted, and the task disappears once
  for(const bad of [rule.replace('560px','900px'),rule.replace('48px','40px'),rule+'\n#send{display:none}',rule.replace('#workspace-edit-send','#send'),'@media (max-width: 560px) { body { display: none; } }'])
   assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+bad}]})),/invalid_dashboard_patch|dashboard_acceptance_failed/);
 });
+
+test('every single-file media-rule task gets the one-patch prompt, never the two-file prompt',async()=>{
+ const {singleMediaRuleKinds}=await import('../src/dashboard-task-engineering.mjs');
+ assert.ok(singleMediaRuleKinds.includes('dashboard-mobile-edit-send'));
+ for(const kind of singleMediaRuleKinds)assert.equal(dashboardTaskContract(kind).files.length,1,kind);
+});

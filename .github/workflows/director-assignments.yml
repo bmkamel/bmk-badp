@@ -3,7 +3,8 @@ name: BADP Director Assignments
 # from current repository evidence, without a chat prompt and without the legacy
 # engineering queue. Research, implementation, QA, review and release are
 # separate jobs owned by distinct roster roles, each with only the access its
-# stage needs. It recurs on a schedule and after every successful deploy.
+# stage needs. It recurs on a schedule, after every successful push deploy, and
+# after each of its own verified releases (the release job dispatches the next run).
 on:
   schedule:
     - cron: '41 */2 * * *'

@@ -152,6 +152,11 @@ if(stage==='assign'){
   qaDigest:process.env.QA_DIGEST,run:runUrl,deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
  await advance(plan.id,'deployed',assignmentRoles.release,{evidence:JSON.stringify(evidence)});
  summary('Deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified at https://badp-r1-preview.bmkamel.workers.dev/api/health');
+ // A deploy dispatched by the workflow token starts no workflow_run, so the
+ // director starts its own next cycle. It queues behind this run (no cancel) and
+ // idles when no authorized task is left, so the chain ends by itself.
+ await github('/actions/workflows/director-assignments.yml/dispatches','POST',{ref:'main'});
+ summary('Next director cycle dispatched.');
 }else if(stage==='block'){
  if(!existsSync(files.plan))process.exit(0);
  const plan=load(files.plan);

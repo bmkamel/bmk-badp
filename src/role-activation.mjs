@@ -5,7 +5,7 @@ import {deterministicRoleIds,runDeterministicRole,greetingContract,greetingTest,
 import {verifyTestFirstCandidate,runNodeTests} from './test-first-verifier.mjs';
 import {askAgent} from './free-agent-pipeline.mjs';
 
-// All 41 roster roles, brought online in four waves. 16 roles are deterministic
+// All 44 roster roles, brought online in four waves. 19 roles are deterministic
 // (no model call). 25 use free model routes through rotation. Code-writing roles
 // outside low-risk paths stay propose-only: there is no trusted verifier for
 // src/, db/ or workflows yet, and the blueprint classes those changes as
@@ -30,7 +30,7 @@ const plan=Object.fromEntries([
  ...['knowledge-curator','efficiency-analyst','observability-engineer','improvement-analyst'].map(id=>R(id,3,'deterministic')),
  // Wave 4: propose-only engineers for paths that still lack a trusted verifier.
  ...['backend-engineer','data-engineer','integration-engineer','platform-engineer','build-engineer'].map(id=>R(id,4,'advice','small',{proposeOnly:true})),
- ...['release-readiness-specialist','rollback-verifier'].map(id=>R(id,4,'deterministic')),
+ ...['database-administrator','application-security','cybersecurity-analyst','release-readiness-specialist','rollback-verifier'].map(id=>R(id,4,'deterministic')),
 ]);
 
 export const roleActivation=Object.freeze(companyRoster.map(role=>{
@@ -41,7 +41,7 @@ export const roleActivation=Object.freeze(companyRoster.map(role=>{
   tier:execution==='model'?p.tier:null,coreAgent:p.agent??null,proposeOnly:p.proposeOnly===true,
   canShip:execution==='model'&&['patch'].includes(p.output)&&p.proposeOnly!==true});
 }));
-if(roleActivation.length!==41||Object.keys(plan).length!==41)throw Error('role_activation_incomplete');
+if(roleActivation.length!==44||Object.keys(plan).length!==44)throw Error('role_activation_incomplete');
 if(roleActivation.filter(r=>r.execution==='deterministic').some(r=>!deterministicRoleIds.includes(r.id)))throw Error('deterministic_role_missing');
 
 const obj=fields=>({type:'object',required:Object.keys(fields),additionalProperties:false,properties:fields});

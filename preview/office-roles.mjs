@@ -19,6 +19,9 @@ const authority = {
 
 // [id, authority, inputs, outputs, handoff]
 const rows = [
+ ['database-administrator','verify',L('D1 migration and test rows','ترحيل D1 وبيانات اختبار'),L('Integrity and query plan evidence','دليل سلامة البيانات وخطة الاستعلام'),'data-architect'],
+ ['application-security','verify',L('Approved file index','فهرس الملفات المصرح بها'),L('Privacy regression results','نتائج اختبارات حماية الخصوصية'),'quality-lead'],
+ ['cybersecurity-analyst','verify',L('Role access policy','سياسة وصول الأدوار'),L('Least privilege audit','تقرير مراجعة الصلاحيات'),'platform-engineer'],
  ['company-director','decide',L('Verified evidence and the locked test','الأدلة المتحقق منها والاختبار المقفل'),L('Approve or hold, with reasons','اعتماد أو إيقاف مع الأسباب'),'release-verifier'],
  ['staffing-scout','plan',L('Task needs and qualified roles','احتياجات المهمة والأدوار المؤهلة'),L('A minimal squad for one task','أصغر فريق لمهمة واحدة'),'capacity-planner'],
  ['capacity-planner','plan',L('Squad request and free quota left','طلب الفريق والحصة المجانية المتبقية'),L('Run now or defer, within free caps','تشغيل الآن أو التأجيل ضمن الحدود المجانية'),'product-owner'],
@@ -67,4 +70,4 @@ export const roleProfiles = Object.freeze(officeRoster.map(role => {
  if (!r) throw Error('role_profile_missing:' + role.id);
  return Object.freeze({id: role.id, authority: authority[r[1]], authorityKind: r[1], inputs: r[2], outputs: r[3], handoff: r[4]});
 }));
-if (roleProfiles.length !== 41 || rows.length !== 41) throw Error('role_profiles_incomplete');
+if (roleProfiles.length !== 44 || rows.length !== 44) throw Error('role_profiles_incomplete');

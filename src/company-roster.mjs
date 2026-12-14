@@ -1,4 +1,7 @@
 const records = [
+ ['database-administrator','architecture','D1 database administrator','Check D1 migration repeatability, foreign keys, data retention and query plans in isolated SQLite fixtures.','d1,sqlite,query-planning,migration-validation','verify'],
+ ['application-security','quality','Application security engineer','Verify private data handling, source redaction and role boundaries using offline fixtures.','privacy,access-control,secure-design,qa','verify'],
+ ['cybersecurity-analyst','platform','Cybersecurity analyst','Audit least privilege and record access policy drift for independent review.','cybersecurity,least-privilege,control-audit','verify'],
  ['company-director','governance','Company director','Review checked release candidates, approve or hold, and hand approved scoped work to the native publisher.','release-approval,product-governance,acceptance','release-check'],
  ['staffing-scout','people-ops','HR manager','Resolve capability gaps, define specialist roles and qualification criteria, and assemble bounded squads.','staffing,team-design,qualification','plan'],
  ['capacity-planner','people-ops','Capacity planner','Allocate qualified staff within approved capacity and cost limits.','capacity,staffing','plan'],

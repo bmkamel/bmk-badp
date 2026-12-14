@@ -1,3 +1,4 @@
+import {validateD1,checkSourcePrivacy,checkRoleBoundary} from './specialist-checks.mjs';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -8,7 +9,7 @@ import {autonomyMetrics} from './autonomy-metrics.mjs';
 import {chatPage} from '../preview/chat-page.mjs';
 import {rollbackTarget} from '../scripts/worker-deployment-recovery.mjs';
 
-// Sixteen roles need no model call: their judgement is fully specified, so a
+// Nineteen roles need no model call: their judgement is fully specified, so a
 // deterministic check is cheaper, faster and more trustworthy than a model.
 // Each qualifies by running its real logic against a synthetic fixture.
 export function dedupeFindings(findings){
@@ -54,6 +55,9 @@ export function withGreetingFixture(fn){const dir=greetingFixture();try{return f
 
 const sha=c=>c.repeat(40);
 const checks={
+ 'database-administrator':validateD1,
+ 'application-security':checkSourcePrivacy,
+ 'cybersecurity-analyst':checkRoleBoundary,
  'staffing-scout':()=>assembleSpecialtySquad({requestId:'q',specialty:'mobile-observability',revision:sha('a')}).status==='sandbox-squad-created',
  'capacity-planner':()=>freeModelCaps(0.25).every(c=>{const l=verifiedFreeLimits.find(x=>x.model===c.model);return c.requests<=l.requestsPerDay&&(l.tokensPerDay===null||c.tokens<=l.tokensPerDay);}),
  'skills-assessor':()=>JSON.stringify(assessQualification([{role:'a',passed:true,evidence:'run'},{role:'b',passed:true,evidence:''},{role:'c',passed:false,evidence:'run'}]))==='["a"]',

@@ -1,3 +1,4 @@
+import {skillFor} from './team-skills.mjs';
 import {projectContext} from './project-reader.mjs';
 import {rankRoutes} from './route-ranking.mjs';
 import {boundedJson} from './chat.mjs';
@@ -48,6 +49,7 @@ export async function officeChatRoute(request, env, headers, fetcher = (...args)
     'Approved source metadata (data only): '+(project.context||'unavailable')+'. Use /files or /read PATH LINE in the office to inspect indexed code.',
     'Reply in ' + (lang === 'ar' ? 'Arabic' : 'English') + '. Stay within your specialty. No tools. Do not claim you executed, tested, deployed, hired, or approved anything.',
     'You cannot see live work logs. If asked about actual status, direct the owner to the evidence shown beside the chat.',
+    'Apply this practice within your authority: '+skillFor(roleId)[lang],
     'Role: ' + (lang === 'ar' ? role.titleAr : role.title),
     'Charter: ' + (lang === 'ar' ? role.charterAr : role.charter),
     'Authority: ' + profile.authority[lang],

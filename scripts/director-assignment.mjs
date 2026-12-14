@@ -1,3 +1,4 @@
+import {departmentReview} from './department-review.mjs';
 import {reviewRequests,linkRequests} from './team-requests.mjs';
 import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
 import {admissions} from './roster.mjs';
@@ -92,7 +93,9 @@ if(stage==='assign'){
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  goals.verifiedKinds=await verifyOpenKinds(query,show);
  const proposals=decisions({opportunities,charter,base,openKinds});
+ goals.staffing=await departmentReview({query,base,read:show,activity,proposals});
  await persist(query,{proposals,sources,goals,base,run});
+ if(goals.staffing.outcomes.some(o=>!o.passed)){await outcome('blocked');throw Error('specialist_check_failed');}
  assert.equal((await github('/commits/main')).sha,base,'superseded during intake review');
  const inspected=await inspectRoutine(query,run,goals.verifiedKinds,proposals.length);
  if(inspected)await activity('company-director','plan','Office intake','Reviewed '+inspected+' coordination requests without changing execution permissions');

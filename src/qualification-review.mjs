@@ -5,6 +5,7 @@ import {dashboardTaskContract,materializeDashboardCandidate} from './dashboard-t
 // The catalog is local and reviewed. A topic is never a file path or a command.
 // A matching baseline may disprove a hypothesis. It never licenses a patch.
 const baselines=new Map([
+ ['browser testing',['scripts/browser-qa.mjs',/Office directory/,'.github/workflows/ci.yml',/node scripts\/browser-qa/]],
  ['version history',['preview/chat.mjs',/function versionLink\(/,'test/chat-versions.test.mjs',/original version is unchanged/]],
  ['multi-agent',['src/role-activation.mjs',/function selectSquad\(/,'test/role-activation.test.mjs',/squads come only from qualified roles/]],
  ['sandbox',['src/test-first-verifier.mjs',/verifyTestFirstCandidate/,'test/test-first-verifier.test.mjs',/verifyTestFirstCandidate/]],

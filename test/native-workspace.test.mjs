@@ -78,3 +78,17 @@ test('private preview identifies the selected task and keeps review evidence sep
   assert.match(chatScript,/activePreviewId === id && evidenceRequest === request/);
   assert.match(chatScript,/result.state !== 'review'\) \{ closePreview\(false\)/);
 });
+
+test('task cards label owner, stage, tests and preview in Arabic and English and mark missing evidence unverified',()=>{
+  for(const [lang,words] of [['en',['Owner','Stage','Tests','Review','Preview','Unverified','Active tasks','Not available yet','Replaced by a later release']],
+    ['ar',['المسؤول','المرحلة','الاختبارات','المراجعة','المعاينة','غير متحقق','المهام النشطة','غير متاحة بعد','استُبدلت بإصدار أحدث']]]){
+    const page=chatPage(lang,'dark');
+    for(const word of words) assert.ok(page.includes(word)||chatScript.includes(word),`${lang}: ${word}`);
+    assert.match(page,/data-state="active"/);
+    assert.match(page,/<option value="active">/);
+  }
+  assert.match(chatScript,/workspace=\[\]/);
+  assert.match(chatScript,/viewOf\(task\)/);
+  assert.match(chatScript,/className='task-facts'/);
+  assert.match(chatScript,/rel='noopener noreferrer'/);
+});

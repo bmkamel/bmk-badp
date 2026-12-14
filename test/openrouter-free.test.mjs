@@ -43,3 +43,35 @@ test('reports a missing HTTP response body with a safe code',async()=>{
  const run=createOpenRouterFreeTransport({...base,fetcher:async()=>new Response(null,{status:200})});
  await assert.rejects(run({messages}),/cloud_response_body_missing/);
 });
+
+test('backup credential is selected only after 401 and reserves the same quota again',async()=>{
+ const keys=[],permits=[];
+ const send=createOpenRouterFreeTransport({...base,backupApiKey:'fixture-backup',admission:{reserve:async p=>{permits.push(p);return {allowed:true};}},fetcher:async(_url,opts)=>{
+  keys.push(opts.headers.authorization);
+  assert.equal(JSON.parse(opts.body).provider.max_price.prompt,0);
+  return keys.length===1?new Response('',{status:401}):response(0);
+ }});
+ assert.equal(await send({messages}),'{}');
+ assert.equal(await send({messages}),'{}');
+ assert.deepEqual(keys,['Bearer test-only','Bearer fixture-backup','Bearer fixture-backup']);
+ assert.equal(permits.length,3);
+ assert.ok(permits.every(p=>p.providerId==='openrouter-free'));
+});
+test('backup cannot bypass quota, rate limit, policy or cost rejection',async()=>{
+ for(const status of [403,429,402,503]){
+  let calls=0;
+  const send=createOpenRouterFreeTransport({...base,backupApiKey:'fixture-backup',fetcher:async()=>{calls++;return new Response('',{status});}});
+  await assert.rejects(send({messages}));assert.equal(calls,1);
+ }
+ let calls=0,reserved=0;
+ const send=createOpenRouterFreeTransport({...base,backupApiKey:'fixture-backup',admission:{reserve:async()=>({allowed:++reserved===1})},fetcher:async()=>{calls++;return new Response('',{status:401});}});
+ await assert.rejects(send({messages}),/cloud_quota_denied/);
+ assert.equal(calls,1);assert.equal(reserved,2);
+});
+test('backup-only configuration works and duplicate credentials are not retried',async()=>{
+ const send=createOpenRouterFreeTransport({...base,apiKey:undefined,backupApiKey:'fixture-backup',fetcher:async(_url,opts)=>{assert.equal(opts.headers.authorization,'Bearer fixture-backup');return response(0);}});
+ assert.equal(await send({messages}),'{}');
+ let calls=0;
+ const duplicate=createOpenRouterFreeTransport({...base,backupApiKey:base.apiKey,fetcher:async()=>{calls++;return new Response('',{status:401});}});
+ await assert.rejects(duplicate({messages}),/cloud_auth_rejected/);assert.equal(calls,1);
+});

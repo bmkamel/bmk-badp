@@ -171,6 +171,20 @@ export function verifyDashboardCandidate(kind,sources){
  return contract.checks.every(([path,check])=>typeof sources[path]==='string'&&check(sources[path]));
 }
 
+// For tasks whose whole answer is one media rule after a trusted anchor, the
+// anchor is supplied by BADP, not copied by the model: free models often mangle
+// a long minified CSS line. Only the model's rule line is kept; the trusted
+// verifier then checks that line exactly. Anything else is left unchanged.
+export function anchorRuleProposal(kind,proposal){
+ const anchors=contextAnchors[kind];
+ if(![...singleMediaRuleKinds,'dashboard-task-cards'].includes(kind)||!anchors||typeof proposal!=='string')return proposal;
+ let value;try{value=JSON.parse(proposal);}catch{return proposal;}
+ const [path]=Object.keys(anchors);const anchor=anchors[path][0];
+ const text=typeof value?.rule==='string'?value.rule:Array.isArray(value?.patches)&&value.patches.length===1&&value.patches[0]?.path===path&&typeof value.patches[0].replace==='string'?value.patches[0].replace:null;
+ const rule=text?.split('\n').map(line=>line.trim()).filter(line=>line.startsWith('@media')).at(-1);
+ if(!rule||Buffer.byteLength(rule)>400)return proposal;
+ return JSON.stringify({patches:[{path,find:anchor,replace:anchor+'\n'+rule}]});
+}
 export function materializeDashboardCandidate(kind,sources,proposal){
  let parsed;
  try{parsed=JSON.parse(proposal);}catch{throw Error('invalid_dashboard_proposal');}
@@ -301,7 +315,7 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
      reason=provider.replace('-','_')+'_context_limit';outcomes.push(reason);attempts.push({provider,outcome:'provider_or_validation_failure',code:reason});await record(provider,'provider_or_validation_failure',undefined);break;
     }
    }
-   const proposal=await send({messages:attemptMessages,jsonOutput:true,phase:'dashboard_patch'});
+   const proposal=anchorRuleProposal(kind,await send({messages:attemptMessages,jsonOutput:true,phase:'dashboard_patch'}));
    const result=materializeDashboardCandidate(kind,sources,proposal);
    await record(provider,'accepted',usage);
    attempts.push({provider,outcome:'accepted'});

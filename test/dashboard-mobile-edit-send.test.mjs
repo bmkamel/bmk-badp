@@ -34,3 +34,17 @@ test('every single-file media-rule task gets the one-patch prompt, never the two
  assert.ok(singleMediaRuleKinds.includes('dashboard-mobile-edit-send'));
  for(const kind of singleMediaRuleKinds)assert.equal(dashboardTaskContract(kind).files.length,1,kind);
 });
+
+test('BADP supplies the trusted anchor; only the model rule line is kept and still verified exactly',async()=>{
+ const {anchorRuleProposal}=await import('../src/dashboard-task-engineering.mjs');
+ const sources={'preview/chat-page.mjs':page};
+ const mangled=JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:'.edit-row{display:flex;gap:8px}',replace:'.edit-row{display:flex;gap:8px}\n'+rule}]});
+ assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,mangled),/invalid_dashboard_patch_find/,'the failure seen in run 49255578372');
+ const fixed=materializeDashboardCandidate('dashboard-mobile-edit-send',sources,anchorRuleProposal('dashboard-mobile-edit-send',mangled));
+ assert.equal(hasMobileEditSend(fixed['preview/chat-page.mjs']),true);
+ assert.ok(materializeDashboardCandidate('dashboard-mobile-edit-send',sources,anchorRuleProposal('dashboard-mobile-edit-send',JSON.stringify({rule}))));
+ for(const bad of ['@media (max-width: 560px) { body { display: none; } }',rule.replace('48px','44px')])
+  assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,anchorRuleProposal('dashboard-mobile-edit-send',JSON.stringify({rule:bad}))),/invalid_dashboard_patch|dashboard_acceptance_failed/,'the rule itself is still verified');
+ assert.equal(anchorRuleProposal('dashboard-data-freshness',mangled),mangled,'two-file tasks are untouched');
+ assert.equal(anchorRuleProposal('dashboard-mobile-edit-send','not json'),'not json');
+});

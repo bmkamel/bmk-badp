@@ -1,0 +1,65 @@
+{
+ "note": "Roles admitted after a recorded qualification run. Each entry names the run that proved it; remove an entry to withdraw a role.",
+ "roles": {
+  "staffing-scout": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "capacity-planner": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "skills-assessor": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "product-owner": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "frontend-engineer": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "quality-lead": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "unit-test-specialist": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "scope-reviewer": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "release-verifier": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "release-observer": {
+   "wave": 1,
+   "run": "49233223676",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  }
+ }
+}

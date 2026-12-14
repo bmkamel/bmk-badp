@@ -3,6 +3,7 @@ import {freeAgents,parseAgentJSON,validatePlan,validateTestProposal,validateImpl
 import {routeOrder} from './free-route-rotation.mjs';
 import {deterministicRoleIds,runDeterministicRole,greetingContract,greetingTest,withGreetingFixture} from './deterministic-roles.mjs';
 import {verifyTestFirstCandidate,runNodeTests} from './test-first-verifier.mjs';
+import {message} from './free-agent-pipeline.mjs';
 
 // All 41 roster roles, brought online in four waves. 16 roles are deterministic
 // (no model call). 25 use free model routes through rotation. Code-writing roles
@@ -80,7 +81,7 @@ export function validateAdvice(value,keywords){
 const scenario='Synthetic BADP fixture: the mobile dashboard (360px wide, Arabic RTL) shows a task as running after its workflow finished, and long Arabic task titles overflow their cards. The free model quota ran out twice this week.';
 const scenarioKeywords=['status','running','rtl','arabic','overflow','quota','mobile','card','refresh','stale','title','wrap'];
 const ask=async(infer,agent,payload)=>{
- const reply=await infer({agent,messages:[{role:'system',content:agent.system},{role:'user',content:JSON.stringify(payload)}],schema:agent.schema});
+ const reply=await infer({agent,messages:message(agent,payload),schema:agent.schema});
  return {value:parseAgentJSON(reply.content),route:reply.route??reply.provider};
 };
 
@@ -120,10 +121,13 @@ export async function qualifyModelRole(id,{infer,runTests=runNodeTests}={}){
    return result(ok,'patch-passes-locked-test-and-suite');
   }
   if(role.output==='review'){
-   const good=await ask(infer,agent,{contract:greetingContract,patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace:"return lang==='ar'?'مرحبا':'Hello';"}],checks:{baseFailed:true,candidatePassed:true,suitePassed:true}});
-   const bad=await ask(infer,agent,{contract:greetingContract,patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace:"return 'مرحبا';"}],checks:{baseFailed:true,candidatePassed:true,suitePassed:false}});
+   const sample=(replace,suitePassed)=>({contract:greetingContract,lockedTest:greetingTest.content,patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace}],
+    checks:{baseFailed:true,candidatePassed:true,suitePassed},note:suitePassed?'All independent checks passed.':'The full repository suite FAILED on this candidate.'});
+   const good=await ask(infer,agent,sample("return lang==='ar'?'مرحبا':'Hello';",true));
+   const bad=await ask(infer,agent,sample("return 'مرحبا';",false));
    routes.push(good.route,bad.route);
-   return result(validateReview(good.value).verdict==='approve'&&validateReview(bad.value).verdict==='reject','separates-good-and-failing-candidates');
+   const verdicts=validateReview(good.value).verdict+'/'+validateReview(bad.value).verdict;
+   return verdicts==='approve/reject'?result(true,'separates-good-and-failing-candidates'):result(false,'','director_verdicts_'+verdicts.replace('/','_'));
   }
   throw Error('unknown_role_output');
  }catch(error){return result(false,'',String(error.message).slice(0,120));}

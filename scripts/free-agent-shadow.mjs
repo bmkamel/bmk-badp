@@ -10,10 +10,12 @@ import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 
-// Roles the owner has admitted after a qualification run (repository variable).
+// Roles admitted after a recorded qualification run (config/qualified-roles.json,
+// changed only by reviewed PR) plus any in the BADP_QUALIFIED_ROLES variable.
 // Unknown names are ignored; the core wave-1 roles are the default.
 const coreRoles=roleActivation.filter(r=>r.wave===1).map(r=>r.id);
-const admitted=(process.env.BADP_QUALIFIED_ROLES??'').split(',').map(s=>s.trim()).filter(id=>roleActivation.some(r=>r.id===id));
+const recorded=Object.keys(JSON.parse(readFileSync(new URL('../config/qualified-roles.json',import.meta.url),'utf8')).roles);
+const admitted=[...recorded,...(process.env.BADP_QUALIFIED_ROLES??'').split(',').map(s=>s.trim())].filter(id=>roleActivation.some(r=>r.id===id));
 const qualifiedRoles=[...new Set([...coreRoles,...admitted])];
 
 // Shadow run of the free agent team. propose and review use free model routes

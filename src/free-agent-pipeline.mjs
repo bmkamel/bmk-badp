@@ -6,7 +6,9 @@ import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-firs
 // offline verification job, then an independent review. It produces evidence
 // only; it never opens a PR, merges or deploys.
 const sha=/^[a-f0-9]{40}$/u;
-const message=(agent,user)=>[{role:'system',content:agent.system},{role:'user',content:JSON.stringify(user)}];
+// Free routes use JSON mode without server-side schema enforcement, so the exact
+// output schema travels with every request and is enforced again on return.
+export const message=(agent,user)=>[{role:'system',content:agent.system+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...user,requiredOutputSchema:agent.schema})}];
 
 async function ask(infer,agentOrId,user,validate){
  const agent=typeof agentOrId==='string'?freeAgents[agentOrId]:agentOrId;

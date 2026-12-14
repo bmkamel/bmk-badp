@@ -102,3 +102,15 @@ test('the shadow pipeline uses the selected squad: advisors first, then the path
   assert.equal(proposal.squad.implementer,'technical-writer');assert.equal(proposal.published,false);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('the qualified-role register names real roles, each with the run that proved it',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const register=JSON.parse(readFileSync(new URL('../config/qualified-roles.json',import.meta.url),'utf8'));
+ for(const [id,entry] of Object.entries(register.roles)){
+  const role=roleActivation.find(r=>r.id===id);
+  assert.ok(role,id+' is a roster role');
+  assert.equal(entry.wave,role.wave,id);
+  assert.match(entry.run,/^[1-9][0-9]{6,19}$/u,id+' cites a workflow run');
+  assert.equal(entry.execution,role.execution,id);
+ }
+});

@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {researchShadowPlans,claimResearchShadow} from '../scripts/research-shadow-intake.mjs';
+import {proposeCandidate} from '../src/free-agent-pipeline.mjs';
+const base='a'.repeat(40),gap='benchmark-version history';
+const qualified=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
+const availablePaths=['preview/chat-page.mjs','preview/auth.mjs'];
+const findings={proposals:[{gap,priority:3,decision:'qualification_required',contract:null,allowedPaths:['preview/auth.mjs']}],
+ goals:{qualificationWork:{outcomes:[{gap,base,state:'baseline_passed',executionAuthorized:false,reviewStatus:'required'}]}}};
+test('research can select only a reviewed shadow contract on the same revision',()=>{
+ const [item]=researchShadowPlans({base,findings,availablePaths});
+ assert.deepEqual(item.plan.allowedPaths,['preview/chat-page.mjs']);
+ assert.equal(item.plan.risk,'low');
+ assert.equal(researchShadowPlans({base:'b'.repeat(40),findings,availablePaths}).length,0);
+ assert.equal(researchShadowPlans({base,findings,availablePaths:['preview/auth.mjs']}).length,0);
+ const altered=structuredClone(findings);altered.proposals[0].gap='untrusted';
+ assert.deepEqual(researchShadowPlans({base,findings:altered,availablePaths}),[]);
+ altered.proposals[0].gap=gap;altered.goals.qualificationWork.outcomes[0].state='baseline_failed';
+ assert.deepEqual(researchShadowPlans({base,findings:altered,availablePaths}),[]);
+});
+test('scheduled claim checks pause, current decision, live roles and deduplicates work atomically',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(findings));
+  db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(gap,base,'10');
+  const input={base,run:'20',qualified,availablePaths};
+  db.exec('UPDATE engineering_control SET paused=1');
+  assert.equal(await claimResearchShadow(statement,input),null);
+  db.exec('UPDATE engineering_control SET paused=0');
+  db.exec("UPDATE agent_roles SET qualified=0 WHERE role_id='unit-test-specialist'");
+  assert.equal(await claimResearchShadow(statement,input),null);
+  db.exec("UPDATE agent_roles SET qualified=1 WHERE role_id='unit-test-specialist'");
+  db.exec("UPDATE research_proposals SET decision='verified_baseline'");
+  assert.equal(await claimResearchShadow(statement,input),null);
+  db.exec("UPDATE research_proposals SET decision='qualification_required'");
+  assert.equal((await claimResearchShadow(statement,input)).gap,gap);
+  assert.equal(await claimResearchShadow(statement,{...input,run:'21'}),null);
+  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,1);
+ }finally{db.close();}
+});
+test('a fixed contract reaches the test author before the implementer without an extra planner call',async()=>{
+ const plan={id:'fixture-change',title:'Fixture change',objective:'Change greeting',allowedPaths:['preview/greeting.mjs'],acceptance:['Greeting changes'],risk:'low',searchTerms:['Hello']};
+ const calls=[];
+ const infer=async({agent})=>{
+  calls.push(agent.id);
+  const value=agent.id==='test-author'?{path:'test/agent-fixture-change.test.mjs',content:"import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {greet} from '../preview/greeting.mjs';\ntest('greet',()=>assert.equal(greet(),'Hi'));"}:
+   {patches:[{path:'preview/greeting.mjs',find:"'Hello'",replace:"'Hi'"}],rationale:'Update greeting'};
+  return {content:JSON.stringify(value),provider:'fixture',model:'fixture'};
+ };
+ const result=await proposeCandidate({base,editableFiles:plan.allowedPaths,readFile:()=>"export const greet=()=> 'Hello';",infer,fixedPlan:plan});
+ assert.deepEqual(calls,['test-author','implementer']);
+ assert.equal(result.contract.id,plan.id);
+ assert.equal(result.published,false);
+ await assert.rejects(()=>proposeCandidate({base,editableFiles:plan.allowedPaths,readFile:()=>'',infer,fixedPlan:{...plan,allowedPaths:['preview/auth.mjs']}}),/contract_path_not_permitted/);
+});
+test('scheduled shadow lane stays read-only for GitHub and does not start a local runner model',()=>{
+ const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
+ assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
+ assert.match(workflow,/BADP_RESEARCH_SHADOW: \$\{\{ github.event_name == 'schedule' \}\}/);
+ assert.match(workflow,/permissions:\n  contents: read/);
+ assert.doesNotMatch(workflow,/contents: write|pull-requests: write|actions: write/);
+ assert.match(workflow,/unshare --net/);
+});

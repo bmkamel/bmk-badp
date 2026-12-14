@@ -100,8 +100,15 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
   else if ((last?.state === 'running' || last?.state === 'failed') && fresh) { status = 'blocked'; current = {task: last.state === 'running' ? 'stalled' : last.summary, phase: last.phase, url: last.url}; }
   else if (last?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: last.summary ?? last.task, url: last.url}; }
   const qualificationTask = q === 'qualified' ? null : L(`Run the free agent team workflow with qualify-wave ${role.wave}`, `شغّل مسار فريق الوكلاء بخيار qualify-wave ${role.wave}`);
+  // Qualification outcomes are not evidence of completed delivery.
+  const outcomes = feed.filter(a => a.role_id === role.id && a.phase && a.phase !== 'qualify' &&
+   ['done','failed'].includes(a.state) && a.ended_at != null && a.ended_at <= now && now - a.ended_at < 7 * recent);
+  const completed = outcomes.filter(a => a.state === 'done').length;
+  const performance = Object.freeze({source:'office-activity-sample',windowDays:7,samples:outcomes.length,
+   completed,failed:outcomes.length-completed,lastOutcome:outcomes[0]?.url ?? null,
+   next: q !== 'qualified' ? 'qualify' : !outcomes.length ? 'needs_execution_evidence' : outcomes[0].state === 'failed' ? 'review_failure' : 'monitor'});
   return Object.freeze({id: role.id, team: role.team, wave: role.wave, execution: role.execution, title: role.title, titleAr: role.titleAr,
-   charter: role.charter, charterAr: role.charterAr, profile, qualification: q, status, current, evidence, qualificationTask,
+   charter: role.charter, charterAr: role.charterAr, profile, performance, qualification: q, status, current, evidence, qualificationTask,
    assignments: mine.map(a => a.id), last});
  });
  const count = s => colleagues.filter(c => c.status === s).length;

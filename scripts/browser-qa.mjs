@@ -67,9 +67,10 @@ try{
     clearTimeout(timer);
     browser.kill();
     await exit;
+    await new Promise(resolve=>setTimeout(resolve,800));
    }
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
-  }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3});}
+  }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
  }
  assert.equal(sql.prepare("SELECT count(*) n FROM engineering_intake WHERE command LIKE '%(@browser-qa)'").get().n,2);
 }finally{server.close();}

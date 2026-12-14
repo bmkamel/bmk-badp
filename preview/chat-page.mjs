@@ -524,6 +524,7 @@ small,.muted,.subtitle{color:var(--muted)}
 label{font-size:.875rem}#composer{display:grid;gap:10px}
 .composer-header{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .request-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#engineering-mode { min-height: 44px; }
 textarea{width:100%;min-height:110px;resize:vertical;padding:12px}
 #prompt::placeholder{color:var(--muted);opacity:1}
 .tools{font-size:.875rem;justify-content:space-between}

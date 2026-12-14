@@ -198,6 +198,30 @@
    "run": "49234111805",
    "qualifiedAt": "2026-12-14",
    "execution": "deterministic"
+  },
+  "interaction-designer": {
+   "wave": 2,
+   "run": "49234579361",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "accessibility-designer": {
+   "wave": 2,
+   "run": "49234579361",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "discovery-specialist": {
+   "wave": 3,
+   "run": "49235747736",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "data-engineer": {
+   "wave": 4,
+   "run": "49235305040",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
   }
  }
 }

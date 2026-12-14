@@ -23,6 +23,19 @@ const urlLink = v => {
  const m = /^https:\/\/github\.com\/bmkamel\/bmk-badp\/(actions\/runs\/[0-9]{1,20}|pull\/[0-9]{1,9}|commit\/[a-f0-9]{7,40})$/u.exec(String(v ?? '').trim());
  return m ? {kind: m[1].split('/')[0] === 'actions' ? 'run' : m[1].split('/')[0] === 'pull' ? 'pr' : 'commit', url: `${repo}/${m[1]}`} : null;
 };
+const officeRoleIds=new Set(officeRoster.map(r=>r.id));
+const requestStage=Object.freeze({
+ assigned:L('Assigned','مُكلّف'), implemented:L('Candidate ready','التعديل جاهز للفحص'),
+ qa_passed:L('Checks passed','اجتاز الفحوص'), pr_open:L('In review','قيد المراجعة'),
+ merged:L('Merged; deployment unverified','مدمج؛ النشر غير متحقق'),
+ deployed:L('Deployment unverified','النشر غير متحقق'), blocked:L('Blocked','متعثر'),
+});
+function linkedProgress(ticket) {
+ if(!text(ticket?.assignment_id,64)||!Object.hasOwn(requestStage,ticket?.state))return null;
+ const verified=ticket.state==='deployed'&&ticket.release_verified===1&&Boolean(commitLink(ticket.merge_sha));
+ return Object.freeze({stage:verified?L('Deployment verified','تم التحقق من النشر'):requestStage[ticket.state],
+  role:officeRoleIds.has(ticket.stage_owner)?ticket.stage_owner:null,verified});
+}
 const unique = list => list.filter((x, i) => x && list.findIndex(y => y?.url === x.url) === i);
 
 // Task state -> accountable owner and next action. "you" means the project owner.
@@ -59,6 +72,7 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   let [fallback, next] = ownership(t.source, t.status, t.reason, paused,t.command);
   const tagged=t.source==='intake'&&officeRoster.some(r=>t.command?.endsWith('\n(@'+r.id+')'));
   const ticket=t.request;
+  const progress=tagged?linkedProgress(ticket):null;
   if(tagged && ['queued','needs_scope'].includes(t.status)){
    fallback='company-director';
    next=L('Awaiting director review','بانتظار مراجعة المدير العام');
@@ -73,7 +87,7 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   let recorded=null;
   try{recorded=JSON.parse(text(t.evidence,16000)??'null');}catch{}
   const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha),urlLink(text(recorded?.qaRun,200)),urlLink(text(recorded?.run,200)),urlLink(text(recorded?.runUrl,200)),urlLink(text(recorded?.review?.run,200))]);
-  return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
+  return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id,...(progress?{progress}:{})}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
  }).sort((a, b) => b.requestedAt - a.requestedAt);
 }
@@ -103,7 +117,7 @@ export function officeState({qualifiedRows = [], activity = [], paused = false, 
  })).sort((a, b) => b.started_at - a.started_at || b.id - a.id);
  const qualification = qualificationOf(qualifiedRows);
  const verified = qualification.size > 0;
-const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified'}));
+const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified', ...(a.progress ? {progress:Object.freeze({...a.progress,qualified:Boolean(a.progress.role&&qualification.get(a.progress.role)==='qualified')})} : {})}));
  const open = assignments.filter(a => !['verified', 'inspected', 'historical', 'transferred'].includes(a.status));
  const colleagues = officeRoster.map(role => {
   const profile = roleProfiles.find(p => p.id === role.id);

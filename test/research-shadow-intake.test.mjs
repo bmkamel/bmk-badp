@@ -244,3 +244,20 @@ test('preparation never invokes the implementer; implementation needs exact succ
  assert.equal(result.published,false);
  assert.deepEqual(calls,['test-author','implementer']);
 });
+
+test('offline test runners enable only namespace-local loopback before dropping privileges',()=>{
+ for(const [path,count] of [
+  ['.github/workflows/free-agent-research-lane.yml',2],
+  ['.github/workflows/free-agent-team.yml',1],
+  ['.github/workflows/ci.yml',1]
+ ]){
+  const source=readFileSync(path,'utf8');
+  assert.equal((source.match(/sudo unshare --net -- \/bin\/sh -c 'ip link set dev lo up && exec "\$@"'/g)??[]).length,count);
+  assert.equal((source.match(/--no-new-privs --bounding-set=-all/g)??[]).length,count);
+  assert.doesNotMatch(source,/ip (?:route add|link add|addr add)/);
+  if(path.endsWith('research-lane.yml')||path.endsWith('free-agent-team.yml')){
+   assert.equal((source.match(/network reachable; refusing/g)??[]).length,count);
+   assert.equal((source.match(/env -i PATH=/g)??[]).length,count);
+  }
+ }
+});

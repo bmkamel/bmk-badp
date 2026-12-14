@@ -81,7 +81,12 @@ export function runNodeTests(dir,files=[]){
  const output=String((result.stdout??'')+(result.stderr??''));
  const failures=Number(output.match(/^# fail (\d+)\s*$/m)?.[1]);
  const assertionFailures=(output.match(/^\s+code: 'ERR_ASSERTION'\s*$/gm)??[]).length;
- return {passed:result.status===0&&!result.error,assertionFailure:result.status===1&&!result.error&&failures>0&&assertionFailures===failures,output:output.slice(-4000)};
+ // Persist only fixed process diagnostics and bounded failing test titles.
+ const diagnostics={exitCode:Number.isInteger(result.status)?result.status:null,
+  processError:['ETIMEDOUT','ENOBUFS','ENOENT','EACCES'].includes(result.error?.code)?result.error.code:result.error?'other':null,
+  failedTests:output.split('\n').filter(line=>/^not ok \d+ - /.test(line)).slice(0,20).map(line=>line.slice(0,180)),
+  reportedFailures:Number.isFinite(failures)?failures:null};
+ return {passed:result.status===0&&!result.error,assertionFailure:result.status===1&&!result.error&&failures>0&&assertionFailures===failures,output:output.slice(-4000),diagnostics};
 }
 
 function stage(repoDir,label){
@@ -90,6 +95,15 @@ function stage(repoDir,label){
  return dir;
 }
 function write(dir,path,content){mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),content);}
+
+// CI exercises the same stripped repository and empty environment as the
+// autonomous preflight, without generating or executing any model-authored test.
+export function checkIsolatedBaseline(repoDir){
+ const dir=stage(repoDir,'baseline-check');
+ try{const result=runNodeTests(dir,[]);return {passed:result.passed,diagnostics:result.diagnostics};}
+ finally{rmSync(dir,{recursive:true,force:true});}
+}
+
 
 // This gate executes only on a credential-free, network-isolated runner.
  // A syntax error, missing import, timeout, or test already passing is NOT a
@@ -102,7 +116,7 @@ export function preflightLockedTest({repoDir,contract:raw,test,runTests=runNodeT
  const base=stage(repoDir,'preflight');
  try{
   const suite=runTests(base,[]);
-  if(!suite.passed)return {ready:false,reason:'base_suite_failed',testDigest:locked.digest};
+  if(!suite.passed)return {ready:false,reason:'base_suite_failed',testDigest:locked.digest,diagnostics:suite.diagnostics??null};
   write(base,contract.testPath,locked.content);
   const result=runTests(base,[contract.testPath]);
   const unchanged=sha256(readFileSync(join(base,contract.testPath),'utf8'))===locked.digest;

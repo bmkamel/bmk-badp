@@ -11,11 +11,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm test
+      - name: Verify isolated repository baseline for preflight changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          # Fetch only the immutable base tree; checkout has no persisted credentials.
+          # A shallow checkout may lack its base; in that case run the check.
+          if git cat-file -e "$BASE_REF^{commit}" 2>/dev/null; then
+            if ! git diff --name-only "$BASE_REF" HEAD | grep -Eq '^(src/test-first-verifier\.mjs|src/free-agent-pipeline\.mjs|scripts/free-agent-shadow\.mjs|\.github/workflows/free-agent-research-lane\.yml|\.github/workflows/ci\.yml)$'; then
+              exit 0
+            fi
+          fi
+          mkdir -p "$RUNNER_TEMP/baseline-home"
+          NODE="$(command -v node)"
+          sudo unshare --net -- /bin/sh -c 'ip link set dev lo up && exec "$@"' sh setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --no-new-privs --bounding-set=-all env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$RUNNER_TEMP/baseline-home" "$NODE" --input-type=module -e "import {checkIsolatedBaseline} from './src/test-first-verifier.mjs';const r=checkIsolatedBaseline(process.cwd());console.log(JSON.stringify(r));if(!r.passed)process.exitCode=1;"
       - name: Test team requests in Chrome in English and Arabic
         run: |
           node scripts/build-project-index.mjs

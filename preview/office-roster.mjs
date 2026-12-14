@@ -1,3 +1,4 @@
+import {leadership} from '../src/company-leadership.mjs';
 import {companyRoster} from '../src/company-roster.mjs';
 
 // Virtual office view of the 41 roster roles. Wave and execution mirror
@@ -65,6 +66,6 @@ export const officeRoster = Object.freeze(companyRoster.map(role => {
  const row = rows.find(r => r[0] === role.id);
  if (!row) throw Error('office_role_missing:' + role.id);
  return Object.freeze({id: role.id, team: role.team, wave: row[1], execution: row[2] === 'm' ? 'model' : 'deterministic',
-  title: role.title, titleAr: row[3], charter: role.charter, charterAr: row[4]});
+  title: leadership[role.id]?.title.en ?? role.title, titleAr: leadership[role.id]?.title.ar ?? row[3], charter: role.charter, charterAr: row[4]});
 }));
 if (officeRoster.length !== 41 || rows.length !== 41) throw Error('office_roster_incomplete');

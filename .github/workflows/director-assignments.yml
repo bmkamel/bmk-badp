@@ -253,4 +253,8 @@ jobs:
           path: ${{ runner.temp }}
       - env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          LOCAL_RESULT: ${{ needs.local-proposal.result }}
+          IMPLEMENT_RESULT: ${{ needs.implement.result }}
+          QA_RESULT: ${{ needs.qa.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
         run: node scripts/director-assignment.mjs block

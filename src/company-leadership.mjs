@@ -1,3 +1,5 @@
+import {companyRoster} from './company-roster.mjs';
+
 // Owner-delegated operating mandates for the existing BADP roster.
 // These are application decisions, not GitHub or Cloudflare account permissions.
 const L=(en,ar)=>Object.freeze({en,ar});
@@ -58,7 +60,9 @@ export function departmentDecision({actor,roles=[],coordinationRequired=false}={
   return {actor,decision:'cross-department',reportTo:'owner'};
  }
  requireLeadershipDecision(actor,'approve-department-work');
- for(const role of roles){
+ for(const requested of roles){
+  const role=companyRoster.find(r=>r.id===requested.id&&r.team===requested.team);
+  if(!role)throw Error('invalid_department_scope');
   let id=reportsTo(role);
   const seen=new Set();
   while(id!==actor&&id!=='owner'&&id!=='company-director'&&leadership[id]&&!seen.has(id)){seen.add(id);id=leadership[id].reportsTo;}

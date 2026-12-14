@@ -28,11 +28,11 @@ const scripted=(override={})=>{
  return {infer,calls};
 };
 
-test('every one of the 41 roster roles has exactly one activation plan',()=>{
- assert.equal(roleActivation.length,41);
+test('every one of the 44 roster roles has exactly one activation plan',()=>{
+ assert.equal(roleActivation.length,44);
  assert.deepEqual(roleActivation.map(r=>r.id).sort(),companyRoster.map(r=>r.id).sort());
- assert.deepEqual(activationSummary(),{roles:41,model:25,deterministic:16,canShip:4,proposeOnly:5,
-  waves:[{wave:1,roles:12,model:5},{wave:2,roles:10,model:7},{wave:3,roles:12,model:8},{wave:4,roles:7,model:5}]});
+ assert.deepEqual(activationSummary(),{roles:44,model:25,deterministic:19,canShip:4,proposeOnly:5,
+  waves:[{wave:1,roles:12,model:5},{wave:2,roles:10,model:7},{wave:3,roles:12,model:8},{wave:4,roles:10,model:5}]});
  for(const r of roleActivation.filter(r=>r.proposeOnly))assert.equal(r.canShip,false,r.id+' must not ship without a trusted verifier');
  for(const r of roleActivation.filter(r=>r.execution==='model')){
   const agent=roleAgent(r.id);
@@ -42,8 +42,8 @@ test('every one of the 41 roster roles has exactly one activation plan',()=>{
  assert.throws(()=>roleAgent('quality-lead'),/not_a_model_role/);
 });
 
-test('all 16 deterministic roles qualify by running their real logic, with no model call',()=>{
- assert.equal(deterministicRoleIds.length,16);
+test('all 19 deterministic roles qualify by running their real logic, with no model call',()=>{
+ assert.equal(deterministicRoleIds.length,19);
  for(const id of deterministicRoleIds){const r=runDeterministicRole(id);assert.equal(r.passed,true,id+': '+r.error);assert.equal(r.modelRequests,0);}
 });
 

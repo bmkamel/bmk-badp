@@ -17,7 +17,7 @@ const by=(s,id)=>s.colleagues.find(c=>c.id===id);
 
 test('every role has one profile: specialty, authority, inputs, outputs and a real handoff',()=>{
  const ids=new Set(roleActivation.map(r=>r.id));
- assert.equal(roleProfiles.length,41);
+ assert.equal(roleProfiles.length,44);
  for(const p of roleProfiles){
   assert.ok(ids.has(p.id),p.id);
   for(const k of ['authority','inputs','outputs'])assert.ok(p[k]?.en&&p[k]?.ar,p.id+' '+k);

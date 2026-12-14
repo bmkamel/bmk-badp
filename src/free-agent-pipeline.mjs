@@ -1,3 +1,4 @@
+import {skillFor} from '../preview/team-skills.mjs';
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
 import {validateAdvice} from './role-activation.mjs';
 import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-first-verifier.mjs';
@@ -8,7 +9,7 @@ import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-firs
 const sha=/^[a-f0-9]{40}$/u;
 // Free routes use JSON mode without server-side schema enforcement, so the exact
 // output schema travels with every request and is enforced again on return.
-export const message=(agent,user)=>[{role:'system',content:agent.system+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...user,requiredOutputSchema:agent.schema})}];
+export const message=(agent,user)=>[{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...user,requiredOutputSchema:agent.schema})}];
 
 // One bounded repair turn: when a reply fails parsing or validation, the model
 // sees its own reply and the exact error once. A second failure is final.

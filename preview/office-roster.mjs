@@ -1,11 +1,14 @@
 import {leadership} from '../src/company-leadership.mjs';
 import {companyRoster} from '../src/company-roster.mjs';
 
-// Virtual office view of the 41 roster roles. Wave and execution mirror
+// Virtual office view of the 44 roster roles. Wave and execution mirror
 // src/role-activation.mjs (a test keeps them in step); that module cannot be
 // bundled into the Worker because it pulls in the node-only verifier.
 // Arabic copy is presentation only and grants nothing.
 const rows = [
+ ['database-administrator',4,'d','مسؤول قواعد بيانات D1','يفحص ترحيل الجداول وسلامة العلاقات وخطط الفهارس في قاعدة اختبار معزولة.'],
+ ['application-security',4,'d','مهندس أمن التطبيقات','يتحقق من حجب البيانات الحساسة وعزل ملفات المشروع في اختبارات محلية.'],
+ ['cybersecurity-analyst',4,'d','محلل الأمن السيبراني','يراجع حدود الوصول ومبدأ أقل صلاحية ويرفع أي انحراف لمدير المنصة.'],
  ['company-director',1,'m','مدير الشركة','يراجع المرشحين المفحوصين ويوافق أو يوقف، ويسلّم العمل المعتمد للناشر.'],
  ['staffing-scout',1,'d','مدير الموارد البشرية','يجمع أصغر فريق متخصص ويشترط تأهيلاً معزولاً.'],
  ['capacity-planner',1,'d','مخطط السعة','يوزع المؤهلين ضمن حدود السعة والتكلفة المعتمدة.'],
@@ -23,12 +26,12 @@ const rows = [
  ['accessibility-designer',2,'m','مصمم الإتاحة','يحوّل معايير الإتاحة إلى مقترحات واجهة وفحوص.'],
  ['solution-architect',3,'m','مهندس الحلول','يخطط حدود النظام ويربط القرارات بالمتطلبات.'],
  ['integration-architect',3,'m','مهندس التكامل','يعرّف واجهات المكونات وتدفقات البيانات الموثوقة.'],
- ['data-architect',3,'m','مهندس البيانات المعماري','يخطط المخططات وحدود الاستعلام وعزل البيانات.'],
+ ['data-architect',3,'m','معماري قواعد البيانات','يخطط المخططات وحدود الاستعلام وعزل البيانات.'],
  ['reliability-architect',3,'m','مهندس الاعتمادية','يخطط إعادة المحاولة المحدودة والتعافي والأعطال المرصودة.'],
  ['implementation-lead',3,'m','قائد التنفيذ','يقترح تعديلات محددة ويوزع أعمال التنفيذ.'],
- ['frontend-engineer',1,'m','مهندس الواجهة','يقترح تعديلات الواجهة مع الحفاظ على الإتاحة واللغة.'],
- ['backend-engineer',4,'m','مهندس الخادم','يقترح تعديلات الخدمات مع الحفاظ على الصلاحيات والعقود.'],
- ['data-engineer',4,'m','مهندس البيانات','يقترح تعديلات الاستعلام ونموذج البيانات ضمن الحدود.'],
+ ['frontend-engineer',1,'m','مبرمج الواجهة','يقترح تعديلات الواجهة مع الحفاظ على الإتاحة واللغة.'],
+ ['backend-engineer',4,'m','مبرمج الخادم','يقترح تعديلات الخدمات مع الحفاظ على الصلاحيات والعقود.'],
+ ['data-engineer',4,'m','مبرمج قواعد البيانات','يقترح تعديلات الاستعلام ونموذج البيانات ضمن الحدود.'],
  ['integration-engineer',4,'m','مهندس التكامل التنفيذي','يقترح محولات محدودة واختبارات عقود دون تغيير الصلاحيات.'],
  ['maintenance-engineer',2,'m','مهندس الصيانة','يقترح إصلاحات مركزة مع فحوص انحدار قابلة للتكرار.'],
  ['platform-engineer',4,'m','مهندس المنصة','يقترح تعديلات المشغّل أو الإعدادات لمراجعة منفصلة.'],
@@ -68,4 +71,4 @@ export const officeRoster = Object.freeze(companyRoster.map(role => {
  return Object.freeze({id: role.id, team: role.team, wave: row[1], execution: row[2] === 'm' ? 'model' : 'deterministic',
   title: leadership[role.id]?.title.en ?? role.title, titleAr: leadership[role.id]?.title.ar ?? row[3], charter: role.charter, charterAr: row[4]});
 }));
-if (officeRoster.length !== 41 || rows.length !== 41) throw Error('office_roster_incomplete');
+if (officeRoster.length !== 44 || rows.length !== 44) throw Error('office_roster_incomplete');

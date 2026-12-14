@@ -631,11 +631,19 @@ function client() {
     const fact = (k, v) => { facts.append(el('dt', null, k)); const d = el('dd'); if (v instanceof Node) d.append(v); else d.textContent = v; facts.append(d); };
     fact(t('Specialty','التخصص'), ar ? c.charterAr : c.charter);
     fact(t('Authority','الصلاحية'), c.mandate ? pick(c.mandate.scope) : pick(c.profile.authority));
-    if (c.mandate) {
-      const supervisor = state.colleagues.find(p => p.id === c.mandate.reportsTo);
+    fact(t('Required practice','المهارات المطلوبة'),pick(c.practice));
+    {
+      const supervisor = state.colleagues.find(p => p.id === c.reportsTo);
       fact(t('Reports to','يتبع'), supervisor ? nameOf(supervisor) : t('Company owner','مالك الشركة'));
-      fact(t('Core skills','المهارات الأساسية'), c.mandate.skills.map(pick).join(' · '));
+      if(c.mandate)fact(t('Core skills','المهارات الأساسية'), c.mandate.skills.map(pick).join(' · '));
     }
+    const appointed=state.staffing?.appointed?.find(a=>a.id===c.id);
+    if(appointed){
+      fact(t('Current appointment','التكليف الحالي'),appointed.work);
+      if(state.staffing.link)fact(t('Review evidence','دليل المراجعة'),link(state.staffing.link));
+    }
+    const directReports=state.colleagues.filter(r=>r.reportsTo===c.id);
+    if(directReports.length)fact(t('Direct reports','الفريق المباشر'),directReports.map(nameOf).join(' · '));
     fact(t('Inputs','المدخلات'), pick(c.profile.inputs));
     fact(t('Outputs','المخرجات'), pick(c.profile.outputs));
     if (c.profile.handoff === 'owner') fact(t('Hands off to','يسلّم إلى'), t('You (owner approval)','أنت (موافقة المالك)'));

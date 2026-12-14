@@ -11,7 +11,7 @@ export async function officeRoute(request, env, headers) {
  if (!db) return reply({error: 'storage_unavailable'}, 503);
  const all = async (sql, ...params) => { try { return (await db.prepare(sql).bind(...params).all()).results ?? []; } catch { return []; } };
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
- const [qualifiedRows, activity, control, intake, tasks, budget, cycles, proposals, direct, proof, requests] = await Promise.all([
+ const [qualifiedRows, activity, control, intake, tasks, budget, cycles, proposals, direct, proof, requests, staffing] = await Promise.all([
   all('SELECT role_id,qualified FROM agent_roles'),
   all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 200'),
   first('SELECT paused FROM engineering_control WHERE id=1'),
@@ -39,7 +39,8 @@ export async function officeRoute(request, env, headers) {
   all(`SELECT t.intake_id,t.role_id,COALESCE(d.status,t.state) state,t.review_run,d.run_id,d.pr,d.merge_sha
    FROM team_requests t JOIN engineering_intake i ON i.id=t.intake_id LEFT JOIN director_assignments d ON d.id=t.assignment_id
    WHERE i.owner=? ORDER BY t.updated_at DESC LIMIT 200`,owner),
+  first("SELECT run_id,json_extract(findings,'$.goals.staffing') report FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.staffing')='object' ORDER BY started DESC LIMIT 1",env.SOURCE_SHA??''),
  ]);
  return reply({...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
-  intake:intake.map(i=>({...i,request:requests.find(t=>t.intake_id===i.id)})), tasks:reconcileAttempts([...direct,...tasks],proof), budget, caps: freeModelCaps()}),cycles:cycles.map(c=>({...c,link:runLink(c.run_id)})),proposals:proposals.map(p=>({...p,link:runLink(p.run_id)}))});
+  intake:intake.map(i=>({...i,request:requests.find(t=>t.intake_id===i.id)})), tasks:reconcileAttempts([...direct,...tasks],proof), budget, caps: freeModelCaps()}),staffing:staffing?{...JSON.parse(staffing.report),link:runLink(staffing.run_id)}:null,cycles:cycles.map(c=>({...c,link:runLink(c.run_id)})),proposals:proposals.map(p=>({...p,link:runLink(p.run_id)}))});
 }

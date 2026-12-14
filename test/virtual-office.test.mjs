@@ -27,8 +27,8 @@ function sqliteD1(files){
  return {sql,db};
 }
 
-test('office roster mirrors all 41 activated roles',()=>{
- assert.equal(officeRoster.length,41);
+test('office roster mirrors all 44 activated roles',()=>{
+ assert.equal(officeRoster.length,44);
  for(const role of roleActivation){
   const o=officeRoster.find(r=>r.id===role.id);
   assert.ok(o,role.id);
@@ -57,7 +57,7 @@ test('recorder writes running then done rows with tokens, and never throws on st
  const f=sql.prepare("SELECT * FROM agent_activity WHERE role_id='frontend-engineer'").get();
  assert.equal(f.state,'failed');assert.equal(f.task,'Focus ring');
  await rec.syncQualified(['product-owner']);
- assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM agent_roles').get().n,41);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM agent_roles').get().n,44);
  await rec.recordQualification([{role:'tool-evaluator',passed:true},{role:'data-architect',passed:false,error:'advice_not_grounded_in_fixture'}],['product-owner']);
  assert.equal(sql.prepare("SELECT state FROM agent_activity WHERE role_id='tool-evaluator'").get().state,'needs_owner');
  const broken=createActivityRecorder({db:{prepare(){throw Error('d1_500');}}});
@@ -82,7 +82,7 @@ test('office API reads D1 end to end and is read-only',async()=>{
  const empty=await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:sqliteD1([]).db},{});
  assert.equal(empty.status,200,'missing tables read as empty');
  const e=await empty.json();
- assert.equal(e.stats.roles,41);
+ assert.equal(e.stats.roles,44);
  assert.equal(e.stats.qualificationVerified,false);
 });
 

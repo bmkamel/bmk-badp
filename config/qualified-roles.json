@@ -246,6 +246,24 @@
    "run": "49262055328",
    "qualifiedAt": "2026-12-14",
    "execution": "model"
+  },
+  "database-administrator": {
+   "wave": 4,
+   "run": "49306600951",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "application-security": {
+   "wave": 4,
+   "run": "49306600951",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "cybersecurity-analyst": {
+   "wave": 4,
+   "run": "49306600951",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
   }
  }
 }

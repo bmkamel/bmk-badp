@@ -1,6 +1,7 @@
+import {skillFor} from './team-skills.mjs';
 import {routineRequest} from './office-disposition.mjs';
 import {officeRoster} from './office-roster.mjs';
-import {leadership} from '../src/company-leadership.mjs';
+import {leadership,reportsTo} from '../src/company-leadership.mjs';
 import {roleProfiles} from './office-roles.mjs';
 
 // Pure mapping from recorded D1 rows to the control room. Nothing is invented:
@@ -130,7 +131,7 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
    completed,failed:outcomes.length-completed,lastOutcome:outcomes[0]?.url ?? null,
    next: q !== 'qualified' ? 'qualify' : !outcomes.length ? 'needs_execution_evidence' : outcomes[0].state === 'failed' ? 'review_failure' : 'monitor'});
   return Object.freeze({id: role.id, team: role.team, wave: role.wave, execution: role.execution, title: role.title, titleAr: role.titleAr,
-   charter: role.charter, charterAr: role.charterAr, profile, mandate: leadership[role.id] ?? null, performance, qualification: q, status, current, evidence, qualificationTask,
+   charter: role.charter, charterAr: role.charterAr, practice:skillFor(role.id), reportsTo:reportsTo(role), profile, mandate: leadership[role.id] ?? null, performance, qualification: q, status, current, evidence, qualificationTask,
    assignments: mine.map(a => a.id), last});
  });
  const count = s => colleagues.filter(c => c.status === s).length;

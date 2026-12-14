@@ -23,11 +23,11 @@ test('technical director locks allowed paths, even when the assignment is modifi
  assert.throws(()=>technicalMandate({kind,allowedFiles:[...allowedFiles,'.github/workflows/injected.yml']}),/technical_scope_mismatch/);
 });
 
-test('owner office lists exactly three mandates without inventing qualification',()=>{
+test('owner office lists eleven scoped mandates without inventing qualification',()=>{
  const state=officeState();
  const leaders=state.colleagues.filter(role=>role.mandate);
- assert.equal(leaders.length,3);
- assert.deepEqual(leaders.map(role=>role.qualification),Array(3).fill('not_verified'));
+ assert.equal(leaders.length,11);
+ assert.deepEqual(leaders.map(role=>role.qualification),Array(11).fill('not_verified'));
  assert.equal(leaders.find(role=>role.id==='solution-architect').titleAr,'المدير التقني');
  assert.equal(leaders.find(role=>role.id==='staffing-scout').mandate.reportsTo,'company-director');
 });

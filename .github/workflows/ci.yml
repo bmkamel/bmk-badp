@@ -32,7 +32,7 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/baseline-home"
           NODE="$(command -v node)"
-          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$RUNNER_TEMP/baseline-home" "$NODE" --input-type=module -e "import {checkIsolatedBaseline} from './src/test-first-verifier.mjs';const r=checkIsolatedBaseline(process.cwd());console.log(JSON.stringify(r));if(!r.passed)process.exitCode=1;"
+          sudo unshare --net -- /bin/sh -c 'ip link set dev lo up && exec "$@"' sh setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --no-new-privs --bounding-set=-all env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$RUNNER_TEMP/baseline-home" "$NODE" --input-type=module -e "import {checkIsolatedBaseline} from './src/test-first-verifier.mjs';const r=checkIsolatedBaseline(process.cwd());console.log(JSON.stringify(r));if(!r.passed)process.exitCode=1;"
       - name: Test team requests in Chrome in English and Arabic
         run: |
           node scripts/build-project-index.mjs

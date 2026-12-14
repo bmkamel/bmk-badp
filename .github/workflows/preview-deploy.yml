@@ -83,9 +83,11 @@ jobs:
               'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query')"
             printf '%s' "$response" | jq -e '.success == true and .result[0].success == true' >/dev/null
             if test -n "$before"; then
+              # Compare only rows that existed before: the queue may add rows meanwhile.
+              hi="$(printf '%s' "$before" | jq -r '.hi')"
               after="$(curl --fail --silent --show-error --max-time 20 -X POST \
                 -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
-                --data '{"sql":"SELECT COUNT(*) AS n, COALESCE(MIN(id),0) AS lo, COALESCE(MAX(id),0) AS hi FROM engineering_usage"}' \
+                --data "$(jq -n --argjson hi "$hi" '{sql:"SELECT COUNT(*) AS n, COALESCE(MIN(id),0) AS lo, COALESCE(MAX(id),0) AS hi FROM engineering_usage WHERE id<=?",params:[$hi]}')" \
                 'https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query' | jq -c '.result[0].results[0]')"
               echo "engineering_usage after migration: $after"
               test "$before" = "$after"

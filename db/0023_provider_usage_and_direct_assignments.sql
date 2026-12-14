@@ -20,6 +20,8 @@ CREATE INDEX IF NOT EXISTS director_assignments_recent ON director_assignments(c
 -- previous CHECK accepted only groq and openrouter-free, so a Cerebras attempt
 -- failed with HTTP 400. Rows keep their ids, and each row belongs to exactly one
 -- legacy task or one direct assignment.
+-- D1 runs a /query batch as one transaction; the DROP also makes a re-run safe.
+DROP TABLE IF EXISTS engineering_usage_providers_next;
 CREATE TABLE engineering_usage_providers_next (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  task_id TEXT REFERENCES engineering_model_tasks(id),

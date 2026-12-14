@@ -252,6 +252,8 @@ export function compactDashboardContext(kind,sources){
 
 // Single-file tasks whose answer is one media rule after an exact anchor. They
 // must never get the two-file prompt, which asks for a patch per file.
+// Providers whose transport bounds the request size get exact excerpts instead.
+const contextLimits=Object.freeze({groq:16000,cerebras:30000,'workers-ai':30000});
 export const rateLimitCodes=Object.freeze(['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit']);
 export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send']);
 export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,fetcher=fetch}={}){
@@ -292,10 +294,11 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
   usage=undefined;
   try{
    let attemptMessages=attempt===0?messages:[messages[0],{role:'user',content:JSON.stringify({goal:contract.goal,task:opportunity,files:compact??context,retry:'The prior candidate failed local contract validation. Return exactly one corrected patch for each allowed path, satisfying every acceptance check. Do not include commentary or repeat unsafe code.',previousFailure})}];
-   if(provider==='groq'&&Buffer.byteLength(JSON.stringify(attemptMessages))>16000){
+   const limit=contextLimits[provider];
+   if(limit&&Buffer.byteLength(JSON.stringify(attemptMessages))>limit){
     if(compact)attemptMessages=[messages[0],{role:'user',content:JSON.stringify({goal:contract.goal,files:compact,contextMode:'exact excerpts only; use one unique exact anchor from the excerpt per file; omitted source remains unchanged',...(attempt?{retry:'Correct the previous invalid proposal using smaller exact anchors.',previousFailure}:{})})}];
-    if(!compact||Buffer.byteLength(JSON.stringify(attemptMessages))>16000){
-     reason='groq_context_limit';outcomes.push(reason);attempts.push({provider,outcome:'provider_or_validation_failure',code:reason});await record(provider,'provider_or_validation_failure',undefined);break;
+    if(!compact||Buffer.byteLength(JSON.stringify(attemptMessages))>limit){
+     reason=provider.replace('-','_')+'_context_limit';outcomes.push(reason);attempts.push({provider,outcome:'provider_or_validation_failure',code:reason});await record(provider,'provider_or_validation_failure',undefined);break;
     }
    }
    const proposal=await send({messages:attemptMessages,jsonOutput:true,phase:'dashboard_patch'});

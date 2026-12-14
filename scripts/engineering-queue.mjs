@@ -12,7 +12,7 @@ import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {competitiveKind,validateCompetitiveProof} from '../src/competitive-learning.mjs';
 import {requiresCompanyDirector,validateCompanyApproval} from '../src/company-release-manager.mjs';
 import {nativeLocalProvider,nativeLocalDigest,nativeLocalPath,readNativeLocalCandidate,claimNativeLocalTask} from '../src/native-open-weight.mjs';
-import {usageTableProviders,blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
+import {createUsageRecorder,onlyCapacityFailures,blockStaleDashboardTasks,enqueueDashboardTask,persistedGenerationReason,rateLimited,deferModelGeneration} from '../src/model-queue-schedule.mjs';
 let path = dashboardPath;
 let paths = [dashboardPath];
 let table = 'engineering_queue';
@@ -176,13 +176,7 @@ async function discoverAndClaim(localCandidate) {
     return updated[0];
   }
   const db = {prepare: sql => ({bind: (...params) => ({run: () => statement(sql,...params)})})};
-  const tokens = n => Number.isSafeInteger(n) && n>=0 ? n : null;
-  // engineering_usage accepts every routed provider since db/0023. Anything else
-  // is logged, never silently dropped; requests are still counted in ai_daily_budget.
-  const record = (provider,outcome,usage) => usageTableProviders.includes(provider) ? query(
-    'INSERT INTO engineering_usage(task_id,run_id,provider,outcome,prompt_tokens,completion_tokens,reported_cost) VALUES (?,?,?,?,?,?,?)',
-    task.id,run,provider,outcome,tokens(usage?.prompt_tokens),tokens(usage?.completion_tokens),usage?.cost===0?0:null)
-    : Promise.resolve(console.log('Model usage: '+JSON.stringify({provider,outcome,prompt:tokens(usage?.prompt_tokens),completion:tokens(usage?.completion_tokens)})));
+  const record = createUsageRecorder({query,owner:'task_id',ownerId:task.id,run});
   let generated;
   if(dashboardTaskContract(task.kind)){
     const sources=Object.fromEntries(paths.map(file=>[file,execFileSync('git',['show',base+':'+file],{encoding:'utf8'})]));
@@ -201,7 +195,7 @@ async function discoverAndClaim(localCandidate) {
     }else generated=reviewed()??await model();
   }else generated = await generate(task.kind,readBase(),db,process.env,record,task.reason);
   if (generated.reason) {
-    const quota = generated.reason==='daily_quota';
+    const quota = generated.reason==='daily_quota'&&onlyCapacityFailures(generated);
     const limited=rateLimited(generated);
     const preserveAttempts=(quota||limited)?1:0;
     const reason=persistedGenerationReason(generated);

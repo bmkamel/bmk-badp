@@ -29,7 +29,28 @@ export const persistedGenerationReason = result => result.reason === 'daily_quot
 
 // A provider-side 429 may be a minute-level cap: retry after ten minutes. A
 // daily-quota deferral retries after an hour (or at the UTC reset if sooner). The per-provider D1 daily counter still counts that call.
-export const rateLimited = result => ['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit'].includes(result.reason);
+export const rateLimited = result => ['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit'].includes(result.reason)
+  && onlyCapacityFailures(result);
+// Keep a task's attempts only when every provider failed for capacity (quota or
+// rate limit). Any invalid proposal or other failure consumes an attempt.
+export const onlyCapacityFailures = result => !Array.isArray(result.attempts)
+  || result.attempts.every(a => a.outcome === 'daily_quota' || a.outcome === 'rate_limited');
+
+// One recorder for every generation path. A usage row that the database refuses
+// (for example before db/0023 is applied) is written to the job log instead, so
+// an attempt is never silently dropped and recording never aborts generation.
+export function createUsageRecorder({ query, owner, ownerId, run, log = console.log }) {
+  if (!['task_id','assignment_id'].includes(owner)) throw Error('invalid_usage_owner');
+  const tokens = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+  return async (provider, outcome, usage) => {
+    const row = { provider, outcome, prompt: tokens(usage?.prompt_tokens), completion: tokens(usage?.completion_tokens) };
+    if (!usageTableProviders.includes(provider)) { log('Model usage: ' + JSON.stringify(row)); return; }
+    try {
+      await query('INSERT INTO engineering_usage(' + owner + ',run_id,provider,outcome,prompt_tokens,completion_tokens,reported_cost) VALUES (?,?,?,?,?,?,?)',
+        ownerId, run, provider, outcome, row.prompt, row.completion, usage?.cost === 0 ? 0 : null);
+    } catch { log('Model usage (not stored): ' + JSON.stringify(row)); }
+  };
+}
 export const deferModelGeneration = `UPDATE engineering_model_tasks
  SET status=CASE WHEN attempts>=3 AND ?=0 THEN 'blocked' ELSE 'queued' END,
      attempts=attempts-?, reason=?, lease_until=0,

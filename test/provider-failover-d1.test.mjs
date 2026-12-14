@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateDashboardCandidate,editSendAnchor} from '../src/dashboard-task-engineering.mjs';
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
-import {usageTableProviders} from '../src/model-queue-schedule.mjs';
+import {usageTableProviders,createUsageRecorder,onlyCapacityFailures,rateLimited} from '../src/model-queue-schedule.mjs';
 
 const migration=name=>readFileSync(new URL('../db/'+name,import.meta.url),'utf8');
 const upTo=last=>readdirSync(new URL('../db/',import.meta.url)).filter(n=>/^00(1[0-9]|2[0-9])_.+\.sql$/.test(n)&&n<=last).sort();
@@ -16,6 +16,7 @@ function database(last){
 }
 // A D1-shaped adapter over node:sqlite, so the production code path runs unchanged.
 const d1=sql=>({prepare:q=>({bind:(...p)=>({run:async()=>({meta:sql.prepare(q).run(...p)})})})});
+const query=sql=>async(q,...p)=>{sql.prepare(q).run(...p);return [];};
 const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8');
 const rule='@media (max-width: 560px) { #workspace-edit-send { width: 100%; min-height: 48px; } }';
 const proposal=JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+rule}]});
@@ -51,7 +52,8 @@ test('isolated D1: the first provider is exhausted, Workers AI returns a valid c
   assert.ok(!init.body.includes('fixture-workers-ai-token'),'token never in the body');
   return Response.json({choices:[{finish_reason:'stop',message:{content:proposal}}],usage:{prompt_tokens:900,completion_tokens:60}});
  };
- const record=async(provider,outcome,usage)=>{sql.prepare('INSERT INTO engineering_usage(assignment_id,run_id,provider,outcome,prompt_tokens,completion_tokens) VALUES (?,?,?,?,?,?)').run('a1','run-1',provider,outcome,usage?.prompt_tokens??null,usage?.completion_tokens??null);};
+ // The production recorder, as the workflows use it.
+ const record=createUsageRecorder({query:query(sql),owner:'assignment_id',ownerId:'a1',run:'run-1',log:()=>assert.fail('nothing falls back to the log')});
  const result=await generateDashboardCandidate({kind:'dashboard-mobile-edit-send',sources:{'preview/chat-page.mjs':page},opportunity:{},db:d1(sql),
   cerebrasApiKey:'fixture-cerebras-key',workersAiToken:'fixture-workers-ai-token',record,fetcher});
  assert.equal(result.provider,'workers-ai','same-run failover, no requeue');
@@ -72,5 +74,34 @@ test('when every approved route fails, the result names each route as the blocke
   cerebrasApiKey:'fixture-c',workersAiToken:'fixture-w',record:async()=>{},fetcher});
  assert.equal(result.reason,'cerebras_rate_limit');
  assert.equal(result.blocker,'cerebras=cerebras_rate_limit,workers-ai=workers_ai_rate_limit');
+ sql.close();
+});
+
+test('the shared recorder never aborts generation: a row the old schema refuses is logged, not dropped',async()=>{
+ const sql=database('0022_agent_activity.sql');
+ sql.prepare("INSERT INTO engineering_model_tasks(id,owner,kind,research) VALUES ('t1','owner','k','{}')").run();
+ const lines=[];
+ const record=createUsageRecorder({query:query(sql),owner:'task_id',ownerId:'t1',run:'r1',log:l=>lines.push(l)});
+ await record('groq','accepted',{prompt_tokens:3,completion_tokens:2});
+ await record('cerebras','daily_quota');
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM engineering_usage').get().n,1);
+ assert.deepEqual(lines,['Model usage (not stored): {"provider":"cerebras","outcome":"daily_quota","prompt":null,"completion":null}']);
+ assert.throws(()=>createUsageRecorder({query:query(sql),owner:'id; DROP',ownerId:'x',run:'r'}),/invalid_usage_owner/);
+ sql.close();
+});
+
+test('attempts are kept only when every provider failed for capacity',()=>{
+ const cap={reason:'cerebras_rate_limit',attempts:[{outcome:'rate_limited'},{outcome:'daily_quota'}]};
+ const mixed={reason:'cerebras_rate_limit',attempts:[{outcome:'rate_limited'},{outcome:'invalid_proposal'}]};
+ assert.equal(onlyCapacityFailures(cap),true);assert.equal(rateLimited(cap),true);
+ assert.equal(onlyCapacityFailures(mixed),false);assert.equal(rateLimited(mixed),false,'an invalid proposal consumes an attempt');
+});
+
+test('an oversized prompt for Workers AI gets exact excerpts or a specific context-limit code, never a blind send',async()=>{
+ const sql=database('0023_provider_usage_and_direct_assignments.sql');sql.exec(budgetSchema);
+ const big='x'.repeat(40000);
+ const result=await generateDashboardCandidate({kind:'dashboard-data-freshness',sources:{'preview/engineering.mjs':big,'preview/chat-page.mjs':big},opportunity:{},db:d1(sql),
+  workersAiToken:'fixture-w',record:async()=>{},fetcher:async()=>assert.fail('oversized prompt sent')});
+ assert.equal(result.blocker,'workers-ai=workers_ai_context_limit');
  sql.close();
 });

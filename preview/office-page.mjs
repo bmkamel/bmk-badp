@@ -604,7 +604,12 @@ function client() {
     const facts = el('dl', 'facts');
     const fact = (k, v) => { facts.append(el('dt', null, k)); const d = el('dd'); if (v instanceof Node) d.append(v); else d.textContent = v; facts.append(d); };
     fact(t('Specialty','التخصص'), ar ? c.charterAr : c.charter);
-    fact(t('Authority','الصلاحية'), pick(c.profile.authority));
+    fact(t('Authority','الصلاحية'), c.mandate ? pick(c.mandate.scope) : pick(c.profile.authority));
+    if (c.mandate) {
+      const supervisor = state.colleagues.find(p => p.id === c.mandate.reportsTo);
+      fact(t('Reports to','يتبع'), supervisor ? nameOf(supervisor) : t('Company owner','مالك الشركة'));
+      fact(t('Core skills','المهارات الأساسية'), c.mandate.skills.map(pick).join(' · '));
+    }
     fact(t('Inputs','المدخلات'), pick(c.profile.inputs));
     fact(t('Outputs','المخرجات'), pick(c.profile.outputs));
     if (c.profile.handoff === 'owner') fact(t('Hands off to','يسلّم إلى'), t('You (owner approval)','أنت (موافقة المالك)'));

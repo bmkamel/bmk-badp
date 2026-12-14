@@ -163,6 +163,9 @@ test('a transferred office request follows one recorded stage owner without coun
  const make=(request,qualifiedRows=[])=>officeState({qualifiedRows,intake:[{id:'request-1',status:'transferred',command:'Improve layout\n(@'+id+')',request}]}).assignments[0];
  const ticket={assignment_id:'assignment-1',stage_owner:id,state:'pr_open',run_id:'123',pr:271};
  const open=make(ticket,[{role_id:id,qualified:1}]);
+ assert.equal(open.status,'linked');
+ assert.equal(open.owner,id);
+ assert.equal(open.next.en,'Review the linked pull request');
  assert.equal(open.progress.stage.en,'In review');
  assert.equal(open.progress.role,id);
  assert.equal(open.progress.qualified,true);
@@ -170,7 +173,12 @@ test('a transferred office request follows one recorded stage owner without coun
  assert.ok(open.evidence.some(e=>e.url.endsWith('/pull/271')));
  assert.equal(make({...ticket,state:'deployed',merge_sha:'a'.repeat(40),release_verified:0}).progress.verified,false);
  assert.equal(make({...ticket,state:'deployed',merge_sha:'a'.repeat(40),release_verified:1}).progress.verified,true);
- assert.equal(make({...ticket,stage_owner:'unknown'}).progress.role,null);
+ assert.equal(make({...ticket,state:'blocked'}).status,'blocked');
+ assert.equal(make({...ticket,state:'blocked'}).next.ar,'افحص التشغيل المرتبط وعالج سبب التعثر');
+ const unknown=make({...ticket,stage_owner:'unknown'});
+ assert.equal(unknown.progress.role,null);
+ assert.equal(unknown.owner,'company-director');
+ assert.equal(make({...ticket,assignment_id:null}).status,'transferred');
  assert.equal(make({...ticket,assignment_id:null}).progress,undefined);
 });
 
@@ -197,7 +205,11 @@ test('office API closes only owner-scoped requests with exact deployment receipt
   assert.equal(byId('verified').progress.verified,true);
   assert.equal(byId('verified').owner,role);
   assert.equal(byId('verified').shipped,false);
-  assert.equal(byId('mismatch').status,'queued');
+  assert.equal(byId('mismatch').status,'linked');
+  assert.equal(byId('mismatch').owner,role);
+  assert.match(byId('mismatch').next.en,/receipt matches/);
+  assert.equal(body.colleagues.find(c=>c.id===role).assignments.includes('mismatch'),true);
+  assert.equal(body.colleagues.find(c=>c.id===role).assignments.includes('verified'),false);
   assert.equal(byId('mismatch').progress.verified,false);
   assert.equal(byId('foreign'),undefined);
   assert.equal(sql.prepare("SELECT status FROM engineering_intake WHERE id='verified'").get().status,'queued');

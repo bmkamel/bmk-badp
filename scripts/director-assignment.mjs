@@ -2,7 +2,7 @@ import {departmentReview} from './department-review.mjs';
 import {reviewRequests,linkRequests} from './team-requests.mjs';
 import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
 import {admissions} from './roster.mjs';
-import {compare,discoverSources,decisions,persist} from '../src/research-cycle.mjs';
+import {recordBrowserBaseline,compare,discoverSources,decisions,persist} from '../src/research-cycle.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
@@ -93,6 +93,8 @@ if(stage==='assign'){
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
  goals.verifiedKinds=await verifyOpenKinds(query,show);
  const proposals=decisions({opportunities,charter,base,openKinds});
+ goals.browserBaselines=recordBrowserBaseline(proposals,{base,run,verified:process.env.BROWSER_VERIFIED_SHA});
+ summary('Generated view benchmarks verified at '+base+': '+goals.browserBaselines);
  goals.staffing=await departmentReview({query,base,read:show,activity,proposals});
  await persist(query,{proposals,sources,goals,base,run});
  if(goals.staffing.outcomes.some(o=>!o.passed)){await outcome('blocked');throw Error('specialist_check_failed');}

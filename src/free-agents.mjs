@@ -47,9 +47,13 @@ export function parseAgentJSON(text){
 const exactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 
 export function validateResearch(value,sourceIds){
- if(!exactKeys(value,['findings','suggestion'])||!Array.isArray(value.findings)||value.findings.length<1||value.findings.length>3||
-  typeof value.suggestion!=='string'||!value.suggestion.trim()||value.suggestion.length>400)throw Error('invalid_research');
- for(const f of value.findings)if(!exactKeys(f,['sourceId','claim'])||!sourceIds.includes(f.sourceId)||typeof f.claim!=='string'||!f.claim.trim()||f.claim.length>300)throw Error('research_source_not_supplied');
+ if(!exactKeys(value,['findings','suggestion']))throw Error('invalid_research_keys');
+ if(!Array.isArray(value.findings)||value.findings.length<1||value.findings.length>3)throw Error('invalid_research_findings');
+ if(typeof value.suggestion!=='string'||!value.suggestion.trim()||value.suggestion.length>400)throw Error('invalid_research_suggestion');
+ for(const f of value.findings){
+  if(!exactKeys(f,['sourceId','claim'])||typeof f.claim!=='string'||!f.claim.trim()||f.claim.length>300)throw Error('invalid_research_finding');
+  if(!sourceIds.includes(f.sourceId))throw Error('research_source_not_supplied');
+ }
  return value;
 }
 

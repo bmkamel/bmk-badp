@@ -68,10 +68,13 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
-     OR (state='failed' AND (summary IS NULL OR summary<>'retryable_capacity' OR COALESCE(ended_at,started_at)>unixepoch()-900))))
+     OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression') OR COALESCE(ended_at,started_at)>unixepoch()-900))))
    ${conflictClause}
    RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]));
-  if(result.results.length===1)return {...item,qualified:liveQualified};
+  if(result.results.length===1){
+   const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
+   return {...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)};
+  }
  }
  return null;
 }
@@ -80,7 +83,7 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
  // output or secrets; a transient capacity failure may retry after 15 minutes.
 export async function finishResearchShadow(statement,{base,run,gap,outcome}){
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^\d+$/.test(run??'')||!plans.has(gap)||
-  !['retryable_capacity','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
+  !['retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
  const state=outcome==='handoff_ready'?'done':'failed';
  const result=await statement(`UPDATE agent_activity SET state=?,summary=?,ended_at=unixepoch()
   WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND run_id=? AND state='running'
@@ -114,4 +117,26 @@ export function createResearchHandoff({base,run,gap,proposal,evidence,review,dig
   proposalDigest:evidence.proposalDigest,testDigest:evidence.testDigest,candidateDigests:evidence.candidateDigests,
   reviewer:{provider:review.provider,model:review.model,route:review.route},
   publicationAuthorized:false,published:false,requiredNext:'native_publication_gate'});
+}
+
+ // Only trusted, fixed QA categories travel into another bounded attempt.
+ // Never reuse untrusted test output as instructions, or retry a changed locked test.
+const repairMessages=Object.freeze({
+ retryable_qa_baseline:'The previous locked acceptance test did not fail on the unmodified base. Write a meaningful independent acceptance test for the unchanged contract.',
+ retryable_qa_candidate:'The previous candidate did not pass its independently written acceptance test. Address the full unchanged contract and check the patch against its locked test.',
+ retryable_qa_regression:'The previous candidate passed the acceptance test but failed the repository suite. Preserve existing behavior and compatibility.'
+});
+export function qaRepairFeedback(outcome){
+ return Object.hasOwn(repairMessages,outcome)?repairMessages[outcome]:null;
+}
+export function qaFailureOutcome({proposal,evidence,base,digest}={}){
+ if(typeof digest!=='function'||proposal?.base!==base||evidence?.base!==base||
+  typeof proposal?.test?.content!=='string'||proposal.test.digest!==digest(proposal.test.content)||
+  evidence.proposalDigest!==digest(JSON.stringify(proposal))||evidence.testDigest!==proposal.test.digest||
+  evidence.accepted!==false||evidence.testUnchanged!==true||
+  !['baseFailed','candidatePassed','suitePassed'].every(k=>typeof evidence[k]==='boolean'))return 'held';
+ if(!evidence.baseFailed)return 'retryable_qa_baseline';
+ if(!evidence.candidatePassed)return 'retryable_qa_candidate';
+ if(!evidence.suitePassed)return 'retryable_qa_regression';
+ return 'held';
 }

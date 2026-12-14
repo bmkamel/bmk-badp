@@ -18,7 +18,7 @@ function setup(openrouter) {
   const seen = {openrouter: 0, ai: 0, aiInput: null, body: null};
   const env = {
     OPENROUTER_API_KEY: 'test',
-    ENGINE_DB: {prepare: query => ({run: () => ({meta: sql.prepare(query).run()})})},
+    ENGINE_DB: {prepare(query) { const run = (...args) => ({meta: sql.prepare(query).run(...args)}); return {run: () => run(), bind: (...args) => ({run: () => run(...args)})}; },},
     AI: {async run(model, input) {
       seen.ai++; seen.aiInput = {model, input};
       assert.equal(input.tools, undefined);
@@ -74,6 +74,12 @@ test('Workers AI has its own small daily cap and nothing is invented when every 
   assert.equal(r.status, 429);
   assert.deepEqual(await r.json(), {error: 'daily_limit'});
   assert.equal(f.seen.ai, 10);
+  const shared = f.sql.prepare("SELECT requests, units FROM ai_daily_budget WHERE provider='workers-ai'").get();
+  assert.equal(shared.requests, 0, 'chat takes no engine request slot');
+  assert.ok(shared.units > 3000, 'but its use is visible in the shared Workers AI units');
+  const spent = setup(() => new Response('rate limited', {status: 429}));
+  spent.sql.exec("INSERT INTO ai_daily_budget VALUES ('workers-ai-chat',CAST(unixepoch()/86400 AS INTEGER),10,0)");
+  assert.equal((await officeChatRoute(request(payload), spent.env, {}, spent.fetcher)).status, 429, 'an upstream OpenRouter limit plus a spent cap is a daily limit');
   const g = setup(() => new Response('down', {status: 502}));
   g.env.AI = {run: async () => { throw Error('4006: daily free allocation used'); }};
   const down = await officeChatRoute(request(payload), g.env, {}, g.fetcher);

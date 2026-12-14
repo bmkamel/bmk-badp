@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {roleActivation} from '../src/role-activation.mjs';
 import {freeModelCaps} from '../src/free-model-budget.mjs';
 import {officeState,controlStatuses} from '../preview/office-state.mjs';
@@ -177,7 +177,7 @@ test('a transferred office request follows one recorded stage owner without coun
 test('office API closes only owner-scoped requests with exact deployment receipts',async()=>{
  const sql=new DatabaseSync(':memory:');
  try{
-  for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql','0019_engineering_usage_attempts.sql','0022_agent_activity.sql','0023_provider_usage_and_direct_assignments.sql','0025_team_requests.sql']){
+  for(const f of readdirSync(new URL('../db/',import.meta.url)).filter(name=>/^00(1[0-9]|2[0-5])_.+\.sql$/.test(name)).sort()){
    sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
   }
   const role='release-verifier',sha='d'.repeat(40);

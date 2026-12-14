@@ -3,13 +3,18 @@
 export const controls=[
  ['engineering-mode','.request-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px}'],
  ['dashboard-theme','.subtitle{max-width:58ch}'],
- ['engineering-filter','.project-filters{display:grid;gap:10px}.project-filters label:first-child{display:grid;gap:4px}']
-].map(([id,anchor],i)=>{
- const rule='#'+id+' { min-height: 44px; }';
+ ['engineering-filter','.project-filters{display:grid;gap:10px}.project-filters label:first-child{display:grid;gap:4px}'],
+ ['workspace-link','.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;white-space:nowrap}',
+  '.topbar .brand','<a class="brand" href="#workspace">'],
+ ['evidence-summary','#engineering-discovery{font-size:.875rem}',
+  '#engineering-discovery summary',"details.append(node('summary',t('Evidence excerpt','مقتطف الدليل')))"]
+].map(([id,anchor,selector='#'+id,marker='<select id="'+id+'"'],i)=>{
+ const rule=selector+' { min-height: 44px; }';
  const requirement=id.replace(/^dashboard-/,'')+'-touch';
- return Object.freeze({id,anchor,rule,requirement,kind:'dashboard-'+requirement,priority:10+i,
-  missing:s=>s.includes('<select id="'+id+'"')&&s.split(anchor+'\n').length===2&&!s.includes('#'+id+' {')&&!s.includes('#'+id+'{'),
-  check:s=>s.includes('<select id="'+id+'"')&&s.split(anchor+'\n'+rule+'\n').length===2});
+ const present=s=>s.includes(marker)&&(id!=='evidence-summary'||s.includes('<div id="engineering-discovery">'));
+ return Object.freeze({id,selector,anchor,rule,requirement,kind:'dashboard-'+requirement,priority:10+i,
+  missing:s=>present(s)&&s.split(anchor+'\n').length===2&&!s.includes(selector+' {')&&!s.includes(selector+'{'),
+  check:s=>present(s)&&s.split(anchor+'\n'+rule+'\n').length===2});
 });
 export const controlContracts=Object.fromEntries(controls.map(c=>[c.kind,Object.freeze({
  requirement:c.requirement,priority:c.priority,files:Object.freeze(['preview/chat-page.mjs']),

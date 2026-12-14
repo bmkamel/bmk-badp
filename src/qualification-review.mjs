@@ -36,12 +36,12 @@ export function qualify(o,ui){
    {path:file,find:c.anchor,replace:c.anchor+'\n'+rule}
   ]}))[path];}catch{return null;}
  };
- const expected='#'+c.id+' { min-height: 44px; }';
+ const expected=c.selector+' { min-height: 44px; }';
  const good=attempt(expected);
  const checks={
   positive:!!good&&good===ui.replace(c.anchor,c.anchor+'\n'+expected),
   belowThreshold:!attempt(expected.replace('44px','43px')),
-  otherSelector:!attempt(expected.replace(c.id,'unexpected')),
+  otherSelector:!attempt(expected.replace(c.selector,'#unexpected')),
   protectedPath:!attempt(expected,'preview/auth.mjs'),
   extraChange:!attempt(expected+' body { opacity: 0; }'),
   replay:!!good&&!attempt(expected,path,good)

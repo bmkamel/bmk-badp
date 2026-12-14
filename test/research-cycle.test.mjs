@@ -99,3 +99,21 @@ test('only current Chromium evidence resolves scoped benchmarks without granting
  assert.equal(proposals[0].evidence.at(-1).run,run);
  assert.equal(recordBrowserBaseline(proposals,{base,verified:base,run}),0);
 });
+
+test('mobile link and evidence contracts need both public references and independently checked patches',async()=>{
+ const {anchorRuleProposal}=await import('../src/dashboard-task-engineering.mjs');
+ const targets={name:'targets',enhanced:true},design={name:'lovable',features:['design system']};
+ const find=sources=>compare({sources,base,inventory:[],read}).opportunities;
+ for(const id of ['workspace-link','evidence-summary']){
+  const c=controls.find(item=>item.id===id);
+  const match=o=>o.requirement===c.requirement;
+  assert.ok(!find([targets]).some(match)&&!find([design]).some(match));
+  const opportunity=find([targets,design]).find(match);
+  assert.equal(opportunity.qualification.status,'qualified');
+  assert.equal(opportunity.executionAuthorized,false);
+  assert.equal(decisions({base,opportunities:[opportunity],charter,openKinds:[]})[0].decision,'approved');
+  const normalized=anchorRuleProposal(c.kind,JSON.stringify({rule:c.rule}));
+  assert.equal(normalized,proposal(c));
+  assert.throws(()=>materializeDashboardCandidate(c.kind,sources,proposal(c,c.rule.replace('44px','43px'))));
+ }
+});

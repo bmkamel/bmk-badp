@@ -32,7 +32,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -eu
-          for migration in db/0015_engineering_discovery_reports.sql db/0016_engineering_discovery_history.sql db/0017_reusable_model_task_kinds.sql db/0018_dynamic_model_task_kinds.sql db/0019_engineering_usage_attempts.sql db/0020_engineering_services.sql; do
+          for migration in db/0015_engineering_discovery_reports.sql db/0016_engineering_discovery_history.sql db/0017_reusable_model_task_kinds.sql db/0018_dynamic_model_task_kinds.sql db/0019_engineering_usage_attempts.sql db/0020_engineering_services.sql db/0021_free_model_budget.sql; do
             if test "$migration" = db/0017_reusable_model_task_kinds.sql; then
               applied="$(curl --fail --silent --show-error --max-time 20 -X POST \
                 -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \

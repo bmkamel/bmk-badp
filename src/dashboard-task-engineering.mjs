@@ -73,7 +73,7 @@ const contracts=Object.freeze({
  'dashboard-mobile-edit-send':Object.freeze({
   requirement:'mobile-edit-send',priority:7,
   files:Object.freeze(['preview/chat-page.mjs']),
-  goal:'Make the "Save as new version" button in the preview edit form easier to tap on phones, leaving desktop unchanged. Append exactly one CSS line after the supplied .edit-row anchor, with this exact syntax: @media (max-width: Npx) { #workspace-edit-send { width: 100%; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 48 to 56. Copy the anchor verbatim into find, and supply the anchor plus one newline plus the single media rule in replace.',
+  goal:'Make the "Save as new version" button in the preview edit form easier to tap on phones, leaving desktop unchanged. Append exactly one CSS line after the supplied .edit-row anchor, with this exact syntax: @media (max-width: Npx) { #workspace-edit-send { width: 100%; min-height: Hpx; } } . Replace N with your integer from 480 to 640 and H with your integer from 48 to 56 (not 44: the existing 44px is too small). A valid new line is, for example: @media (max-width: 600px) { #workspace-edit-send { width: 100%; min-height: 48px; } } . Copy the anchor verbatim into find, and supply the anchor plus one newline plus the single media rule in replace. Use exactly one space after each colon and around braces as shown.',
   checks:Object.freeze([['preview/chat-page.mjs',hasMobileEditSend]]),
  }),
  'dashboard-preview-adaptive-height':Object.freeze({

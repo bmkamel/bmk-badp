@@ -68,16 +68,18 @@ export function checkCandidate(candidate,plan){
 }
 
 // The workspace director reviews with an open-weight model on a hosted runner.
-// When that runner is too small it stops before reviewing
-// (insufficient_cpu_runner_capacity), which is not a verdict. The release then
+// When that runner is too small, the capacity check (the step's first output,
+// written by trusted code before any model runs) stops it with
+// insufficient_cpu_runner_capacity, which is not a verdict. The release then
 // reruns that job once, on the same head; a real rejection, a later attempt, or
-// any other failure still blocks the release.
+// any other unsuccessful job still blocks the release.
+const capacityStop=/##\[endgroup\]\n(?:\S+ )?insufficient_cpu_runner_capacity\n(?:\S+ )?##\[error\]Process completed with exit code 1\./;
 export async function rerunAfterCapacityFailure({run,jobs,jobLog,rerun}){
  if(run?.run_attempt!==1||run.conclusion!=='failure'||!Array.isArray(jobs))return false;
- const failed=jobs.filter(job=>job?.conclusion==='failure');
- if(failed.length!==1||failed[0].name!=='director-approval')return false;
- const log=await jobLog(failed[0].id);
- if(typeof log!=='string'||!/(?:^|\s)insufficient_cpu_runner_capacity\s*$/m.test(log))return false;
+ const unsuccessful=jobs.filter(job=>!['success','skipped'].includes(job?.conclusion));
+ if(unsuccessful.length!==1||unsuccessful[0].name!=='director-approval'||unsuccessful[0].conclusion!=='failure')return false;
+ const log=await jobLog(unsuccessful[0].id);
+ if(typeof log!=='string'||!capacityStop.test(log.replaceAll('\r','')))return false;
  await rerun();
  return true;
 }

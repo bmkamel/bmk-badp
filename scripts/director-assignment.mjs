@@ -140,14 +140,24 @@ if(stage==='assign'){
   workflow:workspace,workflowRunsForCommit:runs,jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),pause:delay});
  if(plan.allowedFiles.some(p=>previewRuntimePaths.includes(p)))try{await director();}catch(error){
   if(error?.message!=='required_check_failed')throw error;
-  const run=((await runs(commit.sha)).workflow_runs??[]).filter(r=>r.name===workspace.name&&r.path===workspace.path&&r.head_sha===commit.sha&&r.head_branch===plan.branch).sort((a,b)=>a.id-b.id).at(-1);
-  const retried=await rerunAfterCapacityFailure({run,jobs:run&&(await github('/actions/runs/'+run.id+'/attempts/1/jobs')).jobs,
-   jobLog:id=>githubText('/actions/jobs/'+id+'/logs'),
-   // A 201 with an empty body is success; only an HTTP error is a refusal.
-   rerun:()=>github('/actions/runs/'+run.id+'/rerun-failed-jobs','POST').catch(e=>{if(/^api_/.test(e?.message))throw e;})});
+  // Same trust filter as the gate: this repository's own pull_request run.
+  const trusted=r=>r?.name===workspace.name&&r.path===workspace.path&&r.event==='pull_request'&&r.head_sha===commit.sha&&r.head_branch===plan.branch&&
+   r.repository?.full_name===repository&&r.head_repository?.full_name===repository&&Number.isSafeInteger(r.id)&&r.id>0;
+  const latest=async()=>((await runs(commit.sha)).workflow_runs??[]).filter(trusted).sort((a,b)=>a.id-b.id).at(-1);
+  let retried=false,run;
+  try{
+   run=await latest();
+   retried=!!run&&await rerunAfterCapacityFailure({run,jobs:(await github('/actions/runs/'+run.id+'/attempts/1/jobs')).jobs,
+    jobLog:id=>githubText('/actions/jobs/'+id+'/logs'),
+    // A 201 with an empty body fails to parse as JSON; that alone means accepted.
+    rerun:()=>github('/actions/runs/'+run.id+'/rerun-failed-jobs','POST').catch(e=>{if(!(e instanceof SyntaxError))throw e;})});
+  }catch(probe){summary('Capacity rerun not possible: '+String(probe?.message??probe).slice(0,120));throw error;}
   if(!retried)throw error;
   summary('Workspace director stopped for runner capacity before reviewing; rerunning it once on the same head.');
-  await delay(20000);
+  // Wait until GitHub shows the new attempt, so the gate never reads the old verdict.
+  let started=false;
+  for(let i=0;i<30&&!started;i++){await delay(10000);started=((await latest())?.run_attempt??1)>1;}
+  if(!started)throw error;
   await director();
  }
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'base changed during review');

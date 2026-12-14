@@ -115,7 +115,7 @@ test('the release reruns the workspace director once only when its runner lacked
  assert.match(script,/if\(!retried\)throw error;/);
 });
 
-test('every run passes the hourly release cap before research or assignment',async()=>{
+test('release pacing preserves research and independent checks without admitting new implementation',async()=>{
  const {nextCyclePlan,nextCycleHourlyCap}=await import('../src/director-assignment.mjs');
  const now=100000;
  assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200],now}),{dispatch:true,waitSeconds:0,recent:2});
@@ -125,8 +125,15 @@ test('every run passes the hourly release cap before research or assignment',asy
  const assign=workflow.slice(workflow.indexOf('  assign:'),workflow.indexOf('  research:'));
  const pace=assign.indexOf('run: node scripts/director-assignment.mjs pace');
  assert.ok(pace>0&&pace<assign.indexOf('scripts/browser-qa.mjs')&&pace<assign.indexOf('director-assignment.mjs assign'),'pace runs first');
- assert.equal((assign.match(/if: steps\.pace\.outputs\.open == 'true'/g)||[]).length,2,'browser QA and assign wait for the cap');
+ assert.doesNotMatch(assign,/if: steps\.pace\.outputs\.open == 'true'/,'research and checks continue at the cap');
+ assert.match(assign,/RELEASE_WINDOW_OPEN: \$\{\{ steps\.pace\.outputs\.open \}\}/);
  assert.match(workflow,/cron: '11,41 \* \* \* \*'/,'the schedule is a 30-minute safety net');
  const script=read('scripts/director-assignment.mjs');
  assert.match(script,/SELECT unixepoch\(\) AS now/,'one clock for both sides of the window');
+ const discovery=script.indexOf('Promise.all([runBatch(query,{base,run}),discoverSources()])');
+ const persisted=script.indexOf('await persist(query,{proposals,sources,goals,base,run})');
+ const failed=script.indexOf('if(failed.length||goals.staffing.outcomes');
+ const gate=script.indexOf("if(process.env.RELEASE_WINDOW_OPEN!=='true')");
+ const claim=script.indexOf('INSERT INTO director_assignments');
+ assert.ok(discovery>0&&discovery<persisted&&persisted<failed&&failed<gate&&gate<claim,'research is durable even when independent checks or release pacing prevent implementation');
 });

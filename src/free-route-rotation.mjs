@@ -1,3 +1,4 @@
+import {rankRoutes} from '../preview/route-ranking.mjs';
 import {createGroqTransport} from './groq-transport.mjs';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createCerebrasTransport} from './cerebras-transport.mjs';
@@ -66,7 +67,7 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
  };
 }
 
-export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),onAttempt}={}){
+export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),feedback,onAttempt}={}){
  for(const value of Object.values(keys))if(value!==undefined&&typeof value!=='string')throw Error('one_key_per_provider');
  const admission=d1ModelBudget(db,{fraction});
  const present=v=>typeof v==='string'&&v.trim().length>0;
@@ -87,19 +88,24 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
  const infer=async ({agent,messages})=>{
   let last=Error('free_capacity_exhausted');let tried=0;
-  for(const route of routeOrder(agent.tier??'large')){
+  const routes=routeOrder(agent.tier??'large');
+  const ordered=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
+  for(const route of ordered){
    if((blockedUntil.get(route.id)??0)>now())continue;
    const holder={...route};
    const call=build(holder);
    if(!call)continue;
    tried++;
+   const start=now();
    try{
     const content=await call({messages,jsonOutput:true});
+    await feedback?.record(route.id,agent.id,'accepted',now()-start,holder.usage?.cost);
     onAttempt?.({agent:agent.id,route:route.id,outcome:'accepted',usage:holder.usage??null});
     return {content,provider:route.provider,model:route.model,route:route.id};
    }catch(error){
     const kind=classifyRouteError(error.message);
     onAttempt?.({agent:agent.id,route:route.id,outcome:kind,error:error.message});
+    await feedback?.record(route.id,agent.id,kind==='rate'?'rate_limited':kind==='quota'?'daily_quota':kind,now()-start,holder.usage?.cost);
     if(kind==='fatal')throw error;
     const t=now();
     blockedUntil.set(route.id,kind==='quota'?nextUtcDay(t):t+(kind==='rate'?cooldowns.rateMs:cooldowns.outageMs));
@@ -110,4 +116,35 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   throw Error(tried?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
  };
  return Object.freeze({infer,status});
+}
+
+// Keep budgets and telemetry separate. Rank a model only within its authorized
+// tier, retaining the local fallback and the mandatory atomic D1 reservation.
+export function teamFeedback(statement,run){
+ return {
+  async order(routes,agent,caps){
+   const kind='team:'+agent;
+   const [past,spent]=await Promise.all([
+    statement("SELECT provider,kind,outcome,elapsed_ms,cost,recorded FROM director_routes WHERE kind LIKE 'team:%' AND recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 200"),
+    statement('SELECT * FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')
+   ]);
+   const limits={},budgets=[];
+   for(const r of routes){
+    const cap=caps.find(c=>c.model===r.model&&c.provider===r.provider);
+    if(!cap)continue;
+    limits[r.id]=cap.requests;
+    const row=spent.results.find(c=>c.model===r.model&&c.provider===r.provider);
+    if(row)budgets.push({provider:r.id,requests:Math.max(row.requests,cap.requests*row.tokens/cap.tokens)});
+   }
+   const tier=routes[0].tier;
+   const ranked=rankRoutes(routes.filter(r=>r.provider!=='local').map(r=>[r.id,r]),
+    {kind,budgets,caps:limits,history:past.results}).map(([,r])=>r);
+   return [...ranked.filter(r=>r.tier===tier),...ranked.filter(r=>r.tier!==tier),...routes.filter(r=>r.provider==='local')];
+  },
+  async record(id,agent,outcome,elapsed,cost){
+   if(id==='local-qwen-7b')return;
+   await statement('INSERT INTO director_routes(run_id,provider,kind,outcome,elapsed_ms,cost) VALUES (?,?,?,?,?,?)',
+    run,id,'team:'+agent,outcome,elapsed,Number.isFinite(cost)?cost:null);
+  }
+ };
 }

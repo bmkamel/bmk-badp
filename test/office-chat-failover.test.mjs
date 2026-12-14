@@ -177,3 +177,20 @@ test('a long earlier reply never blocks the next turn', async () => {
   const r = await officeChatRoute(request(long), f.env, {}, f.fetcher);
   assert.equal(r.status, 200);
 });
+
+test('office ranks using persisted health without storing messages or keys',async()=>{
+  const f=setup(()=>new Response('',{status:429}));
+  f.sql.exec(readFileSync('db/0024_research.sql','utf8'));
+  f.env.ENGINE_DB.prepare=q=>({
+    all:async()=>({results:f.sql.prepare(q).all()}),
+    bind:(...params)=>({run:async()=>({meta:f.sql.prepare(q).run(...params)})})
+  });
+  for(let i=0;i<2;i++){
+    const res=await officeChatRoute(request(payload),f.env,{},f.fetcher);
+    assert.equal((await res.json()).provider,'workers-ai');
+  }
+  assert.equal(f.seen.openrouter,1);
+  const rows=f.sql.prepare('SELECT * FROM director_routes').all();
+  assert.equal(rows.length,3);
+  assert.ok(!JSON.stringify(rows).includes(payload.message));
+});

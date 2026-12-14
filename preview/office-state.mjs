@@ -14,7 +14,7 @@ const int = v => Number.isSafeInteger(Number(v)) ? Number(v) : 0;
 const text = (v, max) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
 
 // Evidence becomes a link only when it is one of this repository's own URLs.
-const runLink = id => /^[0-9]{1,20}$/u.test(String(id ?? '')) ? {kind: 'run', url: `${repo}/actions/runs/${id}`} : null;
+export const runLink = id => /^[0-9]{1,20}$/u.test(String(id ?? '')) ? {kind: 'run', url: `${repo}/actions/runs/${id}`} : null;
 const prLink = n => Number.isSafeInteger(Number(n)) && Number(n) > 0 ? {kind: 'pr', url: `${repo}/pull/${Number(n)}`} : null;
 const commitLink = sha => /^[a-f0-9]{7,40}$/u.test(String(sha ?? '')) ? {kind: 'commit', url: `${repo}/commit/${sha}`} : null;
 const urlLink = v => {
@@ -48,7 +48,8 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
  ].filter(t => text(t.id, 64) && text(t.status, 20));
  return rows.map(t => {
-  const [owner, next] = ownership(t.source, t.status, t.reason, paused);
+  const [fallback, next] = ownership(t.source, t.status, t.reason, paused);
+  const owner = t.status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
   const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence)]);
   return Object.freeze({id: text(t.id, 64), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});

@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {createRotatingInfer,routeOrder,classifyRouteError,freeRoutes} from '../src/free-route-rotation.mjs';
+
+const memoryDb=()=>{
+ const sql=new DatabaseSync(':memory:');
+ sql.exec(readFileSync(new URL('../db/0021_free_model_budget.sql',import.meta.url),'utf8'));
+ return {sql,db:{prepare:q=>({bind:(...args)=>({run:()=>({meta:{changes:Number(sql.prepare(q).run(...args).changes)}})})})}};
+};
+const ok=content=>new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content}}],usage:{cost:0,prompt_tokens:5,completion_tokens:5}}));
+const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];
+const agent={id:'planner',tier:'large'};
+
+test('routes are free providers only and end at the local open-weight model',()=>{
+ assert.deepEqual(routeOrder('large').map(r=>r.id),['groq-120b','groq-20b','openrouter-free','local-qwen-7b']);
+ assert.deepEqual(routeOrder('small').map(r=>r.id),['groq-20b','groq-120b','openrouter-free','local-qwen-7b']);
+ assert.ok(freeRoutes.every(r=>['groq','openrouter-free','local'].includes(r.provider)));
+ assert.throws(()=>routeOrder('premium'),/invalid_route_tier/);
+ assert.equal(classifyRouteError('groq_rate_limit'),'rate');
+ assert.equal(classifyRouteError('cloud_quota_denied'),'quota');
+ assert.equal(classifyRouteError('cloud_cost_unverified'),'fatal');
+ assert.equal(classifyRouteError('possible_secret'),'fatal');
+});
+
+test('rate limits cool down, quotas wait for the next UTC day, then rotation resumes',async()=>{
+ const {sql,db}=memoryDb();
+ let clock=Date.parse('2026-12-14T10:00:00Z');
+ const seen=[];
+ let groqLimited=true;
+ const fetcher=async(url,init)=>{
+  const model=JSON.parse(init.body).model;seen.push(model);
+  if(url.includes('groq'))return groqLimited?new Response('{}',{status:429}):ok('{"from":"groq"}');
+  if(url.includes('openrouter'))return new Response('{}',{status:429});
+  return ok('{"from":"local"}');
+ };
+ try{
+  const r=createRotatingInfer({db,keys:{groq:'gsk-x',openrouter:'or-x'},groqFreeVerified:true,localPort:18739,fetcher,now:()=>clock});
+  const first=await r.infer({agent,messages:msgs});
+  assert.equal(first.route,'local-qwen-7b','never stops: falls through to the local model');
+  assert.deepEqual(seen,['openai/gpt-oss-120b','openai/gpt-oss-20b','openrouter/free','qwen-coder-7b-pinned']);
+  assert.equal(r.status()['groq-120b'],'cooling');
+  seen.length=0;
+  await r.infer({agent,messages:msgs});
+  assert.deepEqual(seen,['qwen-coder-7b-pinned'],'cooling routes are skipped without a request');
+  clock+=61000;groqLimited=false;seen.length=0;
+  assert.equal((await r.infer({agent,messages:msgs})).route,'groq-120b');
+ }finally{sql.close();}
+});
+
+test('a quota denial blocks that route until the next UTC day; other models keep working',async()=>{
+ const {sql,db}=memoryDb();
+ let clock=Date.parse('2026-12-14T23:00:00Z');
+ const fetcher=async(url,init)=>ok('{"m":"'+JSON.parse(init.body).model+'"}');
+ try{
+  const r=createRotatingInfer({db,keys:{groq:'gsk-x'},groqFreeVerified:true,fraction:0.002,fetcher,now:()=>clock});
+  // 0.2% of 200K tokens = 400 tokens per model per day; each call needs 2,048+ so admission denies at once.
+  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
+  assert.equal(r.status()['groq-120b'],'cooling');
+  clock=Date.parse('2026-12-15T00:00:01Z');
+  assert.equal(r.status()['groq-120b'],'ready','quota block lifts at the UTC day boundary');
+ }finally{sql.close();}
+});
+
+test('security, cost and contract failures stop instead of rotating',async()=>{
+ const {sql,db}=memoryDb();
+ const calls=[];
+ const fetcher=async(url)=>{calls.push(url);return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'{}'}}],usage:{cost:0.002}}));};
+ try{
+  const r=createRotatingInfer({db,keys:{openrouter:'or-x'},localPort:18739,fetcher});
+  await assert.rejects(()=>r.infer({agent,messages:msgs}),/cloud_cost_unverified/);
+  assert.equal(calls.length,1,'no fallback after a non-zero cost report');
+ }finally{sql.close();}
+});
+
+test('one key per provider; no configured route means unconfigured, not paid',async()=>{
+ const {sql,db}=memoryDb();
+ try{
+  assert.throws(()=>createRotatingInfer({db,keys:{groq:['gsk-a','gsk-b']}}),/one_key_per_provider/);
+  const r=createRotatingInfer({db,keys:{groq:'gsk-x'},groqFreeVerified:false});
+  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_route_unconfigured/);
+ }finally{sql.close();}
+});

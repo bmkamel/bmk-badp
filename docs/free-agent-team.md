@@ -1,4 +1,4 @@
-# BADP free agent team (Phase 0, shadow)
+# BADP free agent team (shadow)
 
 Owner direction 2026-12-14: build working AI agents at zero added cost. This phase adds five agents and a general verifier, and runs them in **shadow mode only**. They produce evidence; they never open a PR, merge, deploy or write engineering tasks. The native engineering queue stays the only publisher.
 
@@ -39,13 +39,63 @@ At 25% the caps are 250 requests and 50K tokens a day per Groq model, and 12 Ope
 
 ## Running
 
-Manual only: **Actions → BADP Free Agent Team (shadow) → Run workflow** on `main`. Jobs:
+Manual only: **Actions → BADP Free Agent Team (shadow) → Run workflow** on `main`. Choose **qualify-wave** (with a wave number) or **shadow-task**. A shadow task runs these jobs:
 
 1. **propose:** free model keys and D1 admission.
 2. **verify:** no secrets and no network.
 3. **review:** free model keys, plus autonomy metrics.
 
 The artifacts hold the proposal, the evidence, the verdict and token usage. `BADP_ENGINEERING_PAUSED=true` blocks the run.
+
+## All 41 roles (`src/role-activation.mjs`, `src/deterministic-roles.mjs`)
+
+Every roster role has exactly one activation plan:
+
+- **16 deterministic roles** use no model, because their judgement is fully specified: release, QA, scope, capacity, curation and analysis checks. Each one qualifies by running its real logic on a fixture.
+- **25 model roles** run on rotated free routes:
+  - 4 can ship low-risk patches through test-first verification: frontend engineer, technical writer, localization specialist and maintenance engineer.
+  - 5 are **propose-only**: backend, data, integration, platform and build engineers. `src/`, `db/` and the workflows have no trusted verifier yet, and the blueprint rates those changes medium or high risk.
+  - The rest advise, plan, test, research or review.
+
+| Wave | Roles | Model roles | Focus |
+|---|---|---|---|
+| 1 | 12 | 5 | Core loop: planner, test author, implementer, director, researcher, plus 7 deterministic checks |
+| 2 | 10 | 7 | More shipping roles, integration tests and design advisors, plus browser, accessibility and performance QA |
+| 3 | 12 | 8 | Architects, implementation lead, discovery, tool and competitive research, plus curation, efficiency, observability and improvement analysis |
+| 4 | 7 | 5 | Propose-only engineers, plus release readiness and rollback verification |
+
+A role is not trusted because it is declared. Each model role qualifies by doing its real job once on a public synthetic fixture, with a deterministic judge:
+
+- **Advice** must address the fixture.
+- **Research** must cite only the supplied source.
+- **Contracts** must be low risk.
+- **Tests** must fail on base and pass on the reference solution.
+- **Patches** must pass the locked test and the suite.
+- **The director** must approve a good candidate and reject a failing one.
+
+Run **qualify-wave** in the workflow, review the artifact, then add the roles you admit to the repository variable `BADP_QUALIFIED_ROLES`. Wave 1 is the default. The squad for each task comes only from qualified roles: the implementer is chosen by path and topic, and at most two advisors comment first.
+
+## Rotation across free quotas (`src/free-route-rotation.mjs`)
+
+Rotation happens **across distinct free providers and models**. It never rotates across several accounts or keys for one provider: blueprint section 8 forbids rotating backup keys to evade limits, and providers' terms prohibit it. Route order:
+
+- **Large tier:** Groq gpt-oss-120b, then gpt-oss-20b, then OpenRouter free, then the local Qwen2.5-Coder 7B.
+- **Small tier:** gpt-oss-20b first; the rest of the order is the same.
+
+When a route fails, the error decides what happens:
+
+- **Rate limit:** the route cools down for 60 seconds.
+- **Outage:** the route cools down for 120 seconds.
+- **Quota denial:** the route is blocked until the next UTC day.
+- **Security, cost or contract failure:** the request stops; nothing is rotated.
+
+The local route is a pinned, digest-checked GGUF on llama.cpp, bound to loopback on the runner (`scripts/local-model-server.sh`, workflow input `local_fallback`). It has no quota, so work slows down instead of stopping. If no route is eligible, the work is deferred. There is no paid path.
+
+## Capacity (estimates to confirm with measured runs)
+
+- **Qualifying all 25 model roles** takes about 26 calls and roughly 80K tokens. That fits in one day within the 25% Groq caps (2 × 50K tokens), and the local model takes any overflow.
+- **Running all 41 roles on every task** is neither realistic on free tiers nor useful. The 16 deterministic roles cost nothing. A task uses a squad of 4 to 6 model calls, about 20K to 30K tokens: roughly 3 to 5 tasks a day on Groq at 25%, or 10 to 15 at 80%. The local model keeps going after that, at about 25 to 30 minutes per task on a 4-vCPU runner.
+- **Groq's 8K tokens per minute** limits each model to about two large calls a minute, so 25 roles cannot all run at the same moment. Waves and squads are the realistic path.
 
 ## Next phases
 

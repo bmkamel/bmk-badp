@@ -8,12 +8,19 @@ import {freeTierFraction} from '../src/free-model-budget.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-pipeline.mjs';
+import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
+
+// Roles the owner has admitted after a qualification run (repository variable).
+// Unknown names are ignored; the core wave-1 roles are the default.
+const coreRoles=roleActivation.filter(r=>r.wave===1).map(r=>r.id);
+const admitted=(process.env.BADP_QUALIFIED_ROLES??'').split(',').map(s=>s.trim()).filter(id=>roleActivation.some(r=>r.id===id));
+const qualifiedRoles=[...new Set([...coreRoles,...admitted])];
 
 // Shadow run of the free agent team. propose and review use free model routes
 // with per-model D1 admission; verify runs offline without any credentials.
 // No mode opens a PR, merges, deploys or writes engineering tasks.
 const [mode,out,...inputs]=process.argv.slice(2);
-assert.ok(['propose','verify','review'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review <out> [inputs]');
+assert.ok(['propose','verify','review','qualify'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify <out> [inputs]');
 const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,timeout:10000});
 const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
 const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
@@ -54,7 +61,8 @@ async function d1Infer(){
  const usage=[];
  const infer=createFreeAgentInfer({db,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   openrouterApiKey:process.env.OPENROUTER_API_KEY,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
-  onUsage:u=>usage.push({agent:u.agent,provider:u.provider,model:u.model,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
+  localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
+  onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  return {infer,usage};
 }
 
@@ -70,11 +78,19 @@ if(mode==='propose'){
  const {infer,usage}=await d1Infer();
  const sources=await fetchSources();
  try{
-  const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer});
+  const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer,
+   squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
   save({status:'proposed',proposal,usage});
  }catch(error){
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
+}else if(mode==='qualify'){
+ const wave=Number(inputs[0]);
+ assert.ok([1,2,3,4].includes(wave),'wave must be 1-4');
+ const {infer,usage}=await d1Infer();
+ const result=await qualifyWave(wave,{infer});
+ save({status:'qualified',summary:activationSummary(),...result,
+  admitHint:'After review, add qualified roles to the BADP_QUALIFIED_ROLES repository variable.',usage});
 }else if(mode==='verify'){
  assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
  const proposed=load(inputs[0]);

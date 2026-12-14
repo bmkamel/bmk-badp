@@ -1,0 +1,102 @@
+import {createGroqTransport} from './groq-transport.mjs';
+import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
+import {d1ModelBudget} from './free-model-budget.mjs';
+
+// Rotation ACROSS distinct free providers and models, never across several
+// accounts or keys for the same provider (blueprint section 8: "Never rotate
+// backup keys to evade limits"). Each provider gets exactly one key. When a
+// route hits its quota or rate limit it cools down and the next eligible free
+// route is tried; the final route is a local open-weight model on the runner,
+// which has no quota. If nothing is eligible the work is deferred, never paid.
+export const freeRoutes=Object.freeze([
+ {id:'groq-120b',provider:'groq',model:'openai/gpt-oss-120b',tier:'large',location:'cloud'},
+ {id:'groq-20b',provider:'groq',model:'openai/gpt-oss-20b',tier:'small',location:'cloud'},
+ {id:'openrouter-free',provider:'openrouter-free',model:'openrouter/free',tier:'any',location:'cloud'},
+ {id:'local-qwen-7b',provider:'local',model:'qwen-coder-7b-pinned',tier:'any',location:'runner'},
+].map(Object.freeze));
+
+const preference=Object.freeze({
+ large:Object.freeze(['groq-120b','groq-20b','openrouter-free','local-qwen-7b']),
+ small:Object.freeze(['groq-20b','groq-120b','openrouter-free','local-qwen-7b']),
+});
+export const routeOrder=tier=>{
+ if(!Object.hasOwn(preference,tier))throw Error('invalid_route_tier');
+ return preference[tier].map(id=>freeRoutes.find(r=>r.id===id));
+};
+
+// Error classes decide rotation. Anything not listed is a security, cost or
+// contract failure and stops the request instead of trying another route.
+const quotaErrors=/^(cloud_quota_denied|groq_quota_denied)$/u;
+const rateErrors=/^(cloud_rate_limited|groq_rate_limit)$/u;
+const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|local_model_unavailable|local_model_timeout)$/u;
+export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
+const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
+
+export function classifyRouteError(message){
+ if(quotaErrors.test(message))return 'quota';
+ if(rateErrors.test(message))return 'rate';
+ if(outageErrors.test(message))return 'outage';
+ return 'fatal';
+}
+
+// Loopback llama.cpp server started by the workflow from a pinned, digest-checked
+// GGUF. No key, no admission needed, and no request leaves the runner.
+export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fetcher=fetch,timeoutMs=420000}={}){
+ if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('invalid_local_port');
+ return async ({messages})=>{
+  let r;
+  try{
+   r=await fetcher('http://127.0.0.1:'+port+'/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
+    headers:{'content-type':'application/json'},body:JSON.stringify({model:alias,messages,temperature:0,max_tokens:1536,stream:false,response_format:{type:'json_object'}})});
+  }catch(error){throw Error(error?.name==='TimeoutError'?'local_model_timeout':'local_model_unavailable');}
+  if(!r.ok)throw Error('local_model_unavailable');
+  const text=await r.text();
+  if(Buffer.byteLength(text)>200000)throw Error('local_model_response_limit');
+  const data=JSON.parse(text);
+  const content=data.choices?.[0]?.message?.content;
+  if(typeof content!=='string'||!['stop','length'].includes(data.choices[0].finish_reason))throw Error('invalid_local_model_output');
+  return content;
+ };
+}
+
+export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),onAttempt}={}){
+ for(const value of Object.values(keys))if(value!==undefined&&typeof value!=='string')throw Error('one_key_per_provider');
+ const admission=d1ModelBudget(db,{fraction});
+ const present=v=>typeof v==='string'&&v.trim().length>0;
+ const blockedUntil=new Map();
+ const local=Number.isSafeInteger(localPort)?createLocalTransport({port:localPort,fetcher}):null;
+ const build=route=>{
+  if(route.provider==='groq')return groqFreeVerified===true&&present(keys.groq)?
+   createGroqTransport({apiKey:keys.groq,model:route.model,admission,freePlanVerified:true,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
+  if(route.provider==='openrouter-free')return present(keys.openrouter)?
+   createOpenRouterFreeTransport({apiKey:keys.openrouter,admission,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
+  if(route.provider==='local')return local;
+  return null;
+ };
+ const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
+ const infer=async ({agent,messages})=>{
+  let last=Error('free_capacity_exhausted');let tried=0;
+  for(const route of routeOrder(agent.tier??'large')){
+   if((blockedUntil.get(route.id)??0)>now())continue;
+   const holder={...route};
+   const call=build(holder);
+   if(!call)continue;
+   tried++;
+   try{
+    const content=await call({messages,jsonOutput:true});
+    onAttempt?.({agent:agent.id,route:route.id,outcome:'accepted',usage:holder.usage??null});
+    return {content,provider:route.provider,model:route.model,route:route.id};
+   }catch(error){
+    const kind=classifyRouteError(error.message);
+    onAttempt?.({agent:agent.id,route:route.id,outcome:kind,error:error.message});
+    if(kind==='fatal')throw error;
+    const t=now();
+    blockedUntil.set(route.id,kind==='quota'?nextUtcDay(t):t+(kind==='rate'?cooldowns.rateMs:cooldowns.outageMs));
+    last=error;
+   }
+  }
+  // Defer: the caller queues the work for the next window. There is no paid path.
+  throw Error(tried?'free_capacity_exhausted':'free_route_unconfigured',{cause:last});
+ };
+ return Object.freeze({infer,status});
+}

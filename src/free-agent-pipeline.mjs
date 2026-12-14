@@ -1,4 +1,5 @@
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
+import {validateAdvice} from './role-activation.mjs';
 import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-first-verifier.mjs';
 
 // Shadow pipeline: research -> plan -> locked test -> implementation, then an
@@ -7,19 +8,21 @@ import {applyCandidatePatches,sha256,verifyTestFirstCandidate} from './test-firs
 const sha=/^[a-f0-9]{40}$/u;
 const message=(agent,user)=>[{role:'system',content:agent.system},{role:'user',content:JSON.stringify(user)}];
 
-async function ask(infer,agentId,user,validate){
- const agent=freeAgents[agentId];
+async function ask(infer,agentOrId,user,validate){
+ const agent=typeof agentOrId==='string'?freeAgents[agentOrId]:agentOrId;
  const reply=await infer({agent,messages:message(agent,user),schema:agent.schema});
  if(!reply||typeof reply.content!=='string')throw Error('agent_no_output');
  const value=validate(parseAgentJSON(reply.content));
- return {value,provider:reply.provider,model:reply.model};
+ return {value,provider:reply.provider,model:reply.model,route:reply.route};
 }
 
-export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer}={}){
+// The squad decides who implements and which advisors (at most two) comment
+// first. Roles come from the activation registry; the defaults are the core five.
+export async function proposeCandidate({base,editableFiles,readFile,sources=[],opportunities=[],infer,squad=null,agentFor=null}={}){
  assertIndependentAgents();
  if(!sha.test(base??'')||!Array.isArray(editableFiles)||!editableFiles.length||typeof readFile!=='function'||typeof infer!=='function')throw Error('invalid_pipeline_input');
  const stages=[];
- const record=(agent,result,extra={})=>stages.push({agent,provider:result.provider,model:result.model,...extra});
+ const record=(agent,result,extra={})=>stages.push({agent,provider:result.provider,model:result.model,route:result.route??null,...extra});
  let research=null;
  if(sources.length){
   const ids=sources.map(s=>s.id);
@@ -31,15 +34,24 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  const {contract,searchTerms}=plan.value;record('planner',plan,{contract:contract.id});
  const files=Object.fromEntries(contract.allowedPaths.map(p=>[p,readFile(p)]));
  const context=excerptContext(files,searchTerms);
- const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context},v=>validateTestProposal(v,contract));
+ const pick=squad&&typeof squad==='function'?squad(contract):null;
+ if(squad&&!pick)throw Error('no_qualified_squad');
+ const advice=[];
+ for(const id of pick?.advisors??[]){
+  const words=(contract.title+' '+contract.objective).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>3);
+  const a=await ask(infer,agentFor(id),{task:'Advise the test author and implementer on this contract.',contract:{...contract},excerpts:context},v=>validateAdvice(v,words));
+  advice.push({role:id,recommendations:a.value.recommendations});record(id,a);
+ }
+ const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice},v=>validateTestProposal(v,contract));
  record('test-author',test,{testDigest:test.value.digest});
- const impl=await ask(infer,'implementer',{contract:{...contract},lockedTest:test.value.content,excerpts:context},v=>validateImplementation(v,contract));
+ const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice},v=>validateImplementation(v,contract));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
  applyCandidatePatches(contract,files,impl.value.patches);
- record('implementer',impl,{patches:impl.value.patches.length});
+ record(pick?.implementer??'implementer',impl,{patches:impl.value.patches.length});
  return Object.freeze({mode:'shadow',base,research,contract:{...contract,searchTerms},
   test:{path:test.value.path,content:test.value.content,digest:test.value.digest},
-  patches:impl.value.patches,rationale:impl.value.rationale,stages,published:false});
+  patches:impl.value.patches,rationale:impl.value.rationale,squad:pick,stages,published:false});
 }
 
 // Runs in a separate job with no provider keys or publication credentials.

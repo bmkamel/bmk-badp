@@ -157,3 +157,19 @@ test('working-now counts only active execution and blockers are shown separately
   for(const id of ['attention-work','attention-count','attention-list'])assert.ok(html.includes('id="'+id+'"'));
  }
 });
+
+test('a transferred office request follows one recorded stage owner without counting it as another delivery',()=>{
+ const id='frontend-engineer';
+ const make=(request,qualifiedRows=[])=>officeState({qualifiedRows,intake:[{id:'request-1',status:'transferred',command:'Improve layout\n(@'+id+')',request}]}).assignments[0];
+ const ticket={assignment_id:'assignment-1',stage_owner:id,state:'pr_open',run_id:'123',pr:271};
+ const open=make(ticket,[{role_id:id,qualified:1}]);
+ assert.equal(open.progress.stage.en,'In review');
+ assert.equal(open.progress.role,id);
+ assert.equal(open.progress.qualified,true);
+ assert.equal(open.shipped,false);
+ assert.ok(open.evidence.some(e=>e.url.endsWith('/pull/271')));
+ assert.equal(make({...ticket,state:'deployed',merge_sha:'a'.repeat(40),release_verified:0}).progress.verified,false);
+ assert.equal(make({...ticket,state:'deployed',merge_sha:'a'.repeat(40),release_verified:1}).progress.verified,true);
+ assert.equal(make({...ticket,stage_owner:'unknown'}).progress.role,null);
+ assert.equal(make({...ticket,assignment_id:null}).progress,undefined);
+});

@@ -26,6 +26,7 @@ if(task.kind==='dashboard-office-release-evidence'){
   '--tmpfs','/tmp:rw,nosuid,nodev,size=64m',
   '--mount','type=bind,source='+root+'/preview,target=/repo/preview,readonly',
   '--mount','type=bind,source='+root+'/src,target=/repo/src,readonly',
+  '--mount','type=bind,source='+root+'/docs,target=/repo/docs,readonly',
   '--mount','type=bind,source='+root+'/test/office-release-evidence.test.mjs,target=/repo/test/office-release-evidence.test.mjs,readonly',
   image,'node','--test','/repo/test/office-release-evidence.test.mjs'],{stdio:'inherit',timeout:30000});
  process.exit(0);

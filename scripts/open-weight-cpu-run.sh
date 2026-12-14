@@ -34,7 +34,9 @@ for ((i=0;i<80;i++)); do
 done
 if [[ "$ready" != true ]]; then tail -20 server.log >&2; exit 1; fi
 cd "$repo"
-if [[ "${2:-}" == --preview-controls-director ]]; then
+if [[ "${2:-}" == --director-local-proposal ]]; then
+  node scripts/director-local-proposal.mjs "$profile"
+elif [[ "${2:-}" == --preview-controls-director ]]; then
   node scripts/preview-controls-director.mjs "$profile"
 else
   node scripts/open-weight-cpu-probe.mjs "$profile" "${2:-}"

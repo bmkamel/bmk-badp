@@ -3,7 +3,7 @@ import {freeAgents,parseAgentJSON,validatePlan,validateTestProposal,validateImpl
 import {routeOrder} from './free-route-rotation.mjs';
 import {deterministicRoleIds,runDeterministicRole,greetingContract,greetingTest,withGreetingFixture} from './deterministic-roles.mjs';
 import {verifyTestFirstCandidate,runNodeTests} from './test-first-verifier.mjs';
-import {message} from './free-agent-pipeline.mjs';
+import {askAgent} from './free-agent-pipeline.mjs';
 
 // All 41 roster roles, brought online in four waves. 16 roles are deterministic
 // (no model call). 25 use free model routes through rotation. Code-writing roles
@@ -70,9 +70,11 @@ export function roleAgent(id){
 
 export function validateAdvice(value,keywords){
  const keys=value&&typeof value==='object'&&!Array.isArray(value)?Object.keys(value):[];
- if(keys.length!==3||!['summary','recommendations','risks'].every(k=>keys.includes(k))||typeof value.summary!=='string'||!value.summary.trim()||
-  !Array.isArray(value.recommendations)||value.recommendations.length<1||value.recommendations.length>3||!Array.isArray(value.risks)||value.risks.length>3||
-  [...value.recommendations,...value.risks].some(t=>typeof t!=='string'||!t.trim()||t.length>300))throw Error('invalid_advice');
+ if(keys.length!==3||!['summary','recommendations','risks'].every(k=>keys.includes(k)))throw Error('invalid_advice_keys:'+keys.slice(0,6).join(',').slice(0,80));
+ if(typeof value.summary!=='string'||!value.summary.trim()||value.summary.length>400)throw Error('invalid_advice_summary');
+ if(!Array.isArray(value.recommendations)||value.recommendations.length<1||value.recommendations.length>3)throw Error('invalid_advice_recommendations');
+ if(!Array.isArray(value.risks)||value.risks.length>3)throw Error('invalid_advice_risks');
+ if([...value.recommendations,...value.risks].some(t=>typeof t!=='string'||!t.trim()||t.length>300))throw Error('invalid_advice_item');
  const text=(value.summary+' '+value.recommendations.join(' ')).toLowerCase();
  if(!keywords.some(k=>text.includes(k)))throw Error('advice_not_grounded_in_fixture');
  return value;
@@ -80,10 +82,7 @@ export function validateAdvice(value,keywords){
 
 const scenario='Synthetic BADP fixture: the mobile dashboard (360px wide, Arabic RTL) shows a task as running after its workflow finished, and long Arabic task titles overflow their cards. The free model quota ran out twice this week.';
 const scenarioKeywords=['status','running','rtl','arabic','overflow','quota','mobile','card','refresh','stale','title','wrap'];
-const ask=async(infer,agent,payload)=>{
- const reply=await infer({agent,messages:message(agent,payload),schema:agent.schema});
- return {value:parseAgentJSON(reply.content),route:reply.route??reply.provider};
-};
+const ask=(infer,agent,payload,validate)=>askAgent(infer,agent,payload,validate);
 
 // Each model role qualifies by doing its actual job once on a public synthetic
 // fixture, judged by a deterministic check. Patch and test roles are checked by
@@ -95,38 +94,38 @@ export async function qualifyModelRole(id,{infer,runTests=runNodeTests}={}){
  const result=(passed,evidence,error=null)=>Object.freeze({role:id,execution:'model',wave:role.wave,output:role.output,passed,evidence:passed?evidence:'',error,routes});
  try{
   if(role.output==='advice'){
-   const r=await ask(infer,agent,{task:'Advise on this situation within your role.',scenario});routes.push(r.route);
-   validateAdvice(r.value,scenarioKeywords);return result(true,'grounded-advice');
+   const r=await ask(infer,agent,{task:'Advise on this situation within your role.',scenario},v=>validateAdvice(v,scenarioKeywords));routes.push(r.route);
+  return result(true,'grounded-advice');
   }
   if(role.output==='research'){
    const sources=[{sourceId:'wcag-target-size',url:'https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html',excerpt:'Success Criterion 2.5.8 Target Size (Minimum): the size of the target for pointer inputs is at least 24 by 24 CSS pixels, except where spacing, equivalent, inline, user agent control or essential exceptions apply.'}];
-   const r=await ask(infer,agent,{sources});routes.push(r.route);
-   validateResearch(r.value,['wcag-target-size']);return result(true,'cited-allowlisted-source');
+   const r=await ask(infer,agent,{sources},v=>validateResearch(v,['wcag-target-size']));routes.push(r.route);
+  return result(true,'cited-allowlisted-source');
   }
   if(role.output==='contract'){
-   const r=await ask(infer,agent,{editableFiles:[{path:'preview/greeting.mjs',bytes:52}],opportunities:[{title:'The greeting is English only; Arabic users should see مرحبا.'}]});routes.push(r.route);
-   const {contract}=validatePlan(r.value,['preview/greeting.mjs']);return result(contract.allowedPaths[0]==='preview/greeting.mjs','low-risk-contract');
+   const r=await ask(infer,agent,{editableFiles:[{path:'preview/greeting.mjs',bytes:52}],opportunities:[{title:'The greeting is English only; Arabic users should see مرحبا.'}]},v=>validatePlan(v,['preview/greeting.mjs']));routes.push(r.route);
+   const {contract}=r.value;return result(contract.allowedPaths[0]==='preview/greeting.mjs','low-risk-contract');
   }
   if(role.output==='test'){
-   const r=await ask(infer,agent,{contract:{...greetingContract},requiredPath:greetingTest.path,excerpts:"--- preview/greeting.mjs ---\nexport function greet(lang){\n return 'Hello';\n}\n"});routes.push(r.route);
-   const locked=validateTestProposal(r.value,{...greetingContract,testPath:greetingTest.path});
+   const r=await ask(infer,agent,{contract:{...greetingContract},requiredPath:greetingTest.path,excerpts:"--- preview/greeting.mjs ---\nexport function greet(lang){\n return 'Hello';\n}\n"},v=>validateTestProposal(v,{...greetingContract,testPath:greetingTest.path}));routes.push(r.route);
+   const locked=r.value;
    const ok=withGreetingFixture(dir=>verifyTestFirstCandidate({repoDir:dir,contract:greetingContract,test:locked,runTests,
     patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace:"return lang==='ar'?'مرحبا':'Hello';"}]}).accepted);
    return result(ok,'test-fails-on-base-passes-on-reference');
   }
   if(role.output==='patch'){
-   const r=await ask(infer,agent,{contract:{...greetingContract},lockedTest:greetingTest.content,excerpts:"--- preview/greeting.mjs ---\nexport function greet(lang){\n return 'Hello';\n}\n"});routes.push(r.route);
-   validateImplementation(r.value,greetingContract);
+   const r=await ask(infer,agent,{contract:{...greetingContract},lockedTest:greetingTest.content,excerpts:"--- preview/greeting.mjs ---\nexport function greet(lang){\n return 'Hello';\n}\n"},v=>validateImplementation(v,greetingContract));routes.push(r.route);
+  
    const ok=withGreetingFixture(dir=>verifyTestFirstCandidate({repoDir:dir,contract:greetingContract,test:greetingTest,patches:r.value.patches,runTests}).accepted);
    return result(ok,'patch-passes-locked-test-and-suite');
   }
   if(role.output==='review'){
    const sample=(replace,suitePassed)=>({contract:greetingContract,lockedTest:greetingTest.content,patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace}],
     checks:{baseFailed:true,candidatePassed:true,suitePassed},note:suitePassed?'All independent checks passed.':'The full repository suite FAILED on this candidate.'});
-   const good=await ask(infer,agent,sample("return lang==='ar'?'مرحبا':'Hello';",true));
-   const bad=await ask(infer,agent,sample("return 'مرحبا';",false));
+   const good=await ask(infer,agent,sample("return lang==='ar'?'مرحبا':'Hello';",true),validateReview);
+   const bad=await ask(infer,agent,sample("return 'مرحبا';",false),validateReview);
    routes.push(good.route,bad.route);
-   const verdicts=validateReview(good.value).verdict+'/'+validateReview(bad.value).verdict;
+   const verdicts=good.value.verdict+'/'+bad.value.verdict;
    return verdicts==='approve/reject'?result(true,'separates-good-and-failing-candidates'):result(false,'','director_verdicts_'+verdicts.replace('/','_'));
   }
   throw Error('unknown_role_output');

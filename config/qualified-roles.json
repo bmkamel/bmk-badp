@@ -60,6 +60,144 @@
    "run": "49233223676",
    "qualifiedAt": "2026-12-14",
    "execution": "deterministic"
+  },
+  "company-director": {
+   "wave": 1,
+   "run": "49233749405",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "public-researcher": {
+   "wave": 1,
+   "run": "49233749405",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "technical-writer": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "localization-specialist": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "maintenance-engineer": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "integration-test-specialist": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "browser-qa": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "accessibility-auditor": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "performance-qa": {
+   "wave": 2,
+   "run": "49233867017",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "tool-evaluator": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "competitive-analyst": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "knowledge-curator": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "solution-architect": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "integration-architect": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "data-architect": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "reliability-architect": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "implementation-lead": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "observability-engineer": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "efficiency-analyst": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "improvement-analyst": {
+   "wave": 3,
+   "run": "49234008443",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "build-engineer": {
+   "wave": 4,
+   "run": "49234111805",
+   "qualifiedAt": "2026-12-14",
+   "execution": "model"
+  },
+  "release-readiness-specialist": {
+   "wave": 4,
+   "run": "49234111805",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
+  },
+  "rollback-verifier": {
+   "wave": 4,
+   "run": "49234111805",
+   "qualifiedAt": "2026-12-14",
+   "execution": "deterministic"
   }
  }
 }

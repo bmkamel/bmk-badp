@@ -26,7 +26,7 @@ Replaces one regex per task kind for low-risk paths (`preview/`, `public/`, `doc
 | implementer | frontend-engineer | Groq gpt-oss-20b, gpt-oss-120b, then OpenRouter free | Propose patches |
 | reviewer | company-director | Groq gpt-oss-120b, then OpenRouter free | Approve or hold (shadow) |
 
-The test author, implementer and reviewer are distinct roles on distinct teams, and the code checks this. Model output is parsed against fixed JSON contracts. A failed verification is never sent to the reviewer, and the review is bound to the exact proposal and evidence digests.
+The test author, implementer and reviewer are distinct roles on distinct teams, and the code checks this. Model output is parsed against fixed JSON contracts. Every request carries the exact output schema. When a reply fails parsing or validation, the model gets one repair turn that shows the specific error (for example `invalid_advice_recommendations`). A second failure is final, so a repair costs at most one extra free request. A failed verification is never sent to the reviewer, and the review is bound to the exact proposal and evidence digests.
 
 ## Zero-cost admission (`src/free-model-budget.mjs`, migration 0021)
 

@@ -86,14 +86,17 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   return null;
  };
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
- const infer=async ({agent,messages,schema})=>{
+ const infer=async ({agent,messages,schema,allowedRouteIds})=>{
   let last=Error('free_capacity_exhausted');
-  const routes=routeOrder(agent.tier??'large');
+  const known=routeOrder(agent.tier??'large');
+  if(allowedRouteIds!==undefined&&(!Array.isArray(allowedRouteIds)||!allowedRouteIds.length||new Set(allowedRouteIds).size!==allowedRouteIds.length||allowedRouteIds.some(id=>!known.some(r=>r.id===id))))throw Error('invalid_independent_routes');
+  const routes=allowedRouteIds===undefined?known:known.filter(r=>allowedRouteIds.includes(r.id));
   // A configured route may be excluded by cooldown or persisted budget history.
   // That is temporary capacity exhaustion, not missing configuration.
   const configured=routes.some(route=>!!build({...route}));
   const ordered=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
   for(const route of ordered){
+   if(!routes.some(r=>r.id===route.id))continue;
    if((blockedUntil.get(route.id)??0)>now())continue;
    const holder={...route};
    const call=build(holder);

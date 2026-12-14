@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {researchShadowPlans,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
-import {proposeCandidate} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,reviewProposal,independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
 const qualified=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
@@ -86,10 +86,11 @@ test('handoff requires exact revision, reviewed contract, unchanged locked test 
  const plan=researchShadowPlans({base,findings,availablePaths})[0].plan;
  const content='locked fixture';
  const proposal={mode:'shadow',base,published:false,contract:plan,
+  stages:[{agent:'implementer',route:'groq-20b',provider:'groq',model:'openai/gpt-oss-20b'}],
   test:{content,digest:sha256(content)},patches:[{path:plan.allowedPaths[0],find:'a',replace:'b'}]};
  const evidence={base,contract:plan.id,proposalDigest:sha256(JSON.stringify(proposal)),testDigest:proposal.test.digest,
   candidateDigests:{[plan.allowedPaths[0]]:sha256('candidate')},accepted:true,baseFailed:true,candidatePassed:true,suitePassed:true,testUnchanged:true};
- const review={verdict:'approve',modelReviewed:true,eligibleForPublication:true,published:false,provider:'fixture'};
+ const review={verdict:'approve',modelReviewed:true,eligibleForPublication:true,published:false,provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',route:'workers-ai-gemma',independent:true};
  const input={base,run:'20',gap,proposal,evidence,review,digest:sha256};
  const handoff=createResearchHandoff(input);
  assert.equal(handoff.status,'handoff_ready');
@@ -101,4 +102,22 @@ test('handoff requires exact revision, reviewed contract, unchanged locked test 
  assert.equal(createResearchHandoff({...input,review:{...review,verdict:'reject'}}),null);
  assert.equal(createResearchHandoff({...input,proposal:{...proposal,patches:[{path:'preview/auth.mjs'}]}}),null);
  assert.equal(createResearchHandoff({...input,evidence:{...evidence,proposalDigest:'0'.repeat(64)}}),null);
+});
+
+test('automated review excludes the implementer provider and model family and holds unknown routes',async()=>{
+ const stage={agent:'implementer',route:'groq-20b',provider:'groq',model:'openai/gpt-oss-20b'};
+ const proposal={base,contract:{id:'fixture'},test:{content:'locked',digest:sha256('locked')},patches:[],stages:[stage]};
+ const evidence={base,proposalDigest:sha256(JSON.stringify(proposal)),testDigest:proposal.test.digest,accepted:true,baseFailed:true,candidatePassed:true,suitePassed:true};
+ const allowed=independentShadowRoutes(proposal);
+ assert.ok(allowed.includes('cerebras-qwen')&&allowed.includes('workers-ai-gemma'));
+ assert.ok(!allowed.includes('cerebras-120b')&&!allowed.includes('groq-120b')&&!allowed.includes('openrouter-free'));
+ const review=await reviewProposal({proposal,evidence,requireIndependent:true,infer:async request=>{
+  assert.deepEqual(request.allowedRouteIds,allowed);
+  return {content:'{"verdict":"approve","reasons":["checked"]}',provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',route:'workers-ai-gemma'};
+ }});
+ assert.equal(review.independent,true);
+ assert.equal(review.published,false);
+ await assert.rejects(()=>reviewProposal({proposal,evidence,requireIndependent:true,infer:async()=>({...stage,content:'{"verdict":"approve","reasons":["checked"]}'})}),/independent_reviewer_mismatch/);
+ const unknown={...proposal,stages:[{route:'openrouter-free',provider:'openrouter-free',model:'openrouter/free'}]};
+ await assert.rejects(()=>reviewProposal({proposal:unknown,evidence:{...evidence,proposalDigest:sha256(JSON.stringify(unknown))},requireIndependent:true,infer:async()=>{throw Error('must not call');}}),/independent_reviewer_unavailable/);
 });

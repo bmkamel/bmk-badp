@@ -82,9 +82,15 @@ jobs:
           set -eu
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
           NODE="$(command -v node)"
-          ISOLATE="sudo unshare --net -- setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env -i PATH=$(dirname "$NODE"):/usr/bin:/bin HOME=$RUNNER_TEMP/home BADP_BASE_SHA=$BASE"
-          if $ISOLATE "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
-          $ISOLATE "$NODE" scripts/free-agent-shadow.mjs preflight "$RUNNER_TEMP/out/agent-preflight.json" "$RUNNER_TEMP/in/agent-prepared.json"
+          # The fresh network namespace contains only loopback. Enable it for
+          # trusted local HTTP fixtures; no external interface or route is added.
+          isolate() {
+            sudo unshare --net -- /bin/sh -c 'ip link set dev lo up && exec "$@"' sh \
+              setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --no-new-privs --bounding-set=-all \
+              env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$RUNNER_TEMP/home" BADP_BASE_SHA="$BASE" "$@"
+          }
+          if isolate "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
+          isolate "$NODE" scripts/free-agent-shadow.mjs preflight "$RUNNER_TEMP/out/agent-preflight.json" "$RUNNER_TEMP/in/agent-prepared.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-preflight-${{ inputs.lane }}-${{ github.run_attempt }}
@@ -158,9 +164,15 @@ jobs:
           set -eu
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
           NODE="$(command -v node)"
-          ISOLATE="sudo unshare --net -- setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env -i PATH=$(dirname "$NODE"):/usr/bin:/bin HOME=$RUNNER_TEMP/home BADP_BASE_SHA=$BASE"
-          if $ISOLATE "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
-          $ISOLATE "$NODE" scripts/free-agent-shadow.mjs verify "$RUNNER_TEMP/out/agent-verification.json" "$RUNNER_TEMP/in/agent-proposal.json"
+          # The fresh network namespace contains only loopback. Enable it for
+          # trusted local HTTP fixtures; no external interface or route is added.
+          isolate() {
+            sudo unshare --net -- /bin/sh -c 'ip link set dev lo up && exec "$@"' sh \
+              setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --no-new-privs --bounding-set=-all \
+              env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$RUNNER_TEMP/home" BADP_BASE_SHA="$BASE" "$@"
+          }
+          if isolate "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
+          isolate "$NODE" scripts/free-agent-shadow.mjs verify "$RUNNER_TEMP/out/agent-verification.json" "$RUNNER_TEMP/in/agent-proposal.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-verification-${{ inputs.lane }}-${{ github.run_attempt }}

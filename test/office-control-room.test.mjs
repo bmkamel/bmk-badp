@@ -177,7 +177,7 @@ test('a transferred office request follows one recorded stage owner without coun
 test('office API closes only owner-scoped requests with exact deployment receipts',async()=>{
  const sql=new DatabaseSync(':memory:');
  try{
-  for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql','0019_engineering_usage.sql','0022_agent_activity.sql','0023_provider_usage_and_direct_assignments.sql','0025_team_requests.sql']){
+  for(const f of ['0010_engineering_queue.sql','0011_engineering_controls.sql','0013_engineering_model_tasks.sql','0019_engineering_usage_attempts.sql','0022_agent_activity.sql','0023_provider_usage_and_direct_assignments.sql','0025_team_requests.sql']){
    sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
   }
   const role='release-verifier',sha='d'.repeat(40);

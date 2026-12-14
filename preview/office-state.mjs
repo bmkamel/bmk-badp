@@ -83,11 +83,18 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
     fallback='you'; next=L('Reserved decision requires owner review','القرار محجوز للمالك ويحتاج مراجعته');
    }else if(ticket)next=L('Director review · '+ticket.state,'قرار الإدارة · '+ticket.state);
   }
-  const owner = t.status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
+  // A verified linked release closes the request projection. Keep the original
+  // request and evidence in history, without pretending the request itself shipped.
+  const status=progress?.verified?'transferred':t.status;
+  if(progress?.verified){
+   fallback=progress.role??'release-verifier';
+   next=L('Linked delivery verified; no further action','تم التحقق من التسليم المرتبط؛ لا إجراء مطلوب');
+  }
+  const owner = status === 'running' && officeRoster.some(r=>r.id===t.stage_owner) ? t.stage_owner : fallback;
   let recorded=null;
   try{recorded=JSON.parse(text(t.evidence,16000)??'null');}catch{}
   const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha),urlLink(text(recorded?.qaRun,200)),urlLink(text(recorded?.run,200)),urlLink(text(recorded?.runUrl,200)),urlLink(text(recorded?.review?.run,200))]);
-  return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id,...(progress?{progress}:{})}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(t.status, 20), owner, next,
+  return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id,...(progress?{progress}:{})}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
  }).sort((a, b) => b.requestedAt - a.requestedAt);
 }

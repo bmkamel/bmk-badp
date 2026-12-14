@@ -581,6 +581,7 @@ article p{margin-block-end:.65rem}.message{white-space:pre-wrap;font-weight:600}
 #engineering-history a,#engineering-history small{margin-inline-end:.5rem}
 @media (max-width: 560px) { #engineering-history a { display: inline-flex; align-items: center; min-height: 48px; } }
 #engineering-discovery{font-size:.875rem}
+#engineering-discovery summary { min-height: 44px; }
 .task-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0}
 .task-facts div{display:grid;grid-template-columns:minmax(84px,max-content) minmax(0,1fr);gap:2px 10px;align-items:baseline}
 .task-facts dt{color:var(--muted);font-size:.8rem}.task-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}

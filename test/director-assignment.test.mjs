@@ -46,17 +46,17 @@ test('research re-derives the permit; QA accepts only the assigned files',()=>{
 
 const workflow=read('.github/workflows/director-assignments.yml');
 const job=name=>{const start=workflow.indexOf('\n  '+name+':\n');assert.ok(start>0,name);const rest=workflow.slice(start+1);const next=rest.slice(3).search(/\n  [a-z-]+:\n/);return next<0?rest:rest.slice(0,next+3);};
-const secrets=text=>[...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort();
+const secrets=text=>[...text.matchAll(/secrets\.([A-Z0-9_]+)/g)].map(m=>m[1]).sort();
 
 test('each stage runs with only the access it needs (verified on the actual workflow)',()=>{
  assert.match(workflow,/\npermissions: \{\}\n/,'nothing is granted by default');
  assert.ok(!/admin|write-all|permissions: write/.test(workflow),'no blanket permission');
- assert.deepEqual([...new Set(secrets(job('assign')))],['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
+ assert.deepEqual([...new Set(secrets(job('assign')))],['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY','OPENROUTER_API_KEY_2']);
  for(const line of job('assign').split('\n').filter(l=>/secrets\.(?:CEREBRAS|GROQ|OPENROUTER|CLOUDFLARE_WORKERS_AI)/.test(l))){
-  assert.match(line,/_CONFIGURED:.*secrets\.[A-Z_]+ != ''/,'only boolean presence reaches the assignment stage');
+  assert.match(line,/_CONFIGURED:.*secrets\.[A-Z0-9_]+ != ''/,'only boolean presence reaches the assignment stage');
  }
  assert.deepEqual(secrets(job('research')),['CLOUDFLARE_API_TOKEN']);
- assert.deepEqual(secrets(job('implement')),['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
+ assert.deepEqual(secrets(job('implement')),['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY','OPENROUTER_API_KEY_2']);
  assert.deepEqual(secrets(job('qa')),[],'QA gets no secrets');
  assert.deepEqual(secrets(job('release')),['BADP_GITHUB_APP_PRIVATE_KEY','CLOUDFLARE_API_TOKEN']);
  for(const name of ['assign','research','implement','qa','block'])assert.ok(!/: write/.test(job(name)),name+' cannot write to GitHub');

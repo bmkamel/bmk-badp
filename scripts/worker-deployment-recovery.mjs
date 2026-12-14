@@ -18,15 +18,17 @@ export function rollbackTarget(previous, deployments, activeSource, targetSource
   return previous.version;
 }
 // The Deployments API refuses (400) a rollback to a version whose secrets differ
-// from the live one until ?force=true is given; the target is the previously
-// verified version, restored exactly as it ran, so the refusal is confirmed once.
+// from the live one until ?force=true is given. Only that refusal is confirmed,
+// once, after checking again that the live deployment is still the one this run
+// replaced. The verified version then runs with the secret values it ran with.
 // https://developers.cloudflare.com/workers/platform/changelog/ (2024-06-20)
-export async function restoreVersion(post,target,log=()=>{}) {
+export async function restoreVersion(post,target,{precheck=async()=>{},log=()=>{}}={}) {
   const body={strategy:'percentage',versions:[{version_id:target,percentage:100}]};
   try { return await post('/deployments',body); }
   catch (error) {
-    if (error?.status!==400) throw error;
-    log('Rollback needs confirmation ('+error.message+'); restoring the verified version with force.');
+    if (error?.status!==400||!/secret/iu.test(error.message)) throw error;
+    await precheck();
+    log('Rollback refused because secrets changed ('+error.message+'); restoring the verified version and its previous secret values with force.');
     return post('/deployments?force=true',body);
   }
 }
@@ -42,7 +44,7 @@ async function main(mode) {
       body:body===undefined?undefined:JSON.stringify(body)});
     if (!response.ok) {
       // Cloudflare's own error codes and messages; they never carry secret values.
-      const detail=await response.json().then(v=>(v?.errors??[]).map(e=>e?.code+': '+String(e?.message??'').slice(0,160)).join('; ')).catch(()=>'');
+      const detail=await response.json().then(v=>(v?.errors??[]).map(e=>[e?.code,String(e?.message??'').slice(0,160)].filter(Boolean).join(': ')).join('; ')).catch(()=>'');
       const error=Error('deployment_api_'+response.status+(detail?' ('+detail+')':''));
       error.status=response.status;
       throw error;
@@ -81,7 +83,8 @@ async function main(mode) {
   assert.ok(target,'deployment changed outside this run or no safe rollback target');
   const fresh=(await api('/deployments')).deployments[0];
   assert.equal(fresh.id,deployments[0].id,'live deployment changed during recovery');
-  await restoreVersion((path,body)=>api(path,'POST',body),target,console.log);
+  await restoreVersion((path,body)=>api(path,'POST',body),target,{log:console.log,
+    precheck:async()=>assert.equal((await api('/deployments')).deployments[0].id,deployments[0].id,'live deployment changed during recovery')});
   for(let i=0;i<8;i++) {
     if ((await health())?.sourceSha===prior.source) {
       console.log('Restored and verified '+prior.source);

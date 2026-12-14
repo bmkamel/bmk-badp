@@ -13,22 +13,26 @@ test('rollback targets only the immediate healthy predecessor of the expected ac
   assert.equal(rollbackTarget(prior,[{...current,versions:[]},old],active,active),null);
 });
 
-test('a rollback refused for changed secrets is confirmed once with force; other failures are not retried', async () => {
+test('only a rollback refused for changed secrets is confirmed, once, after a fresh check', async () => {
   const target='b'.repeat(36);
-  const refuse=status=>Object.assign(Error('deployment_api_'+status),{status});
-  let calls=[];
+  const refuse=(status,detail='')=>Object.assign(Error('deployment_api_'+status+detail),{status});
+  const secrets=' (10215: the secrets of this version differ from the current deployment)';
+  let calls=[],checks=0;
   await restoreVersion(async (path,body)=>{calls.push(path);assert.deepEqual(body,{strategy:'percentage',versions:[{version_id:target,percentage:100}]});
-    if(path==='/deployments')throw refuse(400);return {};},target);
-  assert.deepEqual(calls,['/deployments','/deployments?force=true']);
+    if(path==='/deployments')throw refuse(400,secrets);return {};},target,{precheck:async()=>{checks++;}});
+  assert.deepEqual(calls,['/deployments','/deployments?force=true']);assert.equal(checks,1);
   calls=[];
   await restoreVersion(async path=>{calls.push(path);return {};},target);
   assert.deepEqual(calls,['/deployments'],'no force when not needed');
-  for(const status of [401,403,409,500]){
+  for(const [status,detail] of [[400,' (10021: invalid version)'],[400,''],[401,secrets],[403,''],[409,''],[500,'']]){
     calls=[];
-    await assert.rejects(restoreVersion(async path=>{calls.push(path);throw refuse(status);},target),new RegExp('deployment_api_'+status));
-    assert.deepEqual(calls,['/deployments'],String(status));
+    await assert.rejects(restoreVersion(async path=>{calls.push(path);throw refuse(status,detail);},target),new RegExp('deployment_api_'+status));
+    assert.deepEqual(calls,['/deployments'],status+detail);
   }
   calls=[];
-  await assert.rejects(restoreVersion(async path=>{calls.push(path);throw refuse(400);},target),/deployment_api_400/);
+  await assert.rejects(restoreVersion(async path=>{calls.push(path);throw refuse(400,secrets);},target),/deployment_api_400/);
   assert.equal(calls.length,2,'force is tried at most once');
+  calls=[];
+  await assert.rejects(restoreVersion(async path=>{calls.push(path);throw refuse(400,secrets);},target,{precheck:async()=>{throw Error('live deployment changed during recovery');}}),/live deployment changed/);
+  assert.deepEqual(calls,['/deployments'],'no forced rollback over a newer deployment');
 });

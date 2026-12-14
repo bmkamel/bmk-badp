@@ -25,15 +25,11 @@ export const assignmentStatuses=Object.freeze(['assigned','implemented','qa_pass
 export const activeAssignmentSeconds=3*3600;
 // Verified releases per hour that may start the next cycle directly.
 export const nextCycleHourlyCap=3;
-// When the hourly cap is reached the release waits, at most this long, until
-// the oldest counted release leaves the hour window, instead of ending the
-// chain; a longer wait is left to the schedule.
-export const nextCycleMaxWaitSeconds=1200;
-export function nextCyclePlan({deployedAt=[],now,cap=nextCycleHourlyCap,maxWait=nextCycleMaxWaitSeconds}={}){
+// At the cap, the wait is until the cap-th newest release leaves the hour.
+export function nextCyclePlan({deployedAt=[],now,cap=nextCycleHourlyCap}={}){
  const recent=deployedAt.filter(t=>Number.isFinite(t)&&t>now-3600).sort((a,b)=>b-a);
  if(recent.length<cap)return {dispatch:true,waitSeconds:0,recent:recent.length};
- const waitSeconds=Math.max(0,recent[cap-1]+3600-now+5);
- return waitSeconds<=maxWait?{dispatch:true,waitSeconds,recent:recent.length}:{dispatch:false,waitSeconds,recent:recent.length};
+ return {dispatch:false,waitSeconds:Math.max(1,recent[cap-1]+3600-now+5),recent:recent.length};
 }
 
 export function assertDistinctRoster(roles=assignmentRoles){

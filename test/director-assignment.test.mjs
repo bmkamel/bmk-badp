@@ -49,7 +49,7 @@ const secrets=text=>[...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort(
 test('each stage runs with only the access it needs (verified on the actual workflow)',()=>{
  assert.match(workflow,/\npermissions: \{\}\n/,'nothing is granted by default');
  assert.ok(!/admin|write-all|permissions: write/.test(workflow),'no blanket permission');
- assert.deepEqual(secrets(job('assign')),['CLOUDFLARE_API_TOKEN']);
+ assert.deepEqual([...new Set(secrets(job('assign')))],['CLOUDFLARE_API_TOKEN'],'the pace and assign steps share the one D1 token');
  assert.deepEqual(secrets(job('research')),['CLOUDFLARE_API_TOKEN']);
  assert.deepEqual(secrets(job('implement')),['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
  assert.deepEqual(secrets(job('qa')),[],'QA gets no secrets');
@@ -73,9 +73,9 @@ test('release waits for BADP CI and the independent workspace director on the ex
  const next=script.indexOf("/actions/workflows/director-assignments.yml/dispatches");
  assert.ok(deployed>0&&next>deployed,'the next cycle starts only after a verified deploy');
  assert.match(workflow,/cancel-in-progress: false/,'the next cycle queues instead of cancelling this one');
- assert.match(script,/nextCyclePlan\(\{deployedAt,now:/,'the direct chain is capped per hour');
- const tail=script.slice(next-1000,next+400);
- assert.match(tail,/try\{[\s\S]*catch\(error\)\{summary\(/,'a refused dispatch never fails a verified release');
+ assert.match(script,/nextCyclePlan\(\{deployedAt,now:Number\(clock\.now\)\}\)/,'the chain is capped per hour');
+ const tail=script.slice(next-120,next+400);
+ assert.match(tail,/^\s*try\{\n\s*await github\('\/actions\/workflows\/director-assignments\.yml\/dispatches'[^\n]*\n\s*\}catch\(error\)\{summary\(/m,'a refused dispatch never fails a verified release');
 });
 
 test('the legacy queue stops intake and claims but logs the leases it still holds',()=>{
@@ -115,15 +115,18 @@ test('the release reruns the workspace director once only when its runner lacked
  assert.match(script,/if\(!retried\)throw error;/);
 });
 
-test('at the hourly cap the next cycle is paced, not dropped; a long wait is left to the schedule',async()=>{
- const {nextCyclePlan,nextCycleHourlyCap,nextCycleMaxWaitSeconds}=await import('../src/director-assignment.mjs');
+test('every run passes the hourly release cap before research or assignment',async()=>{
+ const {nextCyclePlan,nextCycleHourlyCap}=await import('../src/director-assignment.mjs');
  const now=100000;
  assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200],now}),{dispatch:true,waitSeconds:0,recent:2});
- const capped=nextCyclePlan({deployedAt:[now-100,now-200,now-3000],now});
- assert.equal(capped.dispatch,true);assert.equal(capped.waitSeconds,605,'waits until the oldest counted release leaves the hour');
- const far=nextCyclePlan({deployedAt:[now-60,now-120,now-180],now});
- assert.equal(far.dispatch,false);assert.ok(far.waitSeconds>nextCycleMaxWaitSeconds);
+ assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200,now-3000],now}),{dispatch:false,waitSeconds:605,recent:3},'waits until the cap-th newest release leaves the hour');
  assert.equal(nextCyclePlan({deployedAt:[now-4000,now-5000,now-6000],now}).waitSeconds,0,'old releases do not count');
  assert.equal(nextCycleHourlyCap,3);
+ const assign=workflow.slice(workflow.indexOf('  assign:'),workflow.indexOf('  research:'));
+ const pace=assign.indexOf('run: node scripts/director-assignment.mjs pace');
+ assert.ok(pace>0&&pace<assign.indexOf('scripts/browser-qa.mjs')&&pace<assign.indexOf('director-assignment.mjs assign'),'pace runs first');
+ assert.equal((assign.match(/if: steps\.pace\.outputs\.open == 'true'/g)||[]).length,2,'browser QA and assign wait for the cap');
  assert.match(workflow,/cron: '11,41 \* \* \* \*'/,'the schedule is a 30-minute safety net');
+ const script=read('scripts/director-assignment.mjs');
+ assert.match(script,/SELECT unixepoch\(\) AS now/,'one clock for both sides of the window');
 });

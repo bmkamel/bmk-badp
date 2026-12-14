@@ -76,7 +76,14 @@ test('a fixed contract reaches the test author before the implementer without an
 test('scheduled shadow lane stays read-only for GitHub and does not start a local runner model',()=>{
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
- assert.match(workflow,/BADP_RESEARCH_SHADOW: \$\{\{ github.event_name == 'schedule' \}\}/);
+ assert.match(workflow,/BADP_RESEARCH_SHADOW: \$\{\{ github.event_name != 'workflow_dispatch' \|\| inputs.task == 'research-task' \}\}/);
+ assert.match(workflow,/workflows: \['BADP Director Assignments'\]/);
+ assert.match(workflow,/github.event.workflow_run.conclusion == 'success'/);
+ assert.match(workflow,/github.event.workflow_run.path == '.github\/workflows\/director-assignments.yml'/);
+ assert.match(workflow,/github.event.workflow_run.head_repository.full_name == github.repository/);
+ assert.match(workflow,/github.event.workflow_run.head_branch == 'main'/);
+ assert.match(workflow,/github.event.workflow_run.head_sha == github.sha/);
+ assert.match(workflow,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
  assert.match(workflow,/permissions:\n  contents: read/);
  assert.doesNotMatch(workflow,/contents: write|pull-requests: write|actions: write/);
  assert.match(workflow,/unshare --net/);

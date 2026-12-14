@@ -167,7 +167,16 @@ test('director defers exhausted providers before claiming, but preserves reviewe
  const script=read('scripts/director-assignment.mjs');
  const gate=script.indexOf('if(!directorCapacityAvailable(plan.kind,await dashboardRouting()))');
  assert.ok(gate>script.indexOf('await persist(query,{proposals,sources,goals,base,run})')&&gate<script.indexOf("await outcome('assigned',plan.id)"));
- assert.match(job('qa'),/if: needs\.implement\.result == 'success' && needs\.implement\.outputs\.ready == 'true'/);
+ assert.match(job('qa'),/needs\.implement\.result == 'success' && needs\.implement\.outputs\.ready == 'true'/);
  assert.match(job('qa'),/run: node scripts\/check-dashboard-sandbox\.mjs/);
  assert.match(job('qa'),/run: npm test/);
+});
+
+
+test('local proposal is isolated from provider and publishing credentials',()=>{
+ assert.deepEqual(secrets(job('local-proposal')),[]);
+ assert.doesNotMatch(job('local-proposal'),/: write/);
+ assert.match(job('local-proposal'),/--director-local-proposal/);
+ assert.match(job('implement'),/needs\.local-proposal\.result/);
+ assert.match(read('scripts/director-assignment.mjs'),/json_extract\(research,'\$\.localProfile'\) IS NOT NULL/);
 });

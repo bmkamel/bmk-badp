@@ -4,9 +4,9 @@ import {directorEvidenceKind,directorEvidencePath,directorEvidenceMissing} from 
 import {dashboardTaskContract,compactDashboardContext,materializeDashboardCandidate,verifyDashboardCandidate} from './dashboard-task-engineering.mjs';
 const profiles=Object.freeze(['qwen-coder-1.5b','qwen-coder-7b']);
 const digest=s=>createHash('sha256').update(s).digest('hex');
-export const localDirectorProfile=(kind,profile)=>kind===directorEvidenceKind&&profiles.includes(profile)?profile:null;
+export const localDirectorProfile=(kind,profile)=>kind===directorEvidenceKind&&(profile==='auto'||profiles.includes(profile))?profile:null;
 const identity=(plan,run,attempt,profile,source)=>{
- if(!localDirectorProfile(plan?.kind,profile)||plan.localProfile!==profile||!/^\d+$/.test(run??'')||!/^\d+$/.test(attempt??'')||!(/^[a-f0-9]{40}$/).test(plan.base??'')||!(/^[a-f0-9-]{36}$/).test(plan.id??'')||!directorEvidenceMissing(source))throw Error('invalid_local_director_scope');
+ if(!profiles.includes(profile)||!localDirectorProfile(plan?.kind,plan?.localProfile)||(plan.localProfile!=='auto'&&plan.localProfile!==profile)||!/^\d+$/.test(run??'')||!/^\d+$/.test(attempt??'')||!(/^[a-f0-9]{40}$/).test(plan.base??'')||!(/^[a-f0-9-]{36}$/).test(plan.id??'')||!directorEvidenceMissing(source))throw Error('invalid_local_director_scope');
  return {id:plan.id,kind:plan.kind,base:plan.base,run,attempt,profile,modelDigest:cpuProfile(profile).digest,sourceDigest:digest(source)};
 };
 export async function proposeLocalDirector({plan,run,attempt,profile,source,fetcher=fetch}){
@@ -28,7 +28,7 @@ export async function proposeLocalDirector({plan,run,attempt,profile,source,fetc
  return {...fields,proposal};
 }
 export function acceptLocalDirector({packet,plan,run,attempt,source}){
- const expected=identity(plan,run,attempt,plan.localProfile,source);
+ const expected=identity(plan,run,attempt,packet?.profile,source);
  if(!packet||Object.keys(packet).length!==Object.keys(expected).length+1||Object.entries(expected).some(([k,v])=>packet[k]!==v)||typeof packet.proposal!=='string')throw Error('local_director_identity_mismatch');
  const result=materializeDashboardCandidate(plan.kind,{[directorEvidencePath]:source},packet.proposal);
  if(!verifyDashboardCandidate(plan.kind,result))throw Error('local_director_rejected');

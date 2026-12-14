@@ -104,12 +104,12 @@ export async function reviewWorkspacePreview({infer,reviewer,implementer,...inpu
  return Object.freeze({...proof,decision:'approve',reviewOnly:true});
 }
 
-// A reviewer answer counts only as exactly one JSON verdict object (a reason
-// may accompany it). Anything else is invalid and holds the PR.
+// A reviewer answer counts only as exactly one JSON verdict object (other
+// top-level fields are ignored). Anything else is invalid and holds the PR.
 export function reviewerVerdict(text){
  let value;
  try{value=JSON.parse(String(text).trim().replace(/^```(?:json)?\s*|\s*```$/gu,''));}catch{}
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['verdict','reason'].includes(k))||!['approve','reject'].includes(value.verdict))
+ if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.verdict!=='string'||!['approve','reject'].includes(value.verdict.trim().toLowerCase()))
   throw Error('invalid_workspace_preview_director_verdict');
- return JSON.stringify({verdict:value.verdict});
+ return JSON.stringify({verdict:value.verdict.trim().toLowerCase()});
 }

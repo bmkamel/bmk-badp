@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
+import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome,qaRepairFeedback} from '../scripts/research-shadow-intake.mjs';
 import {proposeCandidate,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
@@ -176,6 +176,42 @@ test('parallel lanes claim distinct paths atomically and prevent overlapping wor
   assert.equal(await claimResearchShadow(statement,{...args,run:'21',lane:'ui'}),null,'same file remains reserved');
   assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),true);
   assert.equal(await claimResearchShadow(statement,{...args,run:'22',lane:'ui'}),null,'handoff also reserves the source');
+  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);
+ }finally{db.close();}
+});
+
+test('QA retry feedback is finite, provenance-bound and never weakens the locked-test gate',()=>{
+ const proposal={base,test:{content:'locked',digest:sha256('locked')}};
+ const evidence={base,proposalDigest:sha256(JSON.stringify(proposal)),testDigest:proposal.test.digest,accepted:false,baseFailed:true,candidatePassed:false,suitePassed:false,testUnchanged:true};
+ const input={proposal,evidence,base,digest:sha256};
+ assert.equal(qaFailureOutcome(input),'retryable_qa_candidate');
+ assert.equal(qaFailureOutcome({...input,evidence:{...evidence,baseFailed:false}}),'retryable_qa_baseline');
+ assert.equal(qaFailureOutcome({...input,evidence:{...evidence,candidatePassed:true}}),'retryable_qa_regression');
+ for(const change of [{testUnchanged:false},{proposalDigest:'0'.repeat(64)},{testDigest:'0'.repeat(64)},{base:'b'.repeat(40)},{accepted:true},{suitePassed:undefined}]){
+  assert.equal(qaFailureOutcome({...input,evidence:{...evidence,...change}}),'held');
+ }
+ assert.equal(qaRepairFeedback('arbitrary model instructions'),null);
+ assert.match(qaRepairFeedback('retryable_qa_candidate'),/unchanged contract/);
+});
+test('QA rejection can retry on the same base with explicit feedback and a three-attempt cap',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(findings));
+  db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(gap,base,'10');
+  const args={base,qualified,availablePaths};
+  for(const run of ['20','21','22']){
+   const claim=await claimResearchShadow(statement,{...args,run});
+   assert.equal(claim.gap,gap);
+   assert.equal(claim.repairFeedback,run==='20'?null:qaRepairFeedback('retryable_qa_candidate'));
+   assert.equal(await finishResearchShadow(statement,{base,run,gap,outcome:'retryable_qa_candidate'}),true);
+   assert.equal(await claimResearchShadow(statement,{...args,run:'99'}),null);
+   db.exec("UPDATE agent_activity SET ended_at=unixepoch()-901 WHERE state='failed'");
+  }
+  assert.equal(await claimResearchShadow(statement,{...args,run:'23'}),null);
   assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,3);
  }finally{db.close();}
 });

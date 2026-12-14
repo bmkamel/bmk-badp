@@ -10,7 +10,7 @@ import {isImplementationPath} from '../src/test-first-verifier.mjs';
 import {freeTierFraction} from '../src/free-model-budget.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
-import {proposeCandidate,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 import {createActivityRecorder} from '../src/agent-activity.mjs';
 
@@ -21,8 +21,8 @@ const qualifiedRoles=admissions();
 // with per-model D1 admission; verify runs offline without any credentials.
 // No mode opens a PR, merges, deploys or writes engineering tasks.
 const [mode,out,...inputs]=process.argv.slice(2);
-assert.ok(['propose','verify','review','qualify','probe'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify|probe <out> [inputs]');
-if(["propose","review"].includes(mode)&&!["company-director","product-owner"].every(id=>qualifiedRoles.includes(id)))throw Error("required role withdrawn");
+assert.ok(['propose','preflight','implement','verify','review','qualify','probe'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify|probe <out> [inputs]');
+if(["propose","implement","review"].includes(mode)&&!["company-director","product-owner"].every(id=>qualifiedRoles.includes(id)))throw Error("required role withdrawn");
 const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,timeout:10000});
 const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
 const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
@@ -107,11 +107,60 @@ if(mode==='propose'){
      infer({...request,allowedRouteIds:implementationRoutes}):infer(request);
    }:infer;
    const proposal=await proposeCandidate({base,editableFiles:claim?claim.plan.allowedPaths:editableFiles,readFile:read,sources,opportunities,infer:guardedInfer,
-    fixedPlan:claim?.plan??null,repairFeedback:claim?.repairFeedback??null,squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
-   save({status:'proposed',proposal,usage,...(claim?{researchGap:claim.gap}:{})});
+    fixedPlan:claim?.plan??null,repairFeedback:claim?.repairFeedback??null,prepareOnly:process.env.BADP_PREPARE_ONLY==='true',squad:contract=>selectSquad(contract,claim?.qualified??qualifiedRoles),agentFor:roleAgent});
+   save({status:proposal.mode==='shadow-prepared'?'prepared':'proposed',proposal,usage,...(claim?{researchGap:claim.gap,repairFeedback:claim.repairFeedback??null}:{})});
   }
  }catch(error){
   if(claim)await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:claim.gap,outcome:shadowFailureOutcome(error.message)});
+  save({status:'stopped',reason:String(error.message).slice(0,120),usage});
+ }
+}else if(mode==='preflight'){
+ assert.ok(!process.env.CF_TOKEN&&!process.env.GH_TOKEN&&!process.env.GROQ_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN,'preflight must have no credentials');
+ const draft=load(inputs[0]);
+ if(draft.status!=='prepared')save({status:'stopped',reason:'no_prepared_test'});
+ else{
+  try{const evidence=preflightPrepared({prepared:draft.proposal,base,repoDir:process.cwd()});save({status:evidence.ready?'ready':'stopped',reason:evidence.reason,evidence});}
+  catch{save({status:'stopped',reason:'invalid_preflight'});}
+ }
+}else if(mode==='implement'){
+ const draft=load(inputs[0]),gate=load(inputs[1]);
+ const {infer:raw,usage,activity,statement}=await d1Infer();
+ const run=process.env.GITHUB_RUN_ID,gap=draft.researchGap;
+ try{
+  if(draft.status!=='prepared'||typeof gap!=='string')throw Error('missing_prepared_claim');
+  const claims=await statement("SELECT id FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND run_id=? AND state='running' AND started_at>unixepoch()-5400",'shadow-'+base,gap,run);
+  if(claims.results.length!==1)throw Error('shadow_claim_missing');
+  if(gate.status!=='ready'){
+   const outcome=['test_already_passes','invalid_red_test'].includes(gate.reason)?'retryable_qa_baseline':'held';
+   await finishResearchShadow(statement,{base,run,gap,outcome});
+   save({status:'stopped',reason:gate.reason??'preflight_not_ready',usage});
+  }else{
+   const configured=freeRoutes.filter(r=>({
+    cerebras:Boolean(process.env.CEREBRAS_API_KEY?.trim()),
+    groq:Boolean(process.env.GROQ_API_KEY?.trim())&&groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
+    'workers-ai':Boolean(process.env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim()),
+    'openrouter-free':Boolean(process.env.OPENROUTER_API_KEY?.trim())
+   })[r.provider]).map(r=>r.id);
+   const allowedRouteIds=shadowImplementationRoutes(configured);
+   if(!allowedRouteIds.length)throw Error('independent_reviewer_unavailable');
+   activity.setTask(gap);
+   const infer=activity.wrapInfer(raw,{usage});
+   const guarded=async request=>{
+    if((await statement('SELECT paused FROM engineering_control WHERE id=1')).results[0]?.paused!==0)throw Error('emergency_stop');
+    const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+    if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
+    return infer({...request,allowedRouteIds});
+   };
+   const active=await statement('SELECT role_id FROM agent_roles WHERE qualified=1');
+   const qualified=qualifiedRoles.filter(id=>active.results.some(r=>r.role_id===id));
+   const paths=git(['ls-tree','-r','--name-only','-z',base]).split('\0').filter(Boolean);
+   const proposal=await implementPrepared({prepared:draft.proposal,preflight:gate.evidence,base,
+    editableFiles:paths.filter(isImplementationPath).filter(p=>Buffer.byteLength(git(['show',base+':'+p]))<=60000),
+    readFile:p=>git(['show',base+':'+p]),infer:guarded,squad:c=>selectSquad(c,qualified),agentFor:roleAgent,repairFeedback:draft.repairFeedback});
+   save({status:'proposed',proposal,usage:[...draft.usage,...usage],researchGap:gap});
+  }
+ }catch(error){
+  if(gap)await finishResearchShadow(statement,{base,run,gap,outcome:shadowFailureOutcome(error.message)});
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
 }else if(mode==='probe'){

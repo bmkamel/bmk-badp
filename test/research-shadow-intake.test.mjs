@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {researchShadowPlans,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
+import {researchShadowPlans,researchLanes,researchLanePaths,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff} from '../scripts/research-shadow-intake.mjs';
 import {proposeCandidate,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
@@ -76,7 +76,18 @@ test('a fixed contract reaches the test author before the implementer without an
 test('scheduled shadow lane stays read-only for GitHub and does not start a local runner model',()=>{
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
- assert.match(workflow,/BADP_RESEARCH_SHADOW: \$\{\{ github.event_name != 'workflow_dispatch' \|\| inputs.task == 'research-task' \}\}/);
+ const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
+ assert.match(workflow,/max-parallel: 2/);
+ assert.match(workflow,/lane: \[ui, office\]/);
+ assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
+ assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);
+ assert.match(lane,/BADP_RESEARCH_LANE: \$\{\{ inputs.lane \}\}/);
+ assert.match(lane,/agent-proposal-\$\{\{ inputs.lane \}\}-\$\{\{ github.run_attempt \}\}/);
+ assert.match(lane,/pattern: agent-\*-\$\{\{ inputs.lane \}\}-\$\{\{ github.run_attempt \}\}/);
+ assert.match(lane,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
+ assert.match(lane,/permissions:\n  contents: read/);
+ assert.doesNotMatch(lane,/contents: write|pull-requests: write|actions: write|local-model-server/);
+ assert.match(lane,/unshare --net/);
  assert.match(workflow,/workflows: \['BADP Director Assignments'\]/);
  assert.match(workflow,/github.event.workflow_run.conclusion == 'success'/);
  assert.match(workflow,/github.event.workflow_run.path == '.github\/workflows\/director-assignments.yml'/);
@@ -133,4 +144,35 @@ test('scheduled coding avoids spending quota on candidates that cannot be indepe
  assert.deepEqual(shadowImplementationRoutes(['groq-20b','cerebras-120b','openrouter-free']),[]);
  assert.deepEqual(shadowImplementationRoutes(['groq-20b','workers-ai-gemma','openrouter-free']),['groq-20b','workers-ai-gemma']);
  assert.deepEqual(shadowImplementationRoutes(['local-qwen-7b','cerebras-qwen']),[]);
+});
+
+test('parallel lanes claim distinct paths atomically and prevent overlapping work on one revision',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const ui='benchmark-visual edits',office='benchmark-observability';
+ const paths=[...availablePaths,'preview/office-state.mjs'];
+ assert.deepEqual(researchLanePaths('ui',paths),researchLanes.ui);
+ assert.deepEqual(researchLanePaths('office',paths),researchLanes.office);
+ assert.throws(()=>researchLanePaths('unknown',paths),/invalid_research_lane/);
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  const data=structuredClone(findings);
+  for(const name of [ui,office]){
+   data.proposals.push({gap:name,priority:4,decision:'qualification_required',contract:null});
+   data.goals.qualificationWork.outcomes.push({gap:name,base,state:'baseline_passed',executionAuthorized:false,reviewStatus:'required'});
+  }
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(data));
+  for(const name of [gap,ui,office])db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(name,base,'10');
+  const args={base,run:'20',qualified,availablePaths:paths};
+  const [a,b]=await Promise.all([claimResearchShadow(statement,{...args,lane:'ui'}),claimResearchShadow(statement,{...args,lane:'office'})]);
+  assert.equal(a.gap,gap);assert.equal(b.gap,office);
+  assert.deepEqual(a.plan.allowedPaths,researchLanes.ui);
+  assert.deepEqual(b.plan.allowedPaths,researchLanes.office);
+  assert.equal(await claimResearchShadow(statement,{...args,run:'21',lane:'ui'}),null,'same file remains reserved');
+  assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),true);
+  assert.equal(await claimResearchShadow(statement,{...args,run:'22',lane:'ui'}),null,'handoff also reserves the source');
+  assert.equal(db.prepare('SELECT count(*) n FROM agent_activity').get().n,2);
+ }finally{db.close();}
 });

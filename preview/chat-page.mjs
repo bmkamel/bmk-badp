@@ -511,6 +511,7 @@ h2{font-size:1.17rem;margin-block-end:.5rem}
 small,.muted,.subtitle{color:var(--muted)}
 .topbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--surface);border-block-end:1px solid var(--line);padding:12px max(16px,calc((100% - 1400px)/2))}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.topbar .brand { min-height: 44px; }
 .brand-mark{display:grid;place-items:center;width:34px;aspect-ratio:1;border-radius:11px;background:var(--accent);color:var(--on-accent);font-weight:800}
 .shortcut{color:var(--muted);display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}
 .settings,.tools,article div{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}

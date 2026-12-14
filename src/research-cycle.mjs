@@ -54,7 +54,7 @@ export function compare({sources,read,base,inventory}){
  const gaps=new Map();
  for(const s of sources)for(const feature of [...(s.features??[]),...(s.repositories??[]).flatMap(r=>r.topics)]){
   const previous=gaps.get(feature);
-  if(previous){previous.origin+=', '+s.name;continue;}
+  if(previous){if(!previous.origin.split(', ').includes(s.name))previous.origin+=', '+s.name;continue;}
   const baseline=inspectBaseline(feature,read);
   const target=roadmap.get(feature);
   gaps.set(feature,{requirement:'benchmark-'+feature,title:'Evaluate '+feature+' for mobile BADP',
@@ -89,4 +89,21 @@ export async function persist(query,{proposals,sources,goals,base,run}){
  for(const p of proposals)await query(`INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,?,?)
  ON CONFLICT(gap) DO UPDATE SET last_seen=unixepoch(),base_sha=excluded.base_sha,run_id=excluded.run_id,
  decision=excluded.decision,evidence=excluded.evidence`,p.gap,base,run,p.decision,JSON.stringify(p));
+}
+
+// A passing fixture resolves only these acceptance criteria on this revision.
+// It grants no contract and never credits the cycle with a delivery.
+export function recordBrowserBaseline(proposals,{base,verified,run}){
+ if(!/^[a-f0-9]{40}$/.test(base)||base!==verified||!/^\d+$/.test(run))return 0;
+ let count=0;
+ for(const p of proposals){
+  if(!['benchmark-browser testing','benchmark-design system'].includes(p.gap)||
+     p.decision!=='qualification_required'||p.contract||p.reason!=='trusted_task_specific_verifier_missing')continue;
+  p.decision='verified_baseline';
+  p.reason='offline_chromium_fixture';
+  p.evidence.push({path:'scripts/browser-qa.mjs',base,run,views:['design','report'],
+   languages:['ar','en'],widths:[360,1024],themes:['light','dark']});
+  count++;
+ }
+ return count;
 }

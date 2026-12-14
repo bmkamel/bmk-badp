@@ -36,8 +36,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify office and generated views without deployment credentials
+        id: browser
+        run: |
+          node scripts/build-project-index.mjs
+          node scripts/browser-qa.mjs
+          echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - id: assign
         env:
+          BROWSER_VERIFIED_SHA: ${{ steps.browser.outputs.verified }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/director-assignment.mjs assign

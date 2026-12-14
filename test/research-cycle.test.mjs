@@ -83,3 +83,19 @@ test('team route health survives a new process without changing model tier or lo
  assert.equal(next.at(-1).provider,'local');
  assert.ok(!next.some(r=>r.id==='cerebras-qwen'));
 });
+
+test('only current Chromium evidence resolves scoped benchmarks without granting execution',async()=>{
+ const {recordBrowserBaseline}=await import('../src/research-cycle.mjs');
+ const features=['browser testing','design system','visual edits'];
+ const {opportunities}=compare({base,read,inventory:[],sources:[{name:'lovable',features},{name:'lovable',features}]});
+ const proposals=decisions({opportunities,base,charter,openKinds:[]});
+ const run='456';
+ for(const verified of [undefined,'a'.repeat(40),'']){
+  assert.equal(recordBrowserBaseline(proposals,{base,verified,run}),0);
+ }
+ assert.equal(recordBrowserBaseline(proposals,{base,verified:base,run}),2);
+ assert.deepEqual(proposals.map(p=>p.decision),['verified_baseline','verified_baseline','qualification_required']);
+ assert.ok(proposals.every(p=>!p.contract&&!p.qualification.execution&&p.origin==='lovable'));
+ assert.equal(proposals[0].evidence.at(-1).run,run);
+ assert.equal(recordBrowserBaseline(proposals,{base,verified:base,run}),0);
+});

@@ -44,12 +44,24 @@ export function renderResult({task, kind, advice, metrics}) {
     ? '<section><h2>'+html(task.attachment_name)+'</h2><pre>'+html(task.attachment_text)+'</pre></section>' : '';
   return '<!doctype html><html lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><meta charset="utf-8">'+
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+
-    '<style>body{background:#f0f5fb;color:#10233e;font:16px system-ui;margin:0}main{max-width:760px;margin:auto;padding:24px}'+
-    'header,section{background:white;border:1px solid #cbd8e6;border-radius:16px;padding:20px;margin:14px 0}header{background:#122740;color:white}'+
-    'h1{margin:0}pre,p{overflow-wrap:anywhere}pre{white-space:pre-wrap}dl div{padding:9px;border-bottom:1px solid #cbd8e6}'+
-    'dl div{display:flex;justify-content:space-between}.concept-tag{margin:0;color:#24476a;font-weight:700}'+
-    '.concept-grid{display:grid;gap:10px}.concept-grid details{border:1px solid #cbd8e6;border-radius:10px;background:#f0f5fb;padding:0 12px;min-width:0}'+
-    '.concept-grid summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700}.concept-grid summary:focus-visible{outline:2px solid #24476a;outline-offset:2px}'+
-    '@media(min-width:550px){.concept-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}}</style><main><header><h1>'+title+'</h1><p dir="auto">'+html(task.prompt)+
+    `<style>
+    :root{color-scheme:light dark;--canvas:#f0f5fb;--ink:#10233e;--panel:white;--line:#cbd8e6;--accent:#24476a;--radius:16px}
+    @supports(color:light-dark(white,black)){
+      :root{--canvas:light-dark(#f0f5fb,#091421);--ink:light-dark(#10233e,#edf4fc);--panel:light-dark(white,#172940);
+        --line:light-dark(#cbd8e6,#546981);--accent:light-dark(#24476a,#a3d5ff)}
+    }
+    body{background:var(--canvas);color:var(--ink);font:16px system-ui;margin:0;overflow-wrap:anywhere}
+    main{max-width:760px;margin:auto;padding:clamp(12px,4vw,24px)}
+    header,section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:14px 0}
+    header{background:#122740;color:white}
+    h1{margin:0}pre{white-space:pre-wrap}dl div{padding:9px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+    dd{margin-inline-start:12px;font-variant-numeric:tabular-nums}
+    .concept-tag{margin:0;color:var(--accent);font-weight:700}
+    .concept-grid{display:grid;gap:10px}
+    .concept-grid details{border:1px solid var(--line);border-radius:10px;background:var(--canvas);padding:0 12px;min-width:0}
+    .concept-grid summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700}
+    .concept-grid summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    @media(min-width:550px){.concept-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}}
+    </style>`+'<main><header><h1>'+title+'</h1><p dir="auto">'+html(task.prompt)+
     '</p></header>'+parts[kind]+result+attachment+'</main></html>';
 }

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
+import {renderResult,taskKind} from '../preview/chat-result.mjs';
 import {officePage,officeScript} from '../preview/office-page.mjs';
 import {officeState} from '../preview/office-state.mjs';
 import {engineeringRoute} from '../preview/engineering.mjs';
@@ -30,6 +31,41 @@ function exercise(){
   await wait(()=>/[a-f0-9-]{36}/.test(find('#role-task-status').textContent));
   find('#tab-shipped').click();
   if(find('#shipped-board').hidden)throw Error('missing delivery panel');
+  const lang=document.documentElement.lang;
+  for(const kind of ['design','report']){
+   const frame=document.createElement('iframe');
+   frame.sandbox='allow-same-origin';
+   frame.src='/generated/'+lang+'/'+kind;
+   frame.style='position:fixed;inset:0;height:700px;border:none;width:360px';
+   await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame);});
+   const doc=frame.contentDocument,root=doc.documentElement;
+   if(root.lang!==lang||root.dir!==(lang==='ar'?'rtl':'ltr'))throw Error('locale '+kind);
+   if(doc.querySelector('script, img')||!doc.querySelector('pre')?.textContent.includes('<img>'))throw Error('literal attachment');
+   for(const width of [360,1024]){
+    frame.style.width=width+'px';
+    const panels=new Set();
+    for(const mode of ['light','dark']){
+     root.style.colorScheme=mode;
+     const panel=doc.querySelector('section');
+     panels.add(frame.contentWindow.getComputedStyle(panel).backgroundColor);
+     if(kind==='design'){
+      const cards=doc.querySelectorAll('details');
+      if(cards.length!==3||!cards[0].open||cards[1].open)throw Error('initial disclosure');
+      const control=cards[1].querySelector('summary');
+      if(control.getBoundingClientRect().height<44)throw Error('small control');
+      control.click();
+      if(!cards[1].open||!cards[0].open||!cards[1].querySelector('p').offsetHeight)throw Error('disclosure failed');
+      if((cards[0].offsetTop===cards[1].offsetTop)!==(width===1024))throw Error('grid layout');
+      if(root.scrollWidth>root.clientWidth)throw Error('expanded overflow');
+      control.click();
+      if(cards[1].open)throw Error('disclosure did not close');
+     }else if([...doc.querySelectorAll('dd')].map(n=>n.textContent).join(',')!=='7,3,0,1,2')throw Error('report counts');
+     if(root.scrollWidth>root.clientWidth)throw Error('overflow '+kind+' '+width);
+    }
+    if(panels.size!==2)throw Error('theme did not change');
+   }
+   frame.remove();
+  }
   await fetch('/result/pass');
  })().catch(e=>{fetch('/result/'+encodeURIComponent(e.message))});
 }
@@ -44,6 +80,13 @@ const server=createServer(async(req,res)=>{
   const handler=req.url==='/api/engineering'?engineeringRoute:officeChatRoute;
   const reply=await handler(new Request(origin+req.url,{method:'POST',headers:req.headers,body:Buffer.concat(parts)}),env,{});
   res.statusCode=reply.status;return send('application/json',await reply.text());
+ }
+ const fixture=/^\/generated\/(ar|en)\/(design|report)$/.exec(req.url);
+ if(fixture){
+  const prompt=fixture[1]==='ar'?(fixture[2]==='design'?'صمم صفحة':'تقرير المهام'):fixture[2];
+  const task={prompt,attachment_name:'x'.repeat(160),attachment_text:'<img>'};
+  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'");
+  return send('text/html',renderResult({task,kind:taskKind(prompt),metrics:{queued:7,running:3,review:1,blocked:2}}));
  }
  if(['/en','/ar'].includes(req.url))return send('text/html',officePage(req.url.slice(1)));
  res.writeHead(404).end();
@@ -69,6 +112,7 @@ try{
     await exit;
     await new Promise(resolve=>setTimeout(resolve,800));
    }
+   console.log('Generated design and report passed, 360/1024 light/dark',lang);
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
  }

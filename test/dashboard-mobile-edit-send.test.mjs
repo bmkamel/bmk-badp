@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
+import {eligibleDashboardTasks,editSendAnchor,hasMobileEditSend,materializeDashboardCandidate,dashboardTaskContract} from '../src/dashboard-task-engineering.mjs';
+
+const page=readFileSync(new URL('../preview/chat-page.mjs',import.meta.url),'utf8');
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const base='c'.repeat(40);
+const rule='@media (max-width: 560px) { #workspace-edit-send { width: 100%; min-height: 48px; } }';
+
+test('the queue discovers the mobile edit button task on the current page and makes it eligible',()=>{
+ assert.equal(page.split(editSendAnchor+'\n').length,2,'the anchor is one complete line of the page');
+ assert.equal(hasMobileEditSend(page),false);
+ const found=discoverDashboardOpportunities({base,read}).find(o=>o.requirement==='mobile-edit-send');
+ assert.ok(found,'discovered');
+ const task=eligibleDashboardTasks([found]).find(t=>t.kind==='dashboard-mobile-edit-send');
+ assert.deepEqual(task.allowedFiles,['preview/chat-page.mjs']);
+ assert.ok(dashboardTaskContract('dashboard-mobile-edit-send').goal.includes('#workspace-edit-send'));
+});
+
+test('only the exact one-line CSS rule is accepted, and the task disappears once done',()=>{
+ const sources={'preview/chat-page.mjs':page};
+ const ok=materializeDashboardCandidate('dashboard-mobile-edit-send',sources,JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+rule}]}));
+ assert.equal(hasMobileEditSend(ok['preview/chat-page.mjs']),true);
+ assert.equal(ok['preview/chat-page.mjs'].replace(editSendAnchor+'\n'+rule,editSendAnchor),page,'nothing else changed');
+ assert.equal(discoverDashboardOpportunities({base,read:p=>p==='preview/chat-page.mjs'?ok[p]:read(p)}).some(o=>o.requirement==='mobile-edit-send'),false);
+ for(const bad of [rule.replace('560px','900px'),rule.replace('48px','40px'),rule+'\n#send{display:none}',rule.replace('#workspace-edit-send','#send'),'@media (max-width: 560px) { body { display: none; } }'])
+  assert.throws(()=>materializeDashboardCandidate('dashboard-mobile-edit-send',sources,JSON.stringify({patches:[{path:'preview/chat-page.mjs',find:editSendAnchor,replace:editSendAnchor+'\n'+bad}]})),/invalid_dashboard_patch|dashboard_acceptance_failed/);
+});

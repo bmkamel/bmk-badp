@@ -48,12 +48,14 @@ function client() {
     const svg = s('svg', {viewBox:'0 0 80 72', class:'avatar', width:size, height:Math.round(size * .9), 'aria-hidden':'true'});
     svg.append(s('path', {d:'M16 70 Q16 44 40 44 Q64 44 64 70 Z', fill: team?.color ?? '#64748b'}));
     svg.append(s('circle', {cx:40, cy:28, r:15, fill: skins[h % skins.length]}));
-    const hair = hairs[(h >> 3) % hairs.length], style = (h >> 6) % 3;
+    const hair = hairs[(h >>> 3) % hairs.length], style = (h >>> 6) % 3;
     if (style === 0) svg.append(s('path', {d:'M25 27 Q25 11 40 11 Q55 11 55 27 Q48 18 40 19 Q32 18 25 27 Z', fill: hair}));
     else if (style === 1) svg.append(s('path', {d:'M24 30 Q23 10 40 10 Q57 10 56 30 L56 42 Q51 30 51 23 Q40 21 29 23 Q29 30 24 42 Z', fill: hair}));
     else svg.append(s('circle', {cx:40, cy:13, r:8, fill: hair}), s('path', {d:'M25 26 Q26 13 40 13 Q54 13 55 26 Q47 19 40 20 Q33 19 25 26 Z', fill: hair}));
-    if (c.execution === 'deterministic') svg.append(s('rect', {x:28, y:23, width:24, height:8, rx:4, fill:'#22d3ee'}));
-    else svg.append(s('circle', {cx:34, cy:29, r:2, fill:'#1f2937'}), s('circle', {cx:46, cy:29, r:2, fill:'#1f2937'}));
+    svg.append(s('path', {d:'M33 46 L40 56 L47 46', stroke:'#ffffff', 'stroke-opacity':'.65', 'stroke-width':2, fill:'none'}),
+      s('circle', {cx:34, cy:29, r:1.6, fill:'#1f2937'}), s('circle', {cx:46, cy:29, r:1.6, fill:'#1f2937'}),
+      s('path', {d:'M36 36 Q40 39 44 36', stroke:'#633f35', 'stroke-width':1.1, fill:'none'}));
+    if ((h & 3) === 0) svg.append(s('path', {d:'M29 26 H38 V32 H29 Z M42 26 H51 V32 H42 Z M38 28 H42', stroke:'#334155', fill:'none'}));
     return svg;
   }
   function link(e) {
@@ -72,7 +74,7 @@ function client() {
     return '';
   }
 
-  let state = null, selected = null, tab = 'team', teamFilter = 'all', taskFilter = 'open';
+  let state = null, selected = null, tab = 'team', teamFilter = 'all', room = 'all', taskFilter = 'open';
   const wide = matchMedia('(min-width: 1000px)');
   const openSet = a => !['verified','inspected'].includes(a.status);
 
@@ -99,12 +101,52 @@ function client() {
     if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
     else if (chip) $(chip[0])?.children[chip[1]]?.focus();
   }
+  const map = $('office-map');
+  const lobby = {id:'all',en:'Lobby',ar:'الاستقبال',color:'#a87938'};
+  const roomLabels = [lobby, ...teams];
+  const roomButtons = roomLabels.map(item => {
+    const b = el('button', 'room-btn');
+    b.type = 'button';
+    b.style.setProperty('--room', item.color);
+    b.append(el('span', 'room-desk'), el('span', 'room-name', ar ? item.ar : item.en), el('span', 'room-marker', t('You are here','أنت هنا')));
+    b.addEventListener('click', () => move(item.id));
+    map.append(b);
+    return b;
+  });
+  function move(id) {
+    room = id;
+    teamFilter = 'all';
+    const here = roomLabels.find(x => x.id === id);
+    $('office-location').textContent = t('Current room: ','الموقع الحالي: ') + (ar ? here.ar : here.en);
+    roomButtons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(roomLabels[i].id === room)));
+    if (state) {
+      if (selected && id !== 'all' && state.colleagues.find(c => c.id === selected)?.team !== id) {
+        selected = null; renderDetail();
+      }
+      renderTeam();
+    }
+  }
+  map.addEventListener('keydown', e => {
+    const i = roomButtons.indexOf(document.activeElement);
+    if (i < 0) return;
+    const cols = getComputedStyle(map).gridTemplateColumns.split(' ').length;
+    const horizontal = (e.key === 'ArrowRight' ? 1 : -1) * (ar ? -1 : 1);
+    const next = ({ArrowRight:i + horizontal,ArrowLeft:i + horizontal,ArrowUp:i-cols,ArrowDown:i+cols,Home:0,End:roomButtons.length-1})[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    if (roomButtons[next]) {
+      move(roomLabels[next].id);
+      roomButtons[next].focus();
+    }
+  });
+  move('all');
   function renderTeam() { keepFocus(drawTeam); }
   function drawTeam() {
     const filters = $('team-filters');
     filters.replaceChildren();
+    const roster = state.colleagues.filter(c => room === 'all' || c.team === room);
     for (const f of ['all', ...order]) {
-      const n = f === 'all' ? state.colleagues.length : state.colleagues.filter(c => c.status === f).length;
+      const n = f === 'all' ? roster.length : roster.filter(c => c.status === f).length;
       if (f !== 'all' && !n) continue;
       const b = el('button', 'chipbtn', (f === 'all' ? t('All','الكل') : statusLabel[f]) + ' · ' + fmt(n));
       b.type = 'button'; b.setAttribute('aria-pressed', String(teamFilter === f));
@@ -114,7 +156,7 @@ function client() {
     const board = $('team-list');
     board.replaceChildren();
     for (const team of teams) {
-      const members = state.colleagues.filter(c => c.team === team.id && (teamFilter === 'all' || c.status === teamFilter))
+      const members = roster.filter(c => c.team === team.id && (teamFilter === 'all' || c.status === teamFilter))
         .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
       if (!members.length) continue;
       const box = el('section', 'team');
@@ -223,11 +265,54 @@ function client() {
     }
   }
 
+  const chats = new Map();
+  const chat = $('role-chat'), form = $('role-chat-form'), input = $('role-chat-input');
+  const chatError = code => ({
+    400:t('Check your message and retry.','تحقق من الرسالة وحاول مجدداً.'),
+    401:t('Sign in again to continue.','سجّل الدخول مجدداً للمتابعة.'),
+    403:t('This conversation is not available for your account.','هذه المحادثة غير متاحة لحسابك.'),
+    404:t('This role is unavailable.','هذا الدور غير متاح.'),
+    429:t('Chat quota is temporarily exhausted.','حصة المحادثة نفدت مؤقتاً.')
+  })[code] || t('Role chat is temporarily unavailable.','محادثة الدور غير متاحة مؤقتاً.');
+  function renderRoleChat() {
+    if (chat.hidden || !selected) return;
+    const thread = chats.get(selected);
+    const list = $('role-chat-list');
+    list.replaceChildren();
+    for (const message of thread?.messages ?? []) list.append(el('li', null, (message.role === 'user' ? t('You: ','أنت: ') : t('Agent: ','الوكيل: ')) + message.content));
+    $('role-chat-error').textContent = thread?.pending ? t('Waiting for reply…','في انتظار الرد…') : thread?.error || '';
+    form.querySelector('button').disabled = Boolean(thread?.pending);
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const roleId = selected, message = input.value.trim();
+    if (!roleId || !message || chat.hidden) return;
+    if (!chats.has(roleId)) chats.set(roleId, {messages:[], pending:false});
+    const thread = chats.get(roleId);
+    if (thread.pending) return;
+    thread.pending = true; thread.error = '';
+    input.value = '';
+    renderRoleChat();
+    try {
+      const r = await fetch('/api/office/chat', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({roleId,message,lang:ar?'ar':'en',history:thread.messages.slice(-4)})});
+      if (!r.ok) { thread.error = chatError(r.status); return; }
+      const result = await r.json();
+      if (result.roleId !== roleId || typeof result.reply !== 'string' || !result.reply.trim()) throw Error('invalid_reply');
+      thread.messages = [...thread.messages.slice(-18), {role:'user',content:message}, {role:'assistant',content:result.reply}];
+    } catch { thread.error = chatError(503); }
+    finally {
+      thread.pending = false;
+      if (selected === roleId) {
+        if (thread.error && !input.value) input.value = message;
+        renderRoleChat();
+      }
+    }
+  });
   function renderDetail() {
     const panel = $('detail'), body = $('detail-body');
     const c = state.colleagues.find(x => x.id === selected);
     body.replaceChildren();
-    if (!c) { panel.classList.remove('open'); $('detail-close').hidden = true; body.append(el('p', 'muted', t('Select a colleague to see their role, current work and evidence.','اختر زميلاً لرؤية دوره وعمله الحالي وأدلته.'))); return; }
+    if (!c) { chat.hidden = true; input.value = ''; panel.classList.remove('open'); $('detail-close').hidden = true; body.append(el('p', 'muted', t('Select a colleague to see their role, current work and evidence.','اختر زميلاً لرؤية دوره وعمله الحالي وأدلته.'))); return; }
     panel.classList.add('open');
     $('detail-close').hidden = false;
     const team = teamOf(c.team);
@@ -236,7 +321,15 @@ function client() {
     const names = el('div');
     names.append(el('h2', null, nameOf(c)), el('p', 'muted', (ar ? c.title : c.titleAr) + ' · ' + (ar ? team.ar : team.en) + ' · ' + t('Wave ','الموجة ') + fmt(c.wave)), pill(c.status));
     head.append(names);
-    body.append(head);
+    const talk = el('button', 'role-talk', t('Talk to this agent','تحدث مع الوكيل'));
+    talk.type = 'button';
+    talk.addEventListener('click', () => {
+      chat.hidden = false;
+      $('role-chat-title').textContent = t('Talk to ','تحدث مع ') + nameOf(c);
+      renderRoleChat();
+      input.focus();
+    });
+    body.append(head, talk);
     const now = el('div', 'box');
     if (c.current) {
       now.append(el('h3', null, c.status === 'running' ? t('Working on','يعمل على') : c.status === 'waiting' ? t('Waiting for you','ينتظرك') : c.status === 'blocked' ? t('Blocked on','متعثر في') : t('Assigned to','مكلّف بـ')));
@@ -278,6 +371,9 @@ function client() {
   }
 
   function select(id) {
+    const target = state.colleagues.find(c => c.id === id);
+    if (target && room !== 'all' && target.team !== room) move(target.team);
+    if (selected !== id) { chat.hidden = true; input.value = ''; }
     selected = id;
     renderTeam(); renderDetail();
     if (!wide.matches) $('detail-close').focus();
@@ -308,8 +404,9 @@ function client() {
     switchTab(next); $('tab-' + next).focus();
   });
 
+  const detailHasFocus = () => $('detail').contains(document.activeElement);
   function render() {
-    renderStats(); renderTeam(); renderAssignments(); renderShipped(); renderDetail();
+    renderStats(); renderTeam(); renderAssignments(); renderShipped(); if (chat.hidden || !detailHasFocus()) renderDetail();
     $('updated').textContent = t('Updated ','آخر تحديث ') + new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-US', {timeStyle:'medium'}).format(new Date(state.generatedAt));
   }
   async function load() {
@@ -358,6 +455,20 @@ nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav a{display:inline-
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font-weight:600;white-space:nowrap}
 .tabs button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--accent)}
 .layout{padding:12px 16px 24px}
+.floor{margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.floor h2{margin:0;font-size:1.15rem}.floor p{margin:4px 0 10px}
+#office-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;background:var(--bg);border-radius:12px}
+.room-btn{position:relative;display:grid;justify-items:start;align-content:center;text-align:start;gap:4px;min-block-size:90px;padding:.55rem;overflow-wrap:anywhere;isolation:isolate;border-block-start:3px solid var(--room);box-shadow:0 3px 0 var(--line);background:var(--raised)}
+.room-btn[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.room-desk{inline-size:28px;block-size:11px;border:2px solid var(--room);border-radius:3px;transform:skewY(-14deg);box-shadow:3px 3px 0 var(--line)}
+.role-talk{margin-block-start:8px}
+#role-chat{margin-block-start:12px;padding:10px;background:var(--raised);border-radius:12px}
+#role-chat-list{display:grid;gap:6px;max-block-size:230px;overflow:auto;list-style:none;padding:0}
+#role-chat-list li{overflow-wrap:anywhere;white-space:pre-wrap}
+#role-chat-form{display:grid;gap:6px}#role-chat-input{width:100%;min-height:70px;resize:vertical;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px}
+.room-name{font-size:.82rem;font-weight:700}.room-marker{visibility:hidden;font-size:.7rem;color:var(--accent)}.room-btn[aria-pressed=true] .room-marker{visibility:visible}
+@media(min-width:620px){#office-map{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.room-btn:hover .room-desk{transform:skewY(-14deg) translateY(-2px)}.room-desk{transition:transform .15s}}
 .filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
 .chipbtn{flex:0 0 auto;border-radius:999px;font-size:.8rem;min-height:36px;padding:.2rem .7rem}
 .chipbtn[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
@@ -413,7 +524,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <button type="button" role="tab" id="tab-shipped" aria-controls="shipped-board">${t('Shipped and activity','ما تم شحنه والنشاط')}</button></div>
 <div class="layout" id="layout">
 <main>
-<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
+<section id="team-board" role="tabpanel" aria-labelledby="tab-team"><section class="floor" aria-labelledby="office-floor-title"><h2 id="office-floor-title">${t('Company floor','طابق الشركة')}</h2><p class="muted">${t('Choose a room or use the arrow keys while focused on the map. Select a colleague below to review their work.','اختَر غرفة أو استخدم مفاتيح الأسهم داخل الخريطة. اختَر زميلاً بالأسفل لمراجعة شغله.')}</p><p id="office-location" role="status" class="muted"></p><div id="office-map" role="group" aria-labelledby="office-floor-title"></div></section><div class="filters" id="team-filters" aria-label="${t('Filter by status','تصفية حسب الحالة')}"></div><div id="team-list"></div></section>
 <section id="assignment-board" role="tabpanel" aria-labelledby="tab-assignments" hidden><div class="filters" id="task-filters"></div>
 <p class="muted">${t('Each task has one accountable owner, set by a fixed rule from its recorded state. It shows who owns the next action, not that an agent has started.','لكل مهمة مسؤول واحد تحدده قاعدة ثابتة من حالتها المسجلة. يوضح من عليه الإجراء التالي، لا أن وكيلاً بدأ العمل.')}</p>
 <p class="muted" id="task-empty" hidden>${t('No tasks in this view.','لا توجد مهام في هذا العرض.')}</p><ul class="tasks" id="task-list"></ul></section>
@@ -421,7 +532,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <div><div class="side"><h2>${t('Free quota today','الحصة المجانية اليوم')}</h2><ul class="quota" id="quota"></ul></div>
 <div class="side"><h2>${t('Activity','النشاط')}</h2><p class="muted" id="feed-empty" hidden>${t('No work recorded yet.','لم يُسجَّل عمل بعد.')}</p><ul class="feed" id="feed"></ul><p class="muted" id="updated"></p></div></div></section>
 </main>
-<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div></aside>
+<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Read-only: no work or approvals are triggered.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form></section></aside>
 </div>
 <script type="application/json" id="office-teams">${teams}</script>
 <script src="/dashboard/office.js"></script></html>`;

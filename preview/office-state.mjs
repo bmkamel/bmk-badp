@@ -84,24 +84,32 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
  const colleagues = officeRoster.map(role => {
   const profile = roleProfiles.find(p => p.id === role.id);
   const last = feed.find(a => a.role_id === role.id) ?? null;
+  const lastExecution = feed.find(a => a.role_id === role.id && a.phase && a.phase !== 'qualify') ?? null;
   const q = qualification.get(role.id) ?? 'not_verified';
   const mine = open.filter(a => a.owner === role.id);
-  const fresh = last && now - (last.ended_at ?? last.started_at) < recent;
+  const fresh = lastExecution && now - (lastExecution.ended_at ?? lastExecution.started_at) < recent;
   // A qualification request clears once the role is admitted, and expires after a week.
   const asking = last?.state === 'needs_owner' && !(last.phase === 'qualify' && q === 'qualified') && now - (last.ended_at ?? last.started_at) < 7 * 24 * 3600;
   const blockedTask = mine.find(a => a.status === 'blocked');
   let status = 'available', current = null, evidence = null;
-  if (last?.state === 'running' && now - last.started_at < staleAfter) { status = 'running'; current = {task: last.task, phase: last.phase, url: last.url}; }
+  if (lastExecution?.state === 'running' && now - lastExecution.started_at < staleAfter) { status = 'running'; current = {task: lastExecution.task, phase: lastExecution.phase, url: lastExecution.url}; }
   else if (asking) { status = 'waiting'; current = {task: last.summary, phase: last.phase, url: last.url}; }
   else if (blockedTask) { status = 'blocked'; current = {task: blockedTask.title, assignment: blockedTask.id, url: blockedTask.evidence[0]?.url ?? null}; }
   else if (mine.length) { status = 'assigned'; current = {task: mine[0].title, assignment: mine[0].id, url: mine[0].evidence[0]?.url ?? null}; }
   else if (q === 'not_verified') status = 'not_verified';
   else if (q === 'not_qualified') status = 'needs_qualification';
-  else if ((last?.state === 'running' || last?.state === 'failed') && fresh) { status = 'blocked'; current = {task: last.state === 'running' ? 'stalled' : last.summary, phase: last.phase, url: last.url}; }
-  else if (last?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: last.summary ?? last.task, url: last.url}; }
+  else if ((lastExecution?.state === 'running' || lastExecution?.state === 'failed') && fresh) { status = 'blocked'; current = {task: lastExecution.state === 'running' ? 'stalled' : lastExecution.summary, phase: lastExecution.phase, url: lastExecution.url}; }
+  else if (lastExecution?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: lastExecution.summary ?? lastExecution.task, url: lastExecution.url}; }
   const qualificationTask = q === 'qualified' ? null : L(`Run the free agent team workflow with qualify-wave ${role.wave}`, `شغّل مسار فريق الوكلاء بخيار qualify-wave ${role.wave}`);
+  // Qualification outcomes are not evidence of completed delivery.
+  const outcomes = feed.filter(a => a.role_id === role.id && a.phase && a.phase !== 'qualify' &&
+   ['done','failed'].includes(a.state) && a.ended_at != null && a.ended_at <= now && now - a.ended_at < 7 * recent);
+  const completed = outcomes.filter(a => a.state === 'done').length;
+  const performance = Object.freeze({source:'office-activity-sample',windowDays:7,samples:outcomes.length,
+   completed,failed:outcomes.length-completed,lastOutcome:outcomes[0]?.url ?? null,
+   next: q !== 'qualified' ? 'qualify' : !outcomes.length ? 'needs_execution_evidence' : outcomes[0].state === 'failed' ? 'review_failure' : 'monitor'});
   return Object.freeze({id: role.id, team: role.team, wave: role.wave, execution: role.execution, title: role.title, titleAr: role.titleAr,
-   charter: role.charter, charterAr: role.charterAr, profile, qualification: q, status, current, evidence, qualificationTask,
+   charter: role.charter, charterAr: role.charterAr, profile, performance, qualification: q, status, current, evidence, qualificationTask,
    assignments: mine.map(a => a.id), last});
  });
  const count = s => colleagues.filter(c => c.status === s).length;

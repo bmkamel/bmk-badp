@@ -41,6 +41,13 @@ export function assembleSpecialtySquad({requestId,specialty,revision,activeSquad
  return {
   status:'sandbox-squad-created',owner,id:'squad-'+checksum([requestId,specialty,revision]),specialty,scope:known?'synthetic-prototype':'public-research-only',
   assigned:memberIds.map(id=>({role:role(id).id,access:'sandbox-only'})),skills:known?[...specialtyTemplates[specialty]]:[],
+  candidate:{
+   id:'specialist-'+checksum([specialty]), team:'people-ops', reportsTo:owner, specialty,
+   charter:known?'Build and test a synthetic specialist prototype.':'Research the capability and propose an isolated qualification fixture.',
+   skills:known?[...specialtyTemplates[specialty]]:['public-research','test-design'],
+   requiredExperience:['source-backed findings','repeatable isolated acceptance check'],
+   status:'pending_qualification',executionAuthorized:false,
+  },
   qualification:{status:'required',deployment:false,fixtureOnly:true},spawned:true,maximumParallel:idleSlots,
   expiresAfterHours:24,repositoryWrite:false,productionAuthorized:false,
  };

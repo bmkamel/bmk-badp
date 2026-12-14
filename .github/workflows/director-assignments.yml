@@ -1,0 +1,198 @@
+name: BADP Director Assignments
+# Direct self-development. The BADP director assigns one bounded task per run
+# from current repository evidence, without a chat prompt and without the legacy
+# engineering queue. Research, implementation, QA, review and release are
+# separate jobs owned by distinct roster roles, each with only the access its
+# stage needs. It recurs on a schedule and after every successful deploy.
+on:
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_run:
+    workflows: ['BADP Preview Deploy']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: badp-director-assignments
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  assign:
+    # Role: company-director. Reads the repository and open PRs, records the assignment.
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.assign.outputs.ready }}
+      id: ${{ steps.assign.outputs.id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: assign
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/director-assignment.mjs assign
+      - if: steps.assign.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: assignment-${{ github.run_id }}
+          path: ${{ runner.temp }}/assignment.json
+          retention-days: 7
+          if-no-files-found: error
+  research:
+    # Role: public-researcher. Re-derives the owner-policy permit; no provider or GitHub write access.
+    needs: assign
+    if: needs.assign.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: assignment-${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/director-assignment.mjs research
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: research-${{ github.run_id }}
+          path: ${{ runner.temp }}/research.json
+          retention-days: 7
+          if-no-files-found: error
+  implement:
+    # Role: frontend-engineer. The only job with free-provider keys; no GitHub write access.
+    needs: [assign, research]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.implement.outputs.ready }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: '*-${{ github.run_id }}'
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - id: implement
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+        run: node scripts/director-assignment.mjs implement
+      - if: steps.implement.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/candidate.json
+          retention-days: 7
+          if-no-files-found: error
+  qa:
+    # Role: quality-lead. No secrets at all. Runs even without a candidate, so the
+    # team keeps testing the base while every provider is unavailable.
+    needs: [assign, implement]
+    if: always() && needs.assign.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.qa.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: '*-${{ github.run_id }}'
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - id: qa
+        run: node scripts/director-assignment.mjs qa
+      - if: steps.qa.outputs.digest != ''
+        run: node scripts/check-dashboard-sandbox.mjs
+      - run: npm test
+  release:
+    # Role: release-verifier. Opens the PR through the BADP App (so checks run),
+    # merges only after BADP CI and the independent workspace preview director pass
+    # on that exact head, then deploys through the existing workflow and verifies.
+    needs: [assign, implement, qa]
+    if: needs.implement.outputs.ready == 'true' && needs.qa.result == 'success' && needs.qa.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: '*-${{ github.run_id }}'
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - name: Mint the BADP App token, limited to opening pull requests
+        id: pr-app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ vars.BADP_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_PR_TOKEN: ${{ steps.pr-app.outputs.token }}
+          QA_DIGEST: ${{ needs.qa.outputs.digest }}
+        run: node scripts/director-assignment.mjs release
+  block:
+    needs: [assign, research, implement, qa, release]
+    if: failure() && needs.assign.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: assignment-${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/director-assignment.mjs block

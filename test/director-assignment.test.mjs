@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
+import {editSendAnchor,materializeDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {planAssignment,researchAssignment,checkCandidate,assignmentRoles,assertDistinctRoster} from '../src/director-assignment.mjs';
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+// A fixture base where the mobile edit button gap is open, so the test does not
+// depend on gaps that the director may already have closed in the live tree.
+const fixtureRead=path=>path==='preview/chat-page.mjs'?read(path).split('\n').filter(l=>!l.includes('#workspace-edit-send { width: 100%')).join('\n'):read(path);
+const base='d'.repeat(40);
+const charter=read('docs/operating-charter.md');
+const opportunities=discoverDashboardOpportunities({base,read:fixtureRead});
+const id='0b0e0f00-0000-4000-8000-000000000001';
+
+test('the director assigns one authorized task with five distinct roster roles and one branch',()=>{
+ assert.equal(assertDistinctRoster(),true);
+ const plan=planAssignment({opportunities,charter,base,id});
+ assert.ok(plan,'an eligible task exists on the current repository');
+ assert.match(plan.branch,/^badp\/engineering-[a-f0-9-]{36}$/,'the branch the trusted PR gate accepts');
+ assert.equal(new Set(Object.values(plan.roles)).size,Object.keys(plan.roles).length);
+ assert.notEqual(plan.roles.implementation,plan.roles.review,'an author never reviews its own change');
+ assert.notEqual(plan.roles.implementation,plan.roles.release);
+ assert.equal(planAssignment({opportunities,charter,base,id,openKinds:[plan.kind]})?.kind===plan.kind,false,'a task with an open PR is not assigned twice');
+ assert.equal(planAssignment({opportunities,charter:'no owner policy',base,id}),null,'no permit without the owner charter');
+ const kinds=[];let excluded=[];for(let p;(p=planAssignment({opportunities,charter,base,id,openKinds:excluded}));){kinds.push(p.kind);excluded=[...excluded,p.kind];}
+ assert.ok(!kinds.includes('dashboard-preview-adaptive-height')&&!kinds.includes('dashboard-mobile-send-affordance')&&!kinds.includes('dashboard-mobile-task-links'),'gated native and competitive kinds stay on their own path');
+});
+
+test('research re-derives the permit; QA accepts only the assigned files',()=>{
+ const plan=JSON.parse(JSON.stringify(planAssignment({opportunities,charter,base,id})));
+ const research=researchAssignment(plan,{charter,base});
+ assert.equal(research.base,base);assert.match(research.policy.sha256,/^[a-f0-9]{64}$/);
+ assert.throws(()=>researchAssignment({...plan,kind:'dashboard-data-freshness'},{charter,base}),/assignment_authorization_invalid/);
+ assert.throws(()=>researchAssignment(plan,{charter,base:'e'.repeat(40)}),/assignment_authorization_invalid/);
+ const file=plan.allowedFiles[0];
+ const candidate={id:plan.id,kind:plan.kind,base,files:Object.fromEntries(plan.allowedFiles.map(p=>[p,fixtureRead(p)+'\n']))};
+ assert.match(checkCandidate(candidate,plan),/^[a-f0-9]{64}$/);
+ assert.throws(()=>checkCandidate({...candidate,files:{...candidate.files,'preview/auth.mjs':'x'}},plan),/candidate_paths_outside_assignment/);
+ assert.throws(()=>checkCandidate({...candidate,base:'f'.repeat(40)},plan),/candidate_mismatch/);
+ assert.ok(file.startsWith('preview/'));
+});
+
+const workflow=read('.github/workflows/director-assignments.yml');
+const job=name=>{const start=workflow.indexOf('\n  '+name+':\n');assert.ok(start>0,name);const rest=workflow.slice(start+1);const next=rest.slice(3).search(/\n  [a-z-]+:\n/);return next<0?rest:rest.slice(0,next+3);};
+const secrets=text=>[...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort();
+
+test('each stage runs with only the access it needs (verified on the actual workflow)',()=>{
+ assert.match(workflow,/\npermissions: \{\}\n/,'nothing is granted by default');
+ assert.ok(!/admin|write-all|permissions: write/.test(workflow),'no blanket permission');
+ assert.deepEqual(secrets(job('assign')),['CLOUDFLARE_API_TOKEN']);
+ assert.deepEqual(secrets(job('research')),['CLOUDFLARE_API_TOKEN']);
+ assert.deepEqual(secrets(job('implement')),['CEREBRAS_API_KEY','CLOUDFLARE_API_TOKEN','CLOUDFLARE_WORKERS_AI_TOKEN','GROQ_API_KEY','OPENROUTER_API_KEY']);
+ assert.deepEqual(secrets(job('qa')),[],'QA gets no secrets');
+ assert.deepEqual(secrets(job('release')),['BADP_GITHUB_APP_PRIVATE_KEY','CLOUDFLARE_API_TOKEN']);
+ for(const name of ['assign','research','implement','qa','block'])assert.ok(!/: write/.test(job(name)),name+' cannot write to GitHub');
+ assert.match(job('release'),/contents: write\n\s+pull-requests: write\n\s+actions: write/);
+ assert.ok(!/secrets\.(?:CEREBRAS|GROQ|OPENROUTER|CLOUDFLARE_WORKERS_AI)/.test(job('release')),'release never sees provider keys');
+ assert.match(job('release'),/permission-contents: read\n\s+permission-pull-requests: write/,'the App token can only open PRs');
+ assert.ok(!/git push|ref:'refs\/heads\/main'|git\/refs\/heads\/main/.test(read('scripts/director-assignment.mjs'))&&/ref:'refs\/heads\/'\+plan\.branch/.test(read('scripts/director-assignment.mjs')),'no direct push to main; changes land only by merging a reviewed PR');
+});
+
+test('release waits for BADP CI and the independent workspace director on the exact head, then verifies the deployed sha',()=>{
+ const script=read('scripts/director-assignment.mjs');
+ assert.match(script,/waitForPullRequestWorkflow\(\{commitSha:commit\.sha/);
+ assert.match(script,/workflow:trustedPullRequestWorkflows\.workspacePreview/);
+ assert.match(script,/merge_method:'squash'/);
+ assert.match(script,/health\?\.sourceSha===merged/);
+ assert.match(workflow,/workflows: \['BADP Preview Deploy'\]/,'recurs after each deploy');
+ assert.match(workflow,/cron: /,'and on a schedule');
+});
+
+test('the legacy queue stops intake and claims but logs the leases it still holds',()=>{
+ assert.equal(JSON.parse(read('config/legacy-queue.json')).intake,'paused');
+ const script=read('scripts/engineering-queue.mjs');
+ const pause=script.indexOf("intake==='paused'");
+ assert.ok(pause>0&&pause<script.indexOf('task=await discoverAndClaim(localCandidate)'),'the pause is checked before any discovery or claim');
+ assert.match(script,/Legacy queue intake and claims paused; current work: /);
+ assert.ok(!/DELETE FROM engineering_(model_tasks|queue|usage)/.test(script),'nothing is deleted');
+});

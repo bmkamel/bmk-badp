@@ -69,6 +69,13 @@ test('release waits for BADP CI and the independent workspace director on the ex
  assert.match(script,/health\?\.sourceSha===merged/);
  assert.match(workflow,/workflows: \['BADP Preview Deploy'\]/,'recurs after each deploy');
  assert.match(workflow,/cron: /,'and on a schedule');
+ const deployed=script.indexOf("advance(plan.id,'deployed'");
+ const next=script.indexOf("/actions/workflows/director-assignments.yml/dispatches");
+ assert.ok(deployed>0&&next>deployed,'the next cycle starts only after a verified deploy');
+ assert.match(workflow,/cancel-in-progress: false/,'the next cycle queues instead of cancelling this one');
+ assert.match(script,/recent>=nextCycleHourlyCap/,'the direct chain is capped per hour');
+ const tail=script.slice(next-400,next+400);
+ assert.match(tail,/try\{[\s\S]*catch\(error\)\{summary\(/,'a refused dispatch never fails a verified release');
 });
 
 test('the legacy queue stops intake and claims but logs the leases it still holds',()=>{

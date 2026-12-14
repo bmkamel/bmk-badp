@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor,hasMobileSendAffordance,mobileSendAnchor,hasMobileTaskLinks,taskLinksAnchor,hasAdaptivePreviewHeight,previewHeightAnchor,hasMobileEditSend,editSendAnchor} from './dashboard-task-engineering.mjs';
+import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor,hasMobileSendAffordance,mobileSendAnchor,hasMobileTaskLinks,taskLinksAnchor,hasAdaptivePreviewHeight,previewHeightAnchor,hasMobileEditSend,editSendAnchor,hasConsentTarget,consentTargetAnchor} from './dashboard-task-engineering.mjs';
 
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 const checks=Object.freeze([
@@ -11,6 +11,7 @@ const checks=Object.freeze([
  {id:'mobile-task-links',priority:5,title:'Make task history links easier to tap on mobile',files:['preview/chat-page.mjs'],test:'dashboard-mobile-task-links',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(taskLinksAnchor+'\n').length===2&&!hasMobileTaskLinks(source['preview/chat-page.mjs'])},
  {id:'preview-adaptive-height',priority:6,title:'Fit the private preview to the dynamic viewport',files:['preview/chat-page.mjs'],test:'dashboard-preview-adaptive-height',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(previewHeightAnchor+'\n').length===2&&!hasAdaptivePreviewHeight(source['preview/chat-page.mjs'])},
  {id:'mobile-edit-send',priority:7,title:'Make the Save as new version button easier to tap on mobile',files:['preview/chat-page.mjs'],test:'dashboard-mobile-edit-send',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(editSendAnchor+'\n').length===2&&!hasMobileEditSend(source['preview/chat-page.mjs'])},
+ {id:'consent-target',priority:8,title:'Give the AI-draft consent checkbox a 24px minimum tap target',files:['preview/chat-page.mjs'],test:'dashboard-consent-target',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(consentTargetAnchor+'\n').length===2&&!hasConsentTarget(source['preview/chat-page.mjs'])},
  {id:'service-health',priority:3,title:'Show live status for connected engineering services',files:['preview/worker.mjs','preview/chat-page.mjs'],test:'dashboard-service-health',evidence:source=>!/service-health/.test(source['preview/worker.mjs']+source['preview/chat-page.mjs'])},
  {id:'quota-transparency',priority:4,title:'Show observed free-provider quota and unknown cost distinctly',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-quota-transparency',evidence:source=>!(/ai_daily_budget/.test(source['preview/engineering.mjs'])&&/quota/.test(source['preview/chat-page.mjs']))},
 ]);

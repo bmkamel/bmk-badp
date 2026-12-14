@@ -29,7 +29,7 @@ test('a model-only native work order accepts just a bounded mobile Send rule',as
    fetcher:async(url,options)=>{
     const req=JSON.parse(options.body);
     assert.equal(req.provider.max_price.request,0);
-    assert.match(req.messages[0].content,/mobile CSS only/);
+    assert.match(req.messages[0].content,/Generate CSS only/);
     return Response.json({choices:[{finish_reason:'stop',message:{content:patch(rule)}}],usage:{cost:0,total_tokens:42}});
    }});
  assert.deepEqual(outcomes,[['openrouter-free','accepted',0]]);

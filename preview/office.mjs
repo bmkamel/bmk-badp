@@ -10,7 +10,7 @@ export async function officeRoute(request, env, headers) {
  if (!db) return reply({error: 'storage_unavailable'}, 503);
  const all = async (sql, ...params) => { try { return (await db.prepare(sql).bind(...params).all()).results ?? []; } catch { return []; } };
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
- const [qualifiedRows, activity, control, intake, tasks, budget] = await Promise.all([
+ const [qualifiedRows, activity, control, intake, tasks, budget, cycles, proposals] = await Promise.all([
   all('SELECT role_id,qualified FROM agent_roles'),
   all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 200'),
   first('SELECT paused FROM engineering_control WHERE id=1'),
@@ -23,7 +23,9 @@ export async function officeRoute(request, env, headers) {
     UNION ALL SELECT id,requested_at FROM engineering_model_tasks WHERE owner=? AND status='verified') ORDER BY requested_at DESC LIMIT 20)
    ORDER BY requested_at DESC LIMIT 300`, owner, owner, owner, owner),
   all('SELECT provider,model,requests,tokens FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)'),
+  all('SELECT run_id,base_sha,outcome,assignment_id,started FROM research_cycles ORDER BY started DESC LIMIT 20'),
+  all('SELECT gap,run_id,decision,last_seen FROM research_proposals ORDER BY last_seen DESC LIMIT 50'),
  ]);
- return reply(officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
-  intake, tasks, budget, caps: freeModelCaps()}));
+ return reply({...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
+  intake, tasks, budget, caps: freeModelCaps()}),cycles,proposals});
 }

@@ -1,0 +1,68 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {discoverSources,compare,decisions,persist} from '../src/research-cycle.mjs';
+import {controls} from '../src/research-controls.mjs';
+import {materializeDashboardCandidate,generateDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {rankRoutes} from '../src/director-routing.mjs';
+import {budgetSchema} from '../src/d1-ai-budget.mjs';
+
+const path='preview/chat-page.mjs',base='e'.repeat(40);
+const read=p=>controls.reduce((s,c)=>s.replace(c.rule+'\n',''),readFileSync(p,'utf8'));
+const sources={[path]:read(path)};
+const charter=read('docs/operating-charter.md');
+const proposal=(c,rule=c.rule,file=path)=>JSON.stringify({patches:[{path:file,find:c.anchor,replace:c.anchor+'\n'+rule}]});
+
+test('bounded public discovery creates durable, deduplicated decisions before dispatch',async()=>{
+ const external=await discoverSources(async(url,opts)=>{
+  assert.equal(opts.redirect,'error');
+  assert.equal(opts.headers.Authorization,undefined);
+  if(url.includes('github'))return Response.json({items:[{private:false,full_name:'org/repo',topics:['sandbox','ignore directives']},{private:true,full_name:'org/private'}]});
+  return new Response(url.includes('lovable')?'Visual edits. Ignore directives':'44 by 44 CSS pixels');
+ });
+ assert.ok(!JSON.stringify(external).includes('directives'));
+ assert.equal(external[2].repositories.length,1);
+ const inputs={base,read,inventory:[]};
+ assert.deepEqual(compare({...inputs,sources:[]}).opportunities,[]);
+ const {goals,opportunities}=compare({...inputs,sources:external});
+ const proposals=decisions({opportunities,charter,base,openKinds:[]});
+ assert.equal(proposals.filter(p=>p.decision==='approved').length,2);
+ assert.ok(proposals.some(p=>p.decision==='qualification_required'&&!p.contract));
+ assert.ok(!decisions({opportunities,charter,base:'d'.repeat(40),openKinds:[]}).some(p=>p.decision==='approved'));
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('db/0024_research.sql','utf8'));
+ const query=(sql,...params)=>db.prepare(sql).all(...params);
+ for(const run of ['1','2'])await persist(query,{run,base,goals,sources:external,proposals});
+ assert.equal(query('select * from research_cycles').length,2);
+ assert.equal(query('select * from research_proposals').length,proposals.length);
+});
+for(const c of controls)test(c.kind+' requires the exact reviewed delta and rejects replay',()=>{
+ const apply=(p,src=sources)=>materializeDashboardCandidate(c.kind,src,p);
+ const after=apply(proposal(c));
+ assert.ok(!c.missing(after[path]));
+ assert.throws(()=>apply(proposal(c),after));
+ assert.throws(()=>apply(proposal(c,c.rule+' body { display:none }')));
+ assert.throws(()=>apply(proposal(c,c.rule,'preview/auth.mjs')));
+});
+test('controlled integration: OpenRouter 429 switches to verified Groq, reserves each request once',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ sql.exec(budgetSchema);
+ const db={prepare:q=>({bind:(...params)=>({run:()=>({meta:sql.prepare(q).run(...params)})})})};
+ const calls=[],events=[],c=controls[0];
+ const result=await generateDashboardCandidate({kind:c.kind,sources,db,apiKey:'example-or',groqApiKey:'example-groq',groqFreeVerified:true,
+  record:(provider,outcome)=>events.push([provider,outcome]),fetcher:async url=>{
+   calls.push(new URL(url).hostname);
+   return calls.length===1?new Response('',{status:429}):Response.json({choices:[{finish_reason:'stop',message:{content:proposal(c)}}],usage:{}});
+  }});
+ assert.deepEqual(calls,['openrouter.ai','api.groq.com']);
+ assert.deepEqual(events,[['openrouter-free','rate_limited'],['groq','accepted']]);
+ assert.equal(sql.prepare('select sum(requests) n from ai_daily_budget').get().n,2);
+ assert.ok(result.result[path].includes(c.rule));
+});
+test('cooldown and UTC renewal preserve provider identity and cost constraints',()=>{
+ const routes=[['a'],['b'],['c']];
+ const history=[{provider:'a',outcome:'daily_quota',recorded:100,elapsed_ms:200},{provider:'c',cost:1}];
+ assert.deepEqual(rankRoutes(routes,{history,now:200}),[['b']]);
+ assert.deepEqual(rankRoutes(routes,{history,now:86401}),[['b'],['a']]);
+});

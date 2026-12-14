@@ -8,6 +8,16 @@ const plans=new Map([
  ['benchmark-observability',{id:'research-observability',title:'Assignment evidence correlation',objective:'Improve read-only correlation of assignment and release evidence in the office state.',allowedPaths:['preview/office-state.mjs'],acceptance:['An assignment exposes its existing run and release evidence consistently.','Missing evidence is explicitly distinguishable from verified delivery.','No access or state mutation is added.'],risk:'low',searchTerms:['buildAssignments','const evidence =','shipped:']}],
  ['benchmark-visual edits',{id:'research-visual-edit-feedback',title:'Bounded edit feedback',objective:'Improve the feedback for bounded preview editing without widening the editor or sandbox permissions.',allowedPaths:['preview/chat-page.mjs'],acceptance:['The edit state is explicit on success and rejection.','The original preview remains unchanged.','Arabic and English labels are present.'],risk:'low',searchTerms:['workspace-edit-form','workspace-edit-status','workspace-edit-send']}]
 ]);
+// Each automated lane owns a disjoint set of registered source files.
+export const researchLanes=Object.freeze({
+ ui:Object.freeze(['preview/chat-page.mjs']),
+ office:Object.freeze(['preview/office-state.mjs'])
+});
+export function researchLanePaths(lane,availablePaths){
+ if(lane===undefined||lane===null)return availablePaths;
+ if(!Object.hasOwn(researchLanes,lane))throw Error('invalid_research_lane');
+ return availablePaths.filter(path=>researchLanes[lane].includes(path));
+}
 export function researchShadowPlans({base,findings,availablePaths=[]}={}){
  if(!/^[a-f0-9]{40}$/.test(base??'')||!findings||!Array.isArray(findings.proposals))return [];
  const outcomes=findings.goals?.qualificationWork?.outcomes;
@@ -22,8 +32,9 @@ export function researchShadowPlans({base,findings,availablePaths=[]}={}){
  }
  return eligible.sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap));
 }
-export async function claimResearchShadow(statement,{base,run,availablePaths,qualified}){
+export async function claimResearchShadow(statement,{base,run,availablePaths,qualified,lane}){
  if(!/^[a-f0-9]{40}$/.test(base)||!/^\d+$/.test(run??''))throw Error('invalid_shadow_identity');
+ availablePaths=researchLanePaths(lane,availablePaths);
  const roles=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
  if(!roles.every(id=>qualified.includes(id)))return null;
  const active=await statement("SELECT role_id FROM agent_roles WHERE qualified=1");
@@ -38,6 +49,11 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
  }
  for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
   const route='shadow-'+base;
+  // Reserve shared paths atomically across lanes, including overlapping
+  // contracts with different gap IDs. A ready handoff also owns the path
+  // on this revision until the release/rebase changes the source.
+  const conflicts=[...plans].filter(([gap,plan])=>gap!==item.gap&&plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap);
+  const conflictClause=conflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${conflicts.map(()=>'?').join(',')}) AND (state='done' OR (state='running' AND started_at>unixepoch()-5400)))`:'';
   const result=await statement(`INSERT INTO agent_activity(role_id,run_id,task,phase,state,route,summary)
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
@@ -47,7 +63,8 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
      OR (state='failed' AND (summary IS NULL OR summary<>'retryable_capacity' OR COALESCE(ended_at,started_at)>unixepoch()-900))))
-   RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run);
+   ${conflictClause}
+   RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]));
   if(result.results.length===1)return {...item,qualified:liveQualified};
  }
  return null;

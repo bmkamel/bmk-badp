@@ -93,7 +93,7 @@ if(mode==='propose'){
   })[r.provider]).map(r=>r.id);
   const implementationRoutes=shadowImplementationRoutes(configured);
   if(automated&&!implementationRoutes.length)throw Error('independent_reviewer_unavailable');
-  claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles}):null;
+  claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE}):null;
   if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
   else{
    if(claim)activity.setTask(claim.gap);

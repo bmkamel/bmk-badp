@@ -5,7 +5,7 @@
 // changes are never approved. The verdict is recorded as an artifact and log.
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
-import {previewReleasePaths,reviewWorkspacePreview,implementerOf,independentReviewers,reviewerVerdict,verdictShape} from '../src/workspace-preview-release.mjs';
+import {previewReleasePaths,reviewWorkspacePreview,implementerOf,independentReviewers,reviewerVerdict} from '../src/workspace-preview-release.mjs';
 import {createCerebrasTransport} from '../src/cerebras-transport.mjs';
 import {createGroqTransport} from '../src/groq-transport.mjs';
 import {createWorkersAiTransport} from '../src/workers-ai-transport.mjs';
@@ -51,8 +51,7 @@ for(const reviewer of independentReviewers(implementer)){
  const infer=async({messages})=>{
   const text=await call({messages,jsonOutput:true});
   answered=true;
-  try{return reviewerVerdict(text);}
-  catch(error){console.error('BADP_WORKSPACE_PREVIEW_DIRECTOR_ANSWER_SHAPE '+JSON.stringify(verdictShape(text)));throw error;}
+  return reviewerVerdict(text);
  };
  try{
   const approval=await reviewWorkspacePreview({pullRequest:Number(env.REVIEW_PR),base,head,qaHead:env.REVIEW_QA_HEAD,run:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,

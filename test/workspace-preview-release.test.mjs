@@ -83,9 +83,6 @@ test('a reviewer answer is exactly one verdict; anything else holds, and a large
  assert.equal(reviewerVerdict('{"verdict":"approve","rationale":"presentation only","checks":["no script"]}'),'{"verdict":"approve"}','extra fields are ignored');
  assert.equal(reviewerVerdict('{"verdict":"Approve"}'),'{"verdict":"approve"}');
  for(const bad of ['{"verdict":"approved"}','{"result":{"verdict":"approve"}}','{"verdict":["approve"]}'])assert.throws(()=>reviewerVerdict(bad),/director_verdict/,bad);
- const {verdictShape}=await import('../src/workspace-preview-release.mjs');
- assert.deepEqual(verdictShape('{"decision":"approve"}'),{bytes:22,json:true,type:'object',keys:['decision'],verdictType:'undefined'});
- assert.equal(JSON.stringify(verdictShape('secret prose answer')).includes('secret'),false,'no model text is logged');
  for(const bad of ['I would return {"verdict":"approve"} only if safe; so {"verdict":"reject"}','[{"verdict":"approve"}]','{"verdict":"maybe"}',''])
   assert.throws(()=>reviewerVerdict(bad),/director_verdict/,bad);
  const gemma=reviewerRoutes.find(r=>r.provider==='workers-ai');

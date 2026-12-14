@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {discoverRepository} from '../src/repository-discovery.mjs';
+import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
+import {isImplementationPath} from '../src/test-first-verifier.mjs';
+import {freeTierFraction} from '../src/free-model-budget.mjs';
+import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
+import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
+import {proposeCandidate,verifyProposal,reviewProposal} from '../src/free-agent-pipeline.mjs';
+import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
+
+// Roles the owner has admitted after a qualification run (repository variable).
+// Unknown names are ignored; the core wave-1 roles are the default.
+const coreRoles=roleActivation.filter(r=>r.wave===1).map(r=>r.id);
+const admitted=(process.env.BADP_QUALIFIED_ROLES??'').split(',').map(s=>s.trim()).filter(id=>roleActivation.some(r=>r.id===id));
+const qualifiedRoles=[...new Set([...coreRoles,...admitted])];
+
+// Shadow run of the free agent team. propose and review use free model routes
+// with per-model D1 admission; verify runs offline without any credentials.
+// No mode opens a PR, merges, deploys or writes engineering tasks.
+const [mode,out,...inputs]=process.argv.slice(2);
+assert.ok(['propose','verify','review','qualify'].includes(mode)&&out,'usage: free-agent-shadow.mjs propose|verify|review|qualify <out> [inputs]');
+const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,timeout:10000});
+const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
+const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
+const load=path=>JSON.parse(readFileSync(path,'utf8'));
+
+const researchSources=Object.freeze([
+ ['wcag-target-size','https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html'],
+ ['wcag-focus-visible','https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html'],
+ ['mdn-reduced-motion','https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion'],
+]);
+async function fetchSources(){
+ const out=[];
+ for(const [id,url] of researchSources){
+  try{
+   const r=await fetch(url,{redirect:'follow',signal:AbortSignal.timeout(9000)});
+   if(!r.ok)continue;
+   const html=(await r.text()).slice(0,600000);
+   const main=html.indexOf('<main')>=0?html.slice(html.indexOf('<main')):html;
+   const text=main.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/giu,' ').replace(/<[^>]+>/gu,' ').replace(/&[a-z#0-9]+;/giu,' ').replace(/\s+/gu,' ').trim();
+   if(text.length>200)out.push({id,url,excerpt:text.slice(0,1500)});
+  }catch{/* unavailable sources are omitted, never substituted */}
+ }
+ return out;
+}
+
+async function d1Infer(){
+ const cf=process.env.CF_TOKEN;
+ assert.ok(cf,'missing Cloudflare token for durable admission');
+ const statement=async(sql,...params)=>{
+  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',
+   {method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+cf,'Content-Type':'application/json'},body:JSON.stringify({sql,params})});
+  if(!r.ok)throw Error('d1_'+r.status);
+  const data=await r.json();
+  assert.ok(data.success&&data.result[0]?.success);
+  return data.result[0];
+ };
+ const db={prepare:sql=>({bind:(...params)=>({run:()=>statement(sql,...params)})})};
+ const usage=[];
+ const infer=createFreeAgentInfer({db,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
+  openrouterApiKey:process.env.OPENROUTER_API_KEY,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
+  localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
+  onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
+ return {infer,usage};
+}
+
+if(mode==='propose'){
+ const paths=git(['ls-tree','-r','--name-only','-z',base]).split('\0').filter(Boolean);
+ const read=path=>git(['show',base+':'+path]);
+ const editableFiles=paths.filter(isImplementationPath).filter(p=>Buffer.byteLength(read(p))<=60000);
+ const report=discoverRepository({base,paths,read});
+ const opportunities=[
+  ...discoverDashboardOpportunities({base,read}).map(o=>({title:o.title,requirement:o.requirement})),
+  ...report.findings.filter(f=>isImplementationPath(f.path)).map(f=>({title:f.evidence,path:f.path})),
+ ].slice(0,5);
+ const {infer,usage}=await d1Infer();
+ const sources=await fetchSources();
+ try{
+  const proposal=await proposeCandidate({base,editableFiles,readFile:read,sources,opportunities,infer,
+   squad:contract=>selectSquad(contract,qualifiedRoles),agentFor:roleAgent});
+  save({status:'proposed',proposal,usage});
+ }catch(error){
+  save({status:'stopped',reason:String(error.message).slice(0,120),usage});
+ }
+}else if(mode==='qualify'){
+ const wave=Number(inputs[0]);
+ assert.ok([1,2,3,4].includes(wave),'wave must be 1-4');
+ const {infer,usage}=await d1Infer();
+ const result=await qualifyWave(wave,{infer});
+ save({status:'qualified',summary:activationSummary(),...result,
+  admitHint:'After review, add qualified roles to the BADP_QUALIFIED_ROLES repository variable.',usage});
+}else if(mode==='verify'){
+ assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
+ const proposed=load(inputs[0]);
+ if(proposed.status!=='proposed')save({status:'skipped',reason:proposed.reason??'no proposal'});
+ else{
+  try{save({status:'verified',evidence:verifyProposal({proposal:proposed.proposal,repoDir:process.cwd(),base})});}
+  catch(error){save({status:'stopped',reason:String(error.message).slice(0,120)});}
+ }
+}else{
+ const proposed=load(inputs[0]);const verified=load(inputs[1]);
+ if(proposed.status!=='proposed'||verified.status!=='verified')save({status:'skipped',proposal:proposed.status,verification:verified.status,reason:verified.reason??proposed.reason??null});
+ else{
+  const {infer,usage}=await d1Infer();
+  try{save({status:'reviewed',contract:proposed.proposal.contract.id,evidence:verified.evidence,review:await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer}),usage:[...proposed.usage,...usage]});}
+  catch(error){save({status:'stopped',reason:String(error.message).slice(0,120),usage});}
+ }
+}
+console.log('BADP_FREE_AGENT_SHADOW '+mode+' '+JSON.parse(readFileSync(out,'utf8')).status);

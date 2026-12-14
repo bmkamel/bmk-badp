@@ -1,0 +1,105 @@
+# BADP free agent team (shadow)
+
+Owner direction 2026-12-14: build working AI agents at zero added cost. This phase adds five agents and a general verifier, and runs them in **shadow mode only**. They produce evidence; they never open a PR, merge, deploy or write engineering tasks. The native engineering queue stays the only publisher.
+
+## Why
+
+Each task kind used to need a hand-written contract and regex verifier for one CSS line in `preview/chat-page.mjs`. All seven contracts are done, so the queue reports `No eligible engineering task`. Only 12 of 180 merged PRs (6.7%) were published by BADP itself. The bottleneck is task supply and verification, not pipeline speed (a full cycle takes about four minutes).
+
+## Test-first verification (`src/test-first-verifier.mjs`)
+
+Replaces one regex per task kind for low-risk paths (`preview/`, `public/`, `docs/`). Authentication files, the Worker entry point and governing documents remain protected.
+
+1. An independent test author writes `test/agent-<id>.test.mjs`. It is locked by SHA-256 and statically limited to `node:test`, `node:assert`, read-only `node:fs` and the contract's own files: no network, processes, environment or writes.
+2. The locked test must **fail on the base** revision. A test that already passes proves nothing.
+3. The candidate's find/replace patches must stay inside the contract paths. Each `find` must be unique, and size limits apply.
+4. The locked test must **pass on the candidate**, and the **whole repository suite** must pass.
+5. Tests run with an empty environment. In the workflow they also run in a network namespace with no network and no credentials.
+
+## Agents (`src/free-agents.mjs`)
+
+| Agent | Roster role | Free route | Authority |
+|---|---|---|---|
+| researcher | public-researcher | Groq gpt-oss-20b, then OpenRouter free | Read allowlisted sources |
+| planner | product-owner | Groq gpt-oss-120b, then OpenRouter free | Propose one low-risk contract |
+| test-author | unit-test-specialist | Groq gpt-oss-120b, then OpenRouter free | Write the locked test |
+| implementer | frontend-engineer | Groq gpt-oss-20b, gpt-oss-120b, then OpenRouter free | Propose patches |
+| reviewer | company-director | Groq gpt-oss-120b, then OpenRouter free | Approve or hold (shadow) |
+
+The test author, implementer and reviewer are distinct roles on distinct teams, and the code checks this. Model output is parsed against fixed JSON contracts. A failed verification is never sent to the reviewer, and the review is bound to the exact proposal and evidence digests.
+
+## Zero-cost admission (`src/free-model-budget.mjs`, migration 0021)
+
+Caps are per model, set to a governed fraction (default 25%, maximum 80%, repository variable `BADP_FREE_TIER_FRACTION`) of free-plan limits verified on 2026-12-14:
+
+- **Groq gpt-oss-120b and gpt-oss-20b:** 1,000 requests and 200K tokens per day each, and 8K tokens per minute.
+- **OpenRouter free:** 50 requests per day without purchased credits.
+
+At 25% the caps are 250 requests and 50K tokens a day per Groq model, and 12 OpenRouter requests a day. Tokens are estimated conservatively and never refunded. Unknown or paid models are denied. Groq stays disabled until `BADP_GROQ_FREE_VERIFIED=true`. Free-tier limits change, so re-verify them before raising the fraction. GitHub Models was retired on 2026-07-30 and is not an option. Cloudflare Workers AI is not used: on a paid Workers plan its overage is billed.
+
+## Running
+
+Manual only: **Actions → BADP Free Agent Team (shadow) → Run workflow** on `main`. Choose **qualify-wave** (with a wave number) or **shadow-task**. A shadow task runs these jobs:
+
+1. **propose:** free model keys and D1 admission.
+2. **verify:** no secrets and no network.
+3. **review:** free model keys, plus autonomy metrics.
+
+The artifacts hold the proposal, the evidence, the verdict and token usage. `BADP_ENGINEERING_PAUSED=true` blocks the run.
+
+## All 41 roles (`src/role-activation.mjs`, `src/deterministic-roles.mjs`)
+
+Every roster role has exactly one activation plan:
+
+- **16 deterministic roles** use no model, because their judgement is fully specified: release, QA, scope, capacity, curation and analysis checks. Each one qualifies by running its real logic on a fixture.
+- **25 model roles** run on rotated free routes:
+  - 4 can ship low-risk patches through test-first verification: frontend engineer, technical writer, localization specialist and maintenance engineer.
+  - 5 are **propose-only**: backend, data, integration, platform and build engineers. `src/`, `db/` and the workflows have no trusted verifier yet, and the blueprint rates those changes medium or high risk.
+  - The rest advise, plan, test, research or review.
+
+| Wave | Roles | Model roles | Focus |
+|---|---|---|---|
+| 1 | 12 | 5 | Core loop: planner, test author, implementer, director, researcher, plus 7 deterministic checks |
+| 2 | 10 | 7 | More shipping roles, integration tests and design advisors, plus browser, accessibility and performance QA |
+| 3 | 12 | 8 | Architects, implementation lead, discovery, tool and competitive research, plus curation, efficiency, observability and improvement analysis |
+| 4 | 7 | 5 | Propose-only engineers, plus release readiness and rollback verification |
+
+A role is not trusted because it is declared. Each model role qualifies by doing its real job once on a public synthetic fixture, with a deterministic judge:
+
+- **Advice** must address the fixture.
+- **Research** must cite only the supplied source.
+- **Contracts** must be low risk.
+- **Tests** must fail on base and pass on the reference solution.
+- **Patches** must pass the locked test and the suite.
+- **The director** must approve a good candidate and reject a failing one.
+
+Run **qualify-wave** in the workflow, review the artifact, then add the roles you admit to the repository variable `BADP_QUALIFIED_ROLES`. Wave 1 is the default. The squad for each task comes only from qualified roles: the implementer is chosen by path and topic, and at most two advisors comment first.
+
+## Rotation across free quotas (`src/free-route-rotation.mjs`)
+
+Rotation happens **across distinct free providers and models**. It never rotates across several accounts or keys for one provider: blueprint section 8 forbids rotating backup keys to evade limits, and providers' terms prohibit it. Route order:
+
+- **Large tier:** Groq gpt-oss-120b, then gpt-oss-20b, then OpenRouter free, then the local Qwen2.5-Coder 7B.
+- **Small tier:** gpt-oss-20b first; the rest of the order is the same.
+
+When a route fails, the error decides what happens:
+
+- **Rate limit:** the route cools down for 60 seconds.
+- **Outage:** the route cools down for 120 seconds.
+- **Quota denial:** the route is blocked until the next UTC day.
+- **Security, cost or contract failure:** the request stops; nothing is rotated.
+
+The local route is a pinned, digest-checked GGUF on llama.cpp, bound to loopback on the runner (`scripts/local-model-server.sh`, workflow input `local_fallback`). It has no quota, so work slows down instead of stopping. If no route is eligible, the work is deferred. There is no paid path.
+
+## Capacity (estimates to confirm with measured runs)
+
+- **Qualifying all 25 model roles** takes about 26 calls and roughly 80K tokens. That fits in one day within the 25% Groq caps (2 × 50K tokens), and the local model takes any overflow.
+- **Running all 41 roles on every task** is neither realistic on free tiers nor useful. The 16 deterministic roles cost nothing. A task uses a squad of 4 to 6 model calls, about 20K to 30K tokens: roughly 3 to 5 tasks a day on Groq at 25%, or 10 to 15 at 80%. The local model keeps going after that, at about 25 to 30 minutes per task on a 4-vCPU runner.
+- **Groq's 8K tokens per minute** limits each model to about two large calls a minute, so 25 roles cannot all run at the same moment. Waves and squads are the realistic path.
+
+## Next phases
+
+1. Measure shadow runs.
+2. Let approved shadow candidates enter the native queue through its existing PR, CI, lease, pause and deployment gates.
+3. Add a repair loop and Aider as an implementer.
+4. Prove R1-G with two consecutive distinct tasks, one of them research-driven.

@@ -1,0 +1,167 @@
+name: BADP Free Agent Team (shadow)
+# Manual shadow runs of the 41-role free agent team: qualify a wave of roles,
+# or run one engineering task. It records evidence only: no PR,
+# merge, deployment or engineering-task write. Publication remains with the
+# native engineering queue and its existing gates.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Run one shadow engineering task, or qualify one wave of roles
+        type: choice
+        options: [shadow-task, qualify-wave]
+        default: shadow-task
+      wave:
+        description: Role wave to qualify (1-4); used only with qualify-wave
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '1'
+      local_fallback:
+        description: Start the pinned local Qwen 7B as the last free route (slower, no quota)
+        type: boolean
+        default: true
+concurrency:
+  group: badp-free-agent-team
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && inputs.task == 'qualify-wave'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start the local open-weight fallback route
+        if: inputs.local_fallback
+        run: bash scripts/local-model-server.sh
+      - name: Qualify every role in the wave on public synthetic fixtures
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+          BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          WAVE: ${{ inputs.wave }}
+        run: |
+          node scripts/free-agent-shadow.mjs qualify "$RUNNER_TEMP/role-qualification.json" "$WAVE"
+          node -e "const r=require(process.argv[1]);console.log('Wave '+r.wave+': '+r.qualified.length+'/'+r.planned+' qualified: '+r.qualified.join(', '));for(const x of r.results.filter(x=>!x.passed))console.log('- not qualified: '+x.role+' ('+(x.error??'check failed')+')')" "$RUNNER_TEMP/role-qualification.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: role-qualification-wave-${{ inputs.wave }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/role-qualification.json
+          retention-days: 30
+  propose:
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && inputs.task == 'shadow-task'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Start the local open-weight fallback route
+        if: inputs.local_fallback
+        run: bash scripts/local-model-server.sh
+      - name: Research, plan, write a locked test and propose a patch on free routes
+        env:
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          BADP_QUALIFIED_ROLES: ${{ vars.BADP_QUALIFIED_ROLES }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+          BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
+        run: node scripts/free-agent-shadow.mjs propose "$RUNNER_TEMP/agent-proposal.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-proposal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-proposal.json
+          retention-days: 14
+  verify:
+    needs: propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.propose.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: agent-proposal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/in
+      - name: Verify test-first evidence with no network and an empty environment
+        env:
+          BASE: ${{ needs.propose.outputs.base }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
+          NODE="$(command -v node)"
+          ISOLATE="sudo unshare --net -- setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env -i PATH=$(dirname "$NODE"):/usr/bin:/bin HOME=$RUNNER_TEMP/home BADP_BASE_SHA=$BASE"
+          if $ISOLATE "$NODE" -e "fetch('https://api.github.com',{signal:AbortSignal.timeout(3000)}).then(()=>process.exit(1),()=>process.exit(0))"; then echo 'network denied'; else echo 'network reachable; refusing'; exit 1; fi
+          $ISOLATE "$NODE" scripts/free-agent-shadow.mjs verify "$RUNNER_TEMP/out/agent-verification.json" "$RUNNER_TEMP/in/agent-proposal.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-verification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/agent-verification.json
+          retention-days: 14
+  review:
+    needs: [propose, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.propose.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: agent-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Start the local open-weight fallback route
+        if: inputs.local_fallback
+        run: bash scripts/local-model-server.sh
+      - name: Independent director review of verified evidence only
+        env:
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+          BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
+          BADP_BASE_SHA: ${{ needs.propose.outputs.base }}
+        run: |
+          node scripts/free-agent-shadow.mjs review "$RUNNER_TEMP/agent-review.json" "$RUNNER_TEMP/in/agent-proposal.json" "$RUNNER_TEMP/in/agent-verification.json"
+          node -e "const r=require(process.argv[1]);console.log(JSON.stringify({status:r.status,contract:r.contract??null,verdict:r.review?.verdict??null,reasons:r.review?.reasons??r.reason??null}))" "$RUNNER_TEMP/agent-review.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Autonomy metrics (blueprint section 17)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/autonomy-metrics.mjs "$RUNNER_TEMP/autonomy.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-review-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/agent-review.json
+            ${{ runner.temp }}/autonomy.json
+          retention-days: 14

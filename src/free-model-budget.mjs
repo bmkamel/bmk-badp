@@ -1,0 +1,62 @@
+// Per-model zero-cost admission. Each cap is a governed fraction of a free-plan
+// limit that an operator verified on a recorded date. The fraction can lower a
+// cap but never raise it above the verified limit, and unknown models are denied.
+export const verifiedFreeLimits=Object.freeze([
+ // Groq Free plan, https://console.groq.com/docs/rate-limits, checked 2026-12-14.
+ {provider:'groq',model:'openai/gpt-oss-120b',requestsPerDay:1000,tokensPerDay:200000,tokensPerMinute:8000,verified:'2026-12-14',source:'https://console.groq.com/docs/rate-limits'},
+ {provider:'groq',model:'openai/gpt-oss-20b',requestsPerDay:1000,tokensPerDay:200000,tokensPerMinute:8000,verified:'2026-12-14',source:'https://console.groq.com/docs/rate-limits'},
+ // OpenRouter free variants without purchased credits, https://openrouter.ai/docs/api/reference/limits, checked 2026-12-14.
+ // No token ceiling is published; the request ceiling is the binding constraint.
+ {provider:'openrouter-free',model:'openrouter/free',requestsPerDay:50,tokensPerDay:null,tokensPerMinute:null,verified:'2026-12-14',source:'https://openrouter.ai/docs/api/reference/limits'},
+].map(Object.freeze));
+
+export const defaultFreeTierFraction=0.25;
+const maximumFraction=0.8;
+const maximumCompletion=2048;
+export const freeModelBudgetSchema='CREATE TABLE IF NOT EXISTS ai_model_daily_budget (provider TEXT NOT NULL, model TEXT NOT NULL, day INTEGER NOT NULL, requests INTEGER NOT NULL, tokens INTEGER NOT NULL, PRIMARY KEY(provider,model,day))';
+
+// Accept only a plain decimal string from trusted configuration; anything else uses the default.
+export function freeTierFraction(value){
+ if(value===undefined||value===null||value==='')return defaultFreeTierFraction;
+ if(typeof value!=='string'||!/^0?\.[0-9]{1,3}$/u.test(value.trim()))throw Error('invalid_free_tier_fraction');
+ const fraction=Number(value.trim());
+ if(!(fraction>0&&fraction<=maximumFraction))throw Error('invalid_free_tier_fraction');
+ return fraction;
+}
+
+export function freeModelCaps(fraction=defaultFreeTierFraction){
+ if(typeof fraction!=='number'||!(fraction>0&&fraction<=maximumFraction))throw Error('invalid_free_tier_fraction');
+ return Object.freeze(verifiedFreeLimits.map(limit=>Object.freeze({
+  provider:limit.provider,model:limit.model,
+  requests:Math.max(1,Math.floor(limit.requestsPerDay*fraction)),
+  // Without a published token ceiling, bound each request by the completion cap
+  // plus a conservative input allowance so one day cannot run unbounded.
+  tokens:limit.tokensPerDay===null?Math.max(1,Math.floor(limit.requestsPerDay*fraction))*(maximumCompletion+6000):Math.floor(limit.tokensPerDay*fraction),
+  perRequestTokens:limit.tokensPerMinute??maximumCompletion+6000,
+ })));
+}
+
+// Conservative token estimate: about three UTF-8 bytes per token for mixed code
+// and prose, rounded up, plus the full completion allowance. Never refunded.
+export const estimateTokens=(inputBytes,maxCompletionTokens)=>Math.ceil(inputBytes/3)+maxCompletionTokens;
+
+export function d1ModelBudget(db,{fraction=defaultFreeTierFraction}={}){
+ if(!db?.prepare)throw Error('budget_storage_required');
+ const caps=freeModelCaps(fraction);
+ return Object.freeze({
+  caps,
+  async reserve({providerId,model,inputBytes,maxCompletionTokens}={}){
+   const resolved=model??(providerId==='openrouter-free'?'openrouter/free':undefined);
+   const cap=caps.find(c=>c.provider===providerId&&c.model===resolved);
+   if(!cap||!Number.isSafeInteger(inputBytes)||inputBytes<1||!Number.isSafeInteger(maxCompletionTokens)||
+      maxCompletionTokens<1||maxCompletionTokens>maximumCompletion)return {allowed:false};
+   const tokens=estimateTokens(inputBytes,maxCompletionTokens);
+   if(tokens>cap.perRequestTokens||tokens>cap.tokens)return {allowed:false};
+   try{
+    const result=await db.prepare("INSERT INTO ai_model_daily_budget(provider,model,day,requests,tokens) VALUES (?,?,CAST(unixepoch()/86400 AS INTEGER),1,?) ON CONFLICT(provider,model,day) DO UPDATE SET requests=requests+1,tokens=tokens+excluded.tokens WHERE requests<? AND tokens+excluded.tokens<=?")
+     .bind(cap.provider,cap.model,tokens,cap.requests,cap.tokens).run();
+    return {allowed:result?.meta?.changes===1,tokens};
+   }catch{return {allowed:false};}
+  },
+ });
+}

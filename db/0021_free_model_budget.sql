@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS ai_model_daily_budget (provider TEXT NOT NULL, model TEXT NOT NULL, day INTEGER NOT NULL, requests INTEGER NOT NULL, tokens INTEGER NOT NULL, PRIMARY KEY(provider,model,day));

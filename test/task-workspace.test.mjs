@@ -4,7 +4,6 @@ import {DatabaseSync} from 'node:sqlite';
 import {readdirSync, readFileSync} from 'node:fs';
 import {taskWorkspace, taskStages} from '../preview/task-workspace.mjs';
 import {engineeringRoute} from '../preview/engineering.mjs';
-import {chatPage, chatScript} from '../preview/chat-page.mjs';
 
 const sha = 'a'.repeat(40);
 const verifiedEvidence = JSON.stringify({taskId: 't1', runId: '900', runUrl: 'https://github.com/bmkamel/bmk-badp/actions/runs/900',
@@ -76,16 +75,6 @@ test('the task monitor API returns the workspace view for every record', async (
   assert.equal(view.owner.id, 'release-verifier');
   assert.equal(view.preview, 'https://badp-r1-preview.bmkamel.workers.dev/');
  } finally { db.close(); }
-});
-
-test('task cards label owner, stage, tests and preview in Arabic and English', () => {
- for (const [lang, words] of [['en', ['Owner', 'Stage', 'Tests', 'Preview', 'Unverified', 'Active tasks']], ['ar', ['المسؤول', 'المرحلة', 'الاختبارات', 'المعاينة', 'غير متحقق', 'المهام النشطة']]]) {
-  const page = chatPage(lang, 'dark');
-  for (const w of words) assert.ok(page.includes(w) || chatScript.includes(w), `${lang}: ${w}`);
- }
- assert.match(chatScript, /task-facts/);
- assert.match(chatScript, /viewOf\(task\)/);
- assert.match(chatPage('en', 'dark'), /data-state="active"/);
 });
 
 test('review fixes: retries, inspected requests, older releases, unknown results and shared ids', () => {

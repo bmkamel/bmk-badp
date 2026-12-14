@@ -1,3 +1,5 @@
+import {admissions} from './roster.mjs';
+import {compare,discoverSources,decisions,persist} from '../src/research-cycle.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
@@ -53,18 +55,57 @@ const advance=(id,status,owner,fields={})=>{
 };
 const load=path=>JSON.parse(readFileSync(path,'utf8'));
 
+async function start(role,phase,task){
+ await query("INSERT INTO agent_activity(role_id,run_id,task,phase,state) VALUES (?,?,?,?,'running')",role,run,task,phase);
+}
+async function activity(role,phase,task,summary,state='done'){
+ const closed=await query("UPDATE agent_activity SET summary=?,state=?,ended_at=unixepoch() WHERE run_id=? AND role_id=? AND phase=? AND state='running' RETURNING id",summary,state,run,role,phase);
+ if(closed.length)return;
+ await query('INSERT INTO agent_activity(role_id,run_id,task,phase,state,summary,ended_at) VALUES (?,?,?,?,?,?,unixepoch())',role,run,task,phase,state,summary);
+}
+async function outcome(value,id=null){
+ await query('UPDATE research_cycles SET outcome=?,assignment_id=COALESCE(?,assignment_id) WHERE run_id=?',value,id,run);
+}
+async function assertOperating(){
+ const admitted=admissions();
+ const required=[...Object.values(assignmentRoles),'solution-architect'];
+ const roles=await query('SELECT role_id FROM agent_roles WHERE qualified=1');
+ assert.ok(required.every(id=>admitted.includes(id)&&roles.some(r=>r.role_id===id)),'withdrawn or unverified staff');
+ assert.equal((await query('SELECT paused FROM engineering_control WHERE id=1'))[0]?.paused,0,'emergency stop');
+}
+
 if(stage==='assign'){
  if((await github('/commits/main')).sha!==base){summary('Director: superseded revision, nothing assigned.');process.exit(0);}
+ await assertOperating();
+ await start('public-researcher','research','BADP discovery');
+ const sources=await discoverSources();
+ const {goals,opportunities}=compare({sources,read:show,base,inventory:discoverDashboardOpportunities({base,read:show})});
+ const charter=show('docs/operating-charter.md');
  const active=await query("SELECT id,kind,status,stage_owner FROM director_assignments WHERE status NOT IN ('deployed','blocked') AND created_at>unixepoch()-?",activeAssignmentSeconds);
- if(active.length){summary('Director: assignment '+active[0].id+' ('+active[0].kind+') is still at '+active[0].status+' with '+active[0].stage_owner+'.');process.exit(0);}
  const open=await github('/pulls?state=open&per_page=100');
  // Legacy work that holds a live lease or has a PR stays with the legacy path.
  // A legacy task that is only queued (no lease, no PR) is handed to the director.
  const legacy=(await query("SELECT kind FROM engineering_model_tasks WHERE (status='running' AND lease_until>unixepoch()) OR (status IN ('queued','running') AND pr IS NOT NULL)")).map(r=>r.kind);
- const tried=(await query('SELECT kind FROM director_assignments WHERE base_sha=?',base)).map(r=>r.kind);
+ const tried=(await query("SELECT kind FROM director_assignments WHERE base_sha=? AND NOT(status='blocked' AND pr IS NULL AND reason LIKE 'all_routes_unavailable:%' AND updated_at<=unixepoch()-900)",base)).map(r=>r.kind);
  const openKinds=[...open.filter(p=>p.head.ref.startsWith('badp/engineering-')).map(p=>p.title.replace(/^BADP: /,'')),...legacy,...tried];
- const plan=planAssignment({opportunities:discoverDashboardOpportunities({base,read:show}),charter:show('docs/operating-charter.md'),base,openKinds});
- if(!plan){summary('Director: no authorized task at '+base+'.');process.exit(0);}
+ const proposals=decisions({opportunities,charter,base,openKinds});
+ await persist(query,{proposals,sources,goals,base,run});
+ const available=sources.filter(s=>!s.unavailable).length;
+ const report='Research cycle '+run+': '+available+' sources, '+proposals.length+' gaps, '+proposals.filter(p=>p.decision==='qualification_required').length+' awaiting qualification';
+ summary(report);
+ await activity('public-researcher','research','BADP discovery',report,available?'done':'failed');
+ if(active.length){await outcome('blocked');summary('Director: active assignment '+active[0].id);process.exit(0);}
+ const approved=opportunities.filter(o=>proposals.some(p=>p.gap===o.requirement&&p.decision==='approved'));
+ const plan=available?planAssignment({opportunities:approved,charter,base,openKinds}):null;
+ if(!plan){
+  const status=!available?'blocked':proposals.length?'research-only':'idle';
+  await outcome(status);
+  summary('Director: '+status+'; no implementation or deployment.');
+  process.exit(0);
+ }
+ assert.equal((await github('/commits/main')).sha,base,'superseded during research');
+ await activity('company-director','plan',plan.kind,'Approved under the R1 charter at '+base);
+ await outcome('assigned',plan.id);
  // Hand-off first, recorded on the legacy row (queued, or running with an expired
  // lease, and no PR), so no legacy worker can claim the same kind; nothing is deleted.
  const handed=await query("UPDATE engineering_model_tasks SET status='paused',reason=? WHERE kind=? AND pr IS NULL AND (status='queued' OR (status='running' AND lease_until<=unixepoch())) RETURNING id",'handed_to_director:'+plan.id,plan.kind);
@@ -77,6 +118,7 @@ if(stage==='assign'){
 }else if(stage==='research'){
  const plan=load(files.plan);
  const research=researchAssignment(plan,{charter:show('docs/operating-charter.md'),base});
+ await activity('solution-architect','plan',plan.kind,'Verified '+research.technical.paths.join(', '));
  writeFileSync(files.research,JSON.stringify(research));
  await advance(plan.id,'assigned',assignmentRoles.implementation,{research:JSON.stringify(research)});
  summary('Research ('+assignmentRoles.research+'): '+research.opportunity.title+' under '+research.policy.path+' @ '+research.policy.sha256.slice(0,12));
@@ -86,12 +128,23 @@ if(stage==='assign'){
  assert.deepEqual(research,expected,'implementation: technical mandate or research changed after authorization');
  summary('Technical director ('+expected.technical.actor+'): verified delegated paths '+expected.technical.paths.join(', '));
  const sources=Object.fromEntries(plan.allowedFiles.map(p=>[p,show(p)]));
- const record=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
- const generated=await generateDashboardCandidate({kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
+ await assertOperating();
+ const routing={history:await query('SELECT * FROM director_routes WHERE recorded>unixepoch()-604800 ORDER BY id DESC LIMIT 256'),
+  budgets:await query('SELECT provider,requests FROM ai_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)')};
+ const audit=createUsageRecorder({query,owner:'assignment_id',ownerId:plan.id,run});
+ const record=async(provider,status,usage,elapsed=0)=>{
+  await audit(provider,status,usage);
+  await query('INSERT INTO director_routes(run_id,provider,kind,outcome,elapsed_ms,cost) VALUES (?,?,?,?,?,?)',
+   run,provider,plan.kind,status,elapsed,Number.isFinite(usage?.cost)?usage.cost:null);
+ };
+ await start(assignmentRoles.implementation,'implement',plan.kind);
+ const generated=await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
   apiKey:process.env.OPENROUTER_API_KEY,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN});
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');
  if(!generated.result){
+  await outcome('blocked');
+  await activity(assignmentRoles.implementation,'implement',plan.kind,trail||generated.reason,'failed');
   const capacity=(generated.attempts??[]).every(a=>['daily_quota','rate_limited'].includes(a.outcome)||/unavailable|context_limit|not_authorized/.test(a.code??''));
   await advance(plan.id,'blocked',assignmentRoles.implementation,{reason:((capacity?'all_routes_unavailable: ':'no_valid_candidate: ')+(generated.blocker??generated.reason)).slice(0,300)});
   summary('Implementation ('+assignmentRoles.implementation+') blocked: every approved route failed in this run: '+(generated.blocker??generated.reason)+'. QA still runs the suite on the base.');
@@ -99,6 +152,8 @@ if(stage==='assign'){
  }
  writeFileSync(files.candidate,JSON.stringify({id:plan.id,kind:plan.kind,base,provider:generated.provider,attempts:generated.attempts,proposal:generated.proposal,files:generated.result}));
  await advance(plan.id,'implemented',assignmentRoles.qa,{provider:generated.provider});
+ await outcome('implemented');
+ await activity(assignmentRoles.implementation,'implement',plan.kind,trail);
  output('ready','true');
  summary('Implementation ('+assignmentRoles.implementation+') via '+generated.provider+' in one run: '+trail);
 }else if(stage==='qa'){
@@ -117,6 +172,8 @@ if(stage==='assign'){
 }else if(stage==='release'){
  const plan=load(files.plan),candidate=load(files.candidate),research=load(files.research);
  assert.equal(checkCandidate(candidate,plan),process.env.QA_DIGEST,'release: candidate differs from what QA tested');
+ await assertOperating();
+ await activity(assignmentRoles.qa,'test',plan.kind,'Sandbox and full suite passed '+process.env.QA_DIGEST);
  await advance(plan.id,'qa_passed',assignmentRoles.release,{evidence:JSON.stringify({qaRun:runUrl,digest:process.env.QA_DIGEST})});
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'stale base');
  const current=await github('/git/commits/'+base);
@@ -134,6 +191,7 @@ if(stage==='assign'){
   '- Review: BADP CI and the independent workspace preview director must pass on this exact head.',
   '- Release: '+plan.roles.release+' merges only after both, then deploys and verifies the live sourceSha.'].join('\n');
  const pr=await request('https://api.github.com/repos/'+repository+'/pulls',appToken,'POST',{head:plan.branch,base:'main',title:'BADP: '+plan.kind,body});
+ await start(assignmentRoles.review,'review',plan.kind);
  await advance(plan.id,'pr_open',assignmentRoles.review,{pr:pr.number});
  summary('Release ('+assignmentRoles.release+'): opened PR #'+pr.number);
  const runs=sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100');
@@ -167,6 +225,9 @@ if(stage==='assign'){
  assert.equal((await github('/git/ref/heads/main')).object.sha,base,'base changed during review');
  const record=await github('/pulls/'+pr.number);
  assert.equal(record.head.sha,commit.sha,'PR head changed during review');
+ await assertOperating();
+ await activity(assignmentRoles.review,'review',plan.kind,'Independent review and CI passed for '+commit.sha);
+ await start(assignmentRoles.release,'verify',plan.kind);
  const merged=(await github('/pulls/'+pr.number+'/merge','PUT',{sha:commit.sha,merge_method:'squash'})).sha;
  assert.match(merged,/^[a-f0-9]{40}$/);
  await advance(plan.id,'merged',assignmentRoles.release,{merge_sha:merged});
@@ -183,6 +244,9 @@ if(stage==='assign'){
  const evidence={assignment:plan.id,kind:plan.kind,roles:plan.roles,pr:pr.number,mergeSha:merged,provider:candidate.provider,attempts:candidate.attempts,
   qaDigest:process.env.QA_DIGEST,run:runUrl,review:review&&{workflow:review.name,run:'https://github.com/'+repository+'/actions/runs/'+review.runId,attempt:review.runAttempt},deployment:{url:'https://badp-r1-preview.bmkamel.workers.dev/api/health',sourceSha:live.sourceSha}};
  await advance(plan.id,'deployed',assignmentRoles.release,{evidence:JSON.stringify(evidence)});
+ await outcome('deployed');
+ await query("UPDATE research_proposals SET decision='deployed' WHERE run_id=? AND gap=?",run,plan.opportunity.requirement);
+ await activity(assignmentRoles.release,'verify',plan.kind,'Verified live PR #'+pr.number+' '+merged);
  summary('Deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified at https://badp-r1-preview.bmkamel.workers.dev/api/health');
  // The deploy above was dispatched by the workflow token, which may not start
  // the workflow_run trigger, so the director queues its own next cycle. A second
@@ -197,6 +261,8 @@ if(stage==='assign'){
 }else if(stage==='block'){
  if(!existsSync(files.plan))process.exit(0);
  const plan=load(files.plan);
+ await query("UPDATE research_cycles SET outcome='blocked' WHERE run_id=? AND outcome<>'deployed'",run);
+ await query("UPDATE agent_activity SET state='failed',ended_at=unixepoch(),summary='Workflow failed' WHERE run_id=? AND state='running'",run);
  // Keep the PR link and evidence; record where the run stopped.
  await query("UPDATE director_assignments SET status='blocked',reason=?,updated_at=unixepoch() WHERE id=? AND status NOT IN ('deployed','blocked','merged')",'workflow_failure '+runUrl,plan.id);
  // A merged change whose deploy is unverified keeps holding the director.

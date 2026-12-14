@@ -1,3 +1,5 @@
+import {rankRoutes} from './director-routing.mjs';
+import {controls,controlContracts} from './research-controls.mjs';
 import {createHash} from 'node:crypto';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createGroqTransport} from './groq-transport.mjs';
@@ -67,6 +69,7 @@ export function hasFileTarget(source){
 }
 
 const contracts=Object.freeze({
+ ...controlContracts,
  'dashboard-task-cards':Object.freeze({
   requirement:'task-cards',priority:0,
   files:Object.freeze(['preview/chat-page.mjs']),
@@ -162,6 +165,8 @@ function applyPatches(kind,sources,patches){
   if(/\b(?:import|export|eval|Function|fetch|XMLHttpRequest|WebSocket|globalThis|window|document|process|require|localStorage|navigator|location|constructor|prototype|__proto__|while|for|setTimeout|setInterval)\b|<|>|javascript:|https?:/i.test(patch.replace))throw Error('unsafe_dashboard_patch');
   seen.add(patch.path);budget+=Buffer.byteLength(patch.replace);
   const source=sources[patch.path];
+  const control=controls.find(c=>c.kind===kind);
+  if(control&&(!control.missing(source)||patch.find!==control.anchor||patch.replace!==control.anchor+'\n'+control.rule))throw Error('invalid_dashboard_patch_rule');
   if(kind==='dashboard-task-cards' && (patch.find!==taskCardsAnchor || !patch.replace.startsWith(taskCardsAnchor+'\n') || !taskCardsCss.test(patch.replace.slice(taskCardsAnchor.length+1)) || patch.replace.slice(taskCardsAnchor.length+1).includes('\n')))throw Error('invalid_dashboard_patch');
   if(kind==='dashboard-composer-hint-contrast' && (patch.find!==composerHintAnchor||patch.replace!==composerHintPatch||hasComposerHintContrast(source??'')))throw Error('invalid_dashboard_patch');
   if(kind==='dashboard-mobile-send-affordance' &&
@@ -222,7 +227,7 @@ export function verifyDashboardCandidate(kind,sources){
 // anchor is supplied by BADP, not copied by the model: free models often mangle
 // a long minified CSS line. Only the model's rule line is kept; the trusted
 // verifier then checks that line exactly. Anything else is left unchanged.
-const ruleStarts=Object.freeze({'dashboard-consent-target':'#allow-ai ','dashboard-file-target':'#file '});
+const ruleStarts=Object.freeze({...Object.fromEntries(controls.map(c=>[c.kind,'#'+c.id+' '])),'dashboard-consent-target':'#allow-ai ','dashboard-file-target':'#file '});
 export function anchorRuleProposal(kind,proposal){
  const anchors=contextAnchors[kind];
  if(![...singleMediaRuleKinds,'dashboard-task-cards'].includes(kind)||!anchors||typeof proposal!=='string')return proposal;
@@ -276,6 +281,7 @@ export function deterministicDashboardCandidate(kind,sources){
 // Use contract-specific exact source windows for both providers. Never widen the
 // allowed paths or replace full-source materialization with truncated text.
 const contextAnchors=Object.freeze({
+ ...Object.fromEntries(controls.map(c=>[c.kind,{'preview/chat-page.mjs':[c.anchor]}])),
  'dashboard-mobile-send-affordance':Object.freeze({'preview/chat-page.mjs':[mobileSendAnchor]}),
  'dashboard-mobile-task-links':Object.freeze({'preview/chat-page.mjs':[taskLinksAnchor]}),
  'dashboard-preview-adaptive-height':Object.freeze({'preview/chat-page.mjs':[previewHeightAnchor]}),
@@ -319,8 +325,8 @@ export function compactDashboardContext(kind,sources){
 // Providers whose transport bounds the request size get exact excerpts instead.
 const contextLimits=Object.freeze({groq:16000,cerebras:30000,'workers-ai':30000});
 export const rateLimitCodes=Object.freeze(['cloud_rate_limited','groq_rate_limit','cerebras_rate_limit','workers_ai_rate_limit']);
-export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send','dashboard-consent-target','dashboard-file-target']);
-export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,fetcher=fetch}={}){
+export const singleMediaRuleKinds=Object.freeze([...controls.map(c=>c.kind),'dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send','dashboard-consent-target','dashboard-file-target']);
+export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,workersAiToken,record,routing,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
  const context=Object.fromEntries(contract.files.map(path=>[path,sources[path]]));
@@ -352,9 +358,12 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
  let reason='provider_or_validation_failure';
  const outcomes=[];
  const attempts=[];
- for(const [provider,send] of providers){
+ const ordered=rankRoutes(providers,{...routing,kind});
+ if(!ordered.length)return {reason:'daily_quota',attempts};
+ for(const [provider,send] of ordered){
  let previousFailure=null;
  for(let attempt=0;attempt<2;attempt++){
+  const started=Date.now();
   usage=undefined;
   try{
    let attemptMessages=attempt===0?messages:[messages[0],{role:'user',content:JSON.stringify({goal:contract.goal,task:opportunity,files:compact??context,retry:'The prior candidate failed local contract validation. Return exactly one corrected patch for each allowed path, satisfying every acceptance check. Do not include commentary or repeat unsafe code.',previousFailure})}];
@@ -367,7 +376,7 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
    }
    const proposal=anchorRuleProposal(kind,await send({messages:attemptMessages,jsonOutput:true,phase:'dashboard_patch'}));
    const result=materializeDashboardCandidate(kind,sources,proposal);
-   await record(provider,'accepted',usage);
+   await record(provider,'accepted',usage,Date.now()-started);
    attempts.push({provider,outcome:'accepted'});
    return {proposal,provider,result,attempts};
   }catch(error){
@@ -379,7 +388,7 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
    const limited=rateLimitCodes.includes(safeCode);
    const auditOutcome=quota?'daily_quota':limited?'rate_limited':safeCode?.startsWith('invalid_dashboard_')||safeCode==='dashboard_acceptance_failed'?'invalid_proposal':'provider_or_validation_failure';
    attempts.push({provider,outcome:auditOutcome,code:reason});
-   await record(provider,auditOutcome,usage);
+   await record(provider,auditOutcome,usage,Date.now()-started);
    // Transport/auth/quota failures cannot be repaired by prompting again: move to
    // the next provider in this same run and preserve the free request budget.
    if(quota||safeCode?.startsWith('cloud_')||safeCode?.startsWith('groq_')||safeCode?.startsWith('cerebras_')||safeCode?.startsWith('workers_ai_')||error.message==='possible_secret'||error.message==='invalid_messages')break;

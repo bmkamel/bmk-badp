@@ -1,0 +1,77 @@
+import {createHash} from 'node:crypto';
+import {controls} from './research-controls.mjs';
+import {planAssignment,technicalMandate} from './director-assignment.mjs';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const sources={
+ targets:'https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html',
+ lovable:'https://docs.lovable.dev/llms.txt',
+ github:'https://api.github.com/search/repositories?q=topic%3Aai-agents+archived%3Afalse+is%3Apublic+stars%3A%3E500&sort=updated&per_page=5'
+};
+export async function discoverSources(fetcher=fetch){
+ return Promise.all(Object.entries(sources).map(async([name,url])=>{
+  const ref={name,url,at:new Date().toISOString()};
+  try{
+   const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{'User-Agent':'BADP-public-research'}});
+   if(!r.ok)throw Error();
+   let n=0;
+   const parts=[];
+   for await(const chunk of r.body){
+    if((n+=chunk.length)>512000)throw Error();
+    parts.push(chunk);
+   }
+   const raw=Buffer.concat(parts).toString();
+   const result={...ref,digest:hash(raw),license:'reference only'};
+   if(name==='github'){
+    result.repositories=JSON.parse(raw).items.slice(0,5)
+     .filter(x=>x.private===false&&!x.archived&&/^[\w.-]+\/[\w.-]+$/.test(x.full_name))
+     .map(x=>({repo:x.full_name,license:/^[\w.-]{1,32}$/.test(x.license?.spdx_id??'')?x.license.spdx_id:'unknown',
+      topics:['sandbox','observability','code-review','multi-agent','mcp'].filter(t=>x.topics?.includes(t))}));
+   }else if(name==='targets')result.enhanced=/44 by 44 CSS pixels/i.test(raw.replace(/<[^>]+>/g,'').replace(/\s+/g,' '));
+   else result.features=['version history','visual edits','browser testing','security scan','custom domains','design system'].filter(t=>raw.toLowerCase().includes(t));
+   return result;
+  }catch{return {...ref,unavailable:true};}
+ }));
+}
+
+export function compare({sources,read,base,inventory}){
+ const blueprint=read('docs/MASTER_BLUEPRINT.md');
+ const path='preview/chat-page.mjs',ui=read(path);
+ const evidence=[{path,sha256:hash(ui)}];
+ const goals={blueprint:hash(blueprint),mobile:/mobile/i.test(blueprint),ui:hash(ui)};
+ const opportunities=[...inventory];
+ if(goals.mobile&&sources.some(s=>s.enhanced))for(const c of controls.filter(c=>c.missing(ui))){
+  opportunities.push({id:hash(JSON.stringify([base,c.requirement,[[path,hash(ui)]]])),base,
+   requirement:c.requirement,title:'Give '+c.id+' a minimum 44 CSS pixel touch height',priority:c.priority,
+   evidence,allowedFiles:[path],acceptanceTest:c.kind,verifierAvailable:true,excludedReason:null,
+   status:'review-required',executionAuthorized:false});
+ }
+ const gaps=new Map();
+ for(const s of sources)for(const feature of [...(s.features??[]),...(s.repositories??[]).flatMap(r=>r.topics)]){
+  if(ui.toLowerCase().includes(feature))continue;
+  gaps.set(feature,{requirement:'benchmark-'+feature,title:'Evaluate '+feature+' for mobile BADP',
+   priority:30,acceptanceTest:'Demonstrate one reproducible '+feature+' journey in English and Arabic against a negative fixture',
+   evidence,verifierAvailable:false,excludedReason:'trusted_task_specific_verifier_missing'});
+ }
+ return {goals,opportunities:[...opportunities,...gaps.values()]};
+}
+
+export function decisions({opportunities,charter,base,openKinds}){
+ return opportunities.map(o=>{
+  const plan=planAssignment({opportunities:[o],charter,base,openKinds:[]});
+  const contract=plan?technicalMandate(plan):null;
+  const decision=!o.verifierAvailable?'qualification_required':!plan?'hold':openKinds.includes(plan.kind)?'deferred':'approved';
+  return {gap:o.requirement,priority:o.priority,title:o.title,decision,contract,actor:'company-director',
+   owner:contract?'frontend-engineer':'solution-architect',risk:contract?'low':'unclassified',
+   acceptance:o.acceptanceTest,evidence:o.evidence,reason:o.excludedReason,
+   benefit:controls.some(c=>c.requirement===o.requirement)?'One more selector with 44px minimum height':'One verified capability against the documented baseline',
+   qualification:contract?null:{paths:[],execution:false,required:['positive fixture','negative fixture','protected path rejection','independent QA']}};
+ });
+}
+
+export async function persist(query,{proposals,sources,goals,base,run}){
+ await query(`INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)
+ ON CONFLICT(run_id) DO NOTHING`,run,base,JSON.stringify({sources,goals,proposals}));
+ for(const p of proposals)await query(`INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,?,?)
+ ON CONFLICT(gap) DO UPDATE SET last_seen=unixepoch(),base_sha=excluded.base_sha,run_id=excluded.run_id,
+ decision=excluded.decision,evidence=excluded.evidence`,p.gap,base,run,p.decision,JSON.stringify(p));
+}

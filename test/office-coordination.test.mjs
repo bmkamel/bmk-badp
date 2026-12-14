@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {officeRoster} from '../preview/office-roster.mjs';
 import {coordination, motionOf, officePage, officeScript} from '../preview/office-page.mjs';
 
 // Team conversation and movement come only from recorded activity rows and
@@ -26,6 +28,10 @@ test('conversation threads are the recorded activity of one run, in order, addre
   assert.deepEqual(threads[1].messages.map(m => [m.from, m.to]), [['localization-specialist', 'owner']]);
   assert.equal(threads[0].messages[0].text, 'Task cards — contract');
   assert.deepEqual(coordination([], roles), []);
+  const exam = coordination([{id: 9, role_id: 'browser-qa', phase: 'qualify', state: 'done', started_at: 5}], roles);
+  assert.deepEqual(exam[0].messages.map(m => m.to), [null], 'passing qualification hands nothing to anyone');
+  const loose = coordination([{id: 1, role_id: 'browser-qa', state: 'done', phase: 'verify'}, {id: 2, role_id: 'quality-lead', state: 'done', phase: 'verify'}], roles);
+  assert.equal(loose.length, 2, 'rows with no run and no task are not merged into one conversation');
   assert.ok(coordination(Array.from({length: 30}, (_, i) => ({...feed[0], id: i, run_id: String(i)})), roles).length <= 5);
 });
 
@@ -34,6 +40,8 @@ test('movement follows recorded status only: to the owner, to a teammate, or out
   assert.deepEqual(motionOf(roles[4], roles, at), {kind: 'owner', target: 'owner', dx: 24, dy: 41});
   assert.deepEqual(motionOf(roles[3], roles, at), {kind: 'visit', target: 'quality-lead', dx: -34, dy: 0});
   assert.deepEqual(motionOf(roles[0], roles, {'product-owner': {x: 160, y: 128}}), {kind: 'door', target: 'unit-test-specialist', dx: 0, dy: 34});
+  const toOwner = {...roles[2], profile: {handoff: 'owner'}};
+  assert.deepEqual(motionOf(toOwner, roles, at), {kind: 'owner', target: 'owner', dx: 0, dy: 49});
   assert.equal(motionOf(roles[1], roles, at), null);
   assert.equal(motionOf(roles[5], roles, at), null);
 });
@@ -49,4 +57,14 @@ test('the office shows the team conversation and moves only when motion is allow
   assert.match(officeScript, /function motionOf/);
   assert.match(officeScript, /'--dx'/);
   assert.match(officeScript, /action:'inspect'/);
+  assert.match(officeScript, /'\\n\(@' \+ c\.id/);
+});
+
+test('naming the agent on a task can never change the intake scope decision', () => {
+  const source = readFileSync(new URL('../preview/engineering.mjs', import.meta.url), 'utf8');
+  const scope = /const scoped=(\/.*?\/[a-z]*)\.test\(command\)/.exec(source);
+  assert.ok(scope, 'engineering intake scope rule found');
+  const rule = new Function('return ' + scope[1])();
+  assert.ok(rule.test('واجهة') && !rule.test('أصلح هذا'));
+  for (const role of officeRoster) assert.equal(rule.test('\n(@' + role.id + ')'), false, role.id);
 });

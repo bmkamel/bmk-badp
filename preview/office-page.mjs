@@ -97,12 +97,14 @@ function client() {
     const a = document.activeElement;
     const rowId = a?.closest?.('.row')?.dataset.id;
     const seatId = a?.closest?.('.seat')?.dataset?.id, onOwner = a?.closest?.('.seat.owner');
+    const talkLink = a?.closest?.('#team-talk a')?.getAttribute('href');
     const chip = a?.classList?.contains('chipbtn') ? [a.parentElement.id, [...a.parentElement.children].indexOf(a)] : null;
     draw();
     if (seatId) document.querySelector('.seat[data-id="' + CSS.escape(seatId) + '"]')?.focus();
     else if (onOwner) document.querySelector('.seat.owner')?.focus();
     else if (rowId) document.querySelector('.row[data-id="' + CSS.escape(rowId) + '"]')?.focus();
     else if (chip) $(chip[0])?.children[chip[1]]?.focus();
+    else if (talkLink) [...document.querySelectorAll('#team-talk a')].find(x => x.getAttribute('href') === talkLink)?.focus();
   }
   const map = $('office-map');
   const lobby = {id:'all',en:'Lobby',ar:'الاستقبال',color:'#a87938'};
@@ -161,12 +163,16 @@ function client() {
       'aria-label':nameOf(c) + ' · ' + statusLabel[c.status]});
     g.dataset.id = c.id;
     const mate = motion && motion.target !== 'owner' ? state.colleagues.find(x => x.id === motion.target) : null;
-    const going = !motion ? '' : motion.kind === 'owner' ? t('On the way to you','في الطريق إليك') : t('Handing off to ','يسلّم إلى ') + (mate ? nameOf(mate) : motion.target);
+    const going = !motion ? '' : motion.target === 'owner' ? t('On the way to you','في الطريق إليك') : t('Handing off to ','يسلّم إلى ') + (mate ? nameOf(mate) : motion.target);
     const tip = s('title', {}); tip.textContent = [nameOf(c), statusLabel[c.status], going, headline(c)].filter(Boolean).join(' · '); g.append(tip);
     // The chair and desk stay; the person (and their bubble) walks.
     g.append(s('rect', {x:-10, y:-30, width:20, height:24, rx:6, class:'chair'}));
     const who = s('g', {class:'who' + (motion ? ' walk-' + motion.kind : '')});
-    if (motion) { who.style.setProperty('--dx', motion.dx + 'px'); who.style.setProperty('--dy', motion.dy + 'px'); }
+    if (motion) {
+      who.style.setProperty('--dx', motion.dx + 'px'); who.style.setProperty('--dy', motion.dy + 'px');
+      // Phase from the wall clock so the 10 s refresh does not restart the walk.
+      who.style.animationDelay = -(Date.now() % 7000) + 'ms';
+    }
     figure(who, teamOf(c.team)?.color ?? '#64748b', hash(c.id));
     if (motion && motion.kind !== 'owner') who.append(s('rect', {x:6, y:-14, width:9, height:11, rx:1.5, class:'paper'}));
     if (marks[c.status]) bubble(who, marks[c.status]);
@@ -251,7 +257,7 @@ function client() {
       const run = el('section', 'talk-run');
       const head = el('header');
       if (th.url) head.append(link({kind:'run', url:th.url}));
-      else head.append(el('b', null, th.run.startsWith('task:') ? (th.messages[0]?.text || t('Task','مهمة')) : t('Run #','تشغيل #') + th.run));
+      else head.append(el('b', null, !/^\d+$/.test(th.run) ? (th.messages[0]?.text || t('Recorded work','عمل مسجل')) : t('Run #','تشغيل #') + th.run));
       run.append(head);
       const ol = el('ol');
       for (const m of th.messages) {
@@ -441,6 +447,12 @@ function client() {
       }
     }
   });
+  const taskError = code => ({
+    400:t('Check the task text and retry.','تحقق من نص المهمة وحاول مجدداً.'),
+    401:t('Sign in again to continue.','سجّل الدخول مجدداً للمتابعة.'),
+    403:t('Tasks can only be sent from this page while signed in.','يمكن إرسال المهام من هذه الصفحة فقط أثناء تسجيل الدخول.'),
+    429:t('Daily task limit reached. Try again tomorrow.','وصلت للحد اليومي للمهام. حاول غداً.')
+  })[code] || t('The task queue is temporarily unavailable.','طابور المهام غير متاح مؤقتاً.');
   const taskButton = $('role-task'), taskStatusLine = $('role-task-status');
   taskButton.addEventListener('click', async () => {
     const roleId = selected, message = input.value.trim();
@@ -451,17 +463,21 @@ function client() {
     taskStatusLine.textContent = t('Sending…','جارٍ الإرسال…');
     try {
       const r = await fetch('/api/engineering', {method:'POST', headers:{'content-type':'application/json',accept:'application/json'},
-        body:JSON.stringify({action:'inspect', id:crypto.randomUUID(), command:'[' + t('To ','إلى ') + nameOf(c) + '] ' + message})});
+        // The role is noted by its id: ids never match the intake scope words, so the note cannot change the scope decision.
+        body:JSON.stringify({action:'inspect', id:crypto.randomUUID(), command:message + '\n(@' + c.id + ')'})});
       const result = await r.json().catch(() => ({}));
-      if (r.status === 429) taskStatusLine.textContent = t('Daily task limit reached. Try again tomorrow.','وصلت للحد اليومي للمهام. حاول غداً.');
-      else if (!r.ok) taskStatusLine.textContent = chatError(r.status);
+      if (selected !== roleId) return;
+      if (!r.ok) taskStatusLine.textContent = taskError(r.status);
       else {
         input.value = '';
-        taskStatusLine.textContent = result.status === 'queued' ? t('Queued for the team. Track it under Assignments.','دخلت طابور الفريق. تابعها في التكليفات.')
-          : t('Recorded, but it needs a clearer scope (say which screen or page) before work starts.','سُجّلت، لكنها تحتاج نطاقاً أوضح (اذكر الشاشة أو الصفحة) قبل بدء العمل.');
+        taskStatusLine.textContent = (result.status === 'queued'
+          ? t('Queued with the product owner, noting ','دخلت طابور مالك المنتج مع الإشارة إلى ')
+          : t('Recorded with the product owner, noting ','سُجّلت لدى مالك المنتج مع الإشارة إلى ')) + nameOf(c) + '. '
+          + (result.status === 'queued' ? t('Track it under Assignments.','تابعها في التكليفات.')
+          : t('It needs a clearer scope (say which screen or page) before work starts.','تحتاج نطاقاً أوضح (اذكر الشاشة أو الصفحة) قبل بدء العمل.'));
         load();
       }
-    } catch { taskStatusLine.textContent = chatError(503); }
+    } catch { if (selected === roleId) taskStatusLine.textContent = taskError(503); }
     finally { taskButton.disabled = false; }
   });
   function renderDetail() {
@@ -736,7 +752,7 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 <div><div class="side"><h2>${t('Free quota today','الحصة المجانية اليوم')}</h2><ul class="quota" id="quota"></ul></div>
 <div class="side"><h2>${t('Activity','النشاط')}</h2><p class="muted" id="feed-empty" hidden>${t('No work recorded yet.','لم يُسجَّل عمل بعد.')}</p><ul class="feed" id="feed"></ul><p class="muted" id="updated"></p></div></div></section>
 </main>
-<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Read-only: no work or approvals are triggered.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form><button type="button" id="role-task" class="role-task">${t('Send as a task to the team','أرسل كمهمة للفريق')}</button><p id="role-task-note" class="muted">${t('A task goes to the product owner queue. Nothing changes until it passes tests, independent review and the protected release.','المهمة تروح لطابور مالك المنتج. لا شيء يتغير قبل أن تجتاز الاختبارات والمراجعة المستقلة والنشر المحمي.')}</p><p id="role-task-status" role="status" class="muted"></p></section></aside>
+<aside id="detail" aria-label="${t('Colleague details','تفاصيل الزميل')}"><button id="detail-close" type="button" hidden>${t('Close','إغلاق')}</button><div id="detail-body"></div><section id="role-chat" aria-labelledby="role-chat-title" hidden><h3 id="role-chat-title"></h3><p class="muted">${t('Messages go to a configured AI model, not a person. Chatting is read-only and triggers no work or approvals; only the task button below files a request.','رسائلك تروح لنموذج ذكاء اصطناعي، مش لشخص. المحادثة للقراءة فقط ومش بتشغّل مهام أو اعتمادات؛ زر المهمة بالأسفل فقط هو اللي بيسجّل طلباً.')}</p><ul id="role-chat-list" role="log" aria-live="polite"></ul><p id="role-chat-error" role="status" class="muted"></p><form id="role-chat-form"><label for="role-chat-input">${t('Your message','رسالتك')}</label><textarea id="role-chat-input" maxlength="600" required dir="auto"></textarea><button type="submit">${t('Send','إرسال')}</button></form><button type="button" id="role-task" class="role-task">${t('Send as a task to the team','أرسل كمهمة للفريق')}</button><p id="role-task-note" class="muted">${t('A task goes to the product owner queue. Nothing changes until it passes tests, independent review and the protected release.','المهمة تروح لطابور مالك المنتج. لا شيء يتغير قبل أن تجتاز الاختبارات والمراجعة المستقلة والنشر المحمي.')}</p><p id="role-task-status" role="status" class="muted"></p></section></aside>
 </div>
 <script type="application/json" id="office-teams">${teams}</script>
 <script src="/dashboard/office.js"></script></html>`;
@@ -763,10 +779,11 @@ export function coordination(feed, colleagues) {
   for (const a of feed ?? []) {
     const c = known.get(a.role_id);
     if (!c) continue;
-    const key = a.run_id != null && a.run_id !== '' ? String(a.run_id) : 'task:' + (a.task ?? '');
+    const key = a.run_id != null && a.run_id !== '' ? String(a.run_id) : a.task ? 'task:' + a.task : 'row:' + a.id;
     if (!runs.has(key)) runs.set(key, []);
     const handoff = c.profile?.handoff;
-    const to = a.state === 'needs_owner' ? 'owner' : a.state === 'done' && handoff ? (handoff === 'owner' ? 'owner' : handoff) : null;
+    // Qualification is a role's own exam, not work passed on, so it hands nothing off.
+    const to = a.state === 'needs_owner' ? 'owner' : a.state === 'done' && handoff && a.phase !== 'qualify' ? handoff : null;
     runs.get(key).push({from:c.id, to, phase:a.phase ?? '', state:a.state ?? '', text:[a.task, a.summary].filter(Boolean).join(' — '),
       at:Number(a.started_at) || 0, id:Number(a.id) || 0, url:typeof a.url === 'string' ? a.url : ''});
   }
@@ -786,6 +803,7 @@ export function motionOf(c, colleagues, at) {
   if (c.status === 'waiting') return {kind:'owner', target:'owner', dx:Math.round((160 - p.x) * .5), dy:Math.round((190 - p.y) * .5)};
   const target = c.profile?.handoff;
   if (c.status !== 'completed' || c.last?.state !== 'done' || !target) return null;
+  if (target === 'owner') return {kind:'owner', target:'owner', dx:Math.round((160 - p.x) * .5), dy:Math.round((190 - p.y) * .5)};
   const mate = colleagues.find(x => x.id === target);
   const q = at[target];
   if (mate && mate.team === c.team && q) return {kind:'visit', target, dx:Math.round((q.x - p.x) * .7), dy:Math.round((q.y - p.y) * .7)};

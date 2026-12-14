@@ -1,5 +1,6 @@
 import {createGroqTransport} from './groq-transport.mjs';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
+import {createCerebrasTransport} from './cerebras-transport.mjs';
 import {d1ModelBudget} from './free-model-budget.mjs';
 
 // Rotation ACROSS distinct free providers and models, never across several
@@ -9,6 +10,8 @@ import {d1ModelBudget} from './free-model-budget.mjs';
 // route is tried; the final route is a local open-weight model on the runner,
 // which has no quota. If nothing is eligible the work is deferred, never paid.
 export const freeRoutes=Object.freeze([
+ {id:'cerebras-120b',provider:'cerebras',model:'gpt-oss-120b',tier:'large',location:'cloud'},
+ {id:'cerebras-qwen',provider:'cerebras',model:'qwen-3.8-27b',tier:'small',location:'cloud'},
  {id:'groq-120b',provider:'groq',model:'openai/gpt-oss-120b',tier:'large',location:'cloud'},
  {id:'groq-20b',provider:'groq',model:'openai/gpt-oss-20b',tier:'small',location:'cloud'},
  {id:'openrouter-free',provider:'openrouter-free',model:'openrouter/free',tier:'any',location:'cloud'},
@@ -16,8 +19,8 @@ export const freeRoutes=Object.freeze([
 ].map(Object.freeze));
 
 const preference=Object.freeze({
- large:Object.freeze(['groq-120b','groq-20b','openrouter-free','local-qwen-7b']),
- small:Object.freeze(['groq-20b','groq-120b','openrouter-free','local-qwen-7b']),
+ large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','openrouter-free','local-qwen-7b']),
+ small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','openrouter-free','local-qwen-7b']),
 });
 export const routeOrder=tier=>{
  if(!Object.hasOwn(preference,tier))throw Error('invalid_route_tier');
@@ -26,9 +29,9 @@ export const routeOrder=tier=>{
 
 // Error classes decide rotation. Anything not listed is a security, cost or
 // contract failure and stops the request instead of trying another route.
-const quotaErrors=/^(cloud_quota_denied|groq_quota_denied)$/u;
-const rateErrors=/^(cloud_rate_limited|groq_rate_limit)$/u;
-const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|local_model_unavailable|local_model_timeout)$/u;
+const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied)$/u;
+const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit)$/u;
+const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|local_model_unavailable|local_model_timeout)$/u;
 export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
 const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
 
@@ -70,6 +73,8 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    createGroqTransport({apiKey:keys.groq,model:route.model,admission,freePlanVerified:true,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='openrouter-free')return present(keys.openrouter)?
    createOpenRouterFreeTransport({apiKey:keys.openrouter,admission,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
+  if(route.provider==='cerebras')return present(keys.cerebras)?
+   createCerebrasTransport({apiKey:keys.cerebras,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='local')return local;
   return null;
  };

@@ -37,7 +37,7 @@ test('five agents map to roster roles with independent author, tester and approv
  assert.equal(assertIndependentAgents(),true);
  for(const agent of Object.values(freeAgents)){
   assert.ok(agent.route.length>=1);
-  assert.ok(agent.route.every(r=>['groq','openrouter-free','local'].includes(r.provider)),'free routes only');
+  assert.ok(agent.route.every(r=>['cerebras','groq','openrouter-free','local'].includes(r.provider)),'free routes only');
   assert.equal(agent.route.at(-1).provider,'local','local open-weight model is the last resort');
   assert.match(agent.system,/JSON/);
  }

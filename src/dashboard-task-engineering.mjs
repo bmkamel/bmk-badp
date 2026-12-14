@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createGroqTransport} from './groq-transport.mjs';
+import {createCerebrasTransport} from './cerebras-transport.mjs';
 import {d1AiBudget} from './d1-ai-budget.mjs';
 
 export const taskCardsAnchor="#engineering-history{list-style:none;padding:0;display:grid;gap:8px}#engineering-history li{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}#engineering-history a,#engineering-history small{margin-inline-end:8px}";
@@ -251,7 +252,7 @@ export function compactDashboardContext(kind,sources){
 // Single-file tasks whose answer is one media rule after an exact anchor. They
 // must never get the two-file prompt, which asks for a patch per file.
 export const singleMediaRuleKinds=Object.freeze(['dashboard-mobile-send-affordance','dashboard-mobile-task-links','dashboard-mobile-edit-send']);
-export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,record,fetcher=fetch}={}){
+export async function generateDashboardCandidate({kind,sources,opportunity,db,apiKey,groqApiKey,groqFreeVerified=false,cerebrasApiKey,record,fetcher=fetch}={}){
  const contract=dashboardTaskContract(kind);
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
  const context=Object.fromEntries(contract.files.map(path=>[path,sources[path]]));
@@ -261,6 +262,8 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
  const providers=[];
  try{
   const admission=d1AiBudget(db);
+  // Cerebras first when configured: its own daily ceiling keeps the free queue moving when the others are spent.
+  if(typeof cerebrasApiKey==='string'&&cerebrasApiKey.trim())providers.push(['cerebras',createCerebrasTransport({apiKey:cerebrasApiKey,model:'gpt-oss-120b',admission,onUsage:usageCallback,fetcher})]);
   if(typeof apiKey==='string'&&apiKey.trim())providers.push(['openrouter-free',createOpenRouterFreeTransport({apiKey,admission,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
   if(groqFreeVerified===true&&typeof groqApiKey==='string'&&groqApiKey.trim())providers.push(['groq',createGroqTransport({apiKey:groqApiKey,model:'openai/gpt-oss-20b',admission,freePlanVerified:true,publicSourceApproved:true,onUsage:usageCallback,fetcher})]);
  }catch{return {reason:'provider_unconfigured'};}
@@ -295,19 +298,19 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
    await record(provider,'accepted',usage);
    return {proposal,provider,result};
   }catch(error){
-   const quota=/^(?:cloud|groq)_quota_denied$/.test(error.message);
-   const safeCode=typeof error?.message==='string'?error.message.match(/^(?:cloud_[a-z_]+|groq_[a-z_]+|invalid_dashboard_[a-z_]+|dashboard_[a-z_]+|unsafe_dashboard_patch)$/)?.[0]:null;
+   const quota=/^(?:cloud|groq|cerebras)_quota_denied$/.test(error.message);
+   const safeCode=typeof error?.message==='string'?error.message.match(/^(?:cloud_[a-z_]+|groq_[a-z_]+|cerebras_[a-z_]+|invalid_dashboard_[a-z_]+|dashboard_[a-z_]+|unsafe_dashboard_patch)$/)?.[0]:null;
    reason=quota?'daily_quota':safeCode??'provider_or_validation_failure';
    previousFailure=reason;
    outcomes.push(reason);
    const auditOutcome=quota?'daily_quota':safeCode?.startsWith('invalid_dashboard_')||safeCode==='dashboard_acceptance_failed'?'invalid_proposal':'provider_or_validation_failure';
    await record(provider,auditOutcome,usage);
    // Transport/auth/quota failures cannot be repaired by prompting again; preserve the free request budget.
-   if(quota||safeCode?.startsWith('cloud_')||safeCode?.startsWith('groq_')||error.message==='possible_secret'||error.message==='invalid_messages')break;
+   if(quota||safeCode?.startsWith('cloud_')||safeCode?.startsWith('groq_')||safeCode?.startsWith('cerebras_')||error.message==='possible_secret'||error.message==='invalid_messages')break;
   }
  }
  }
- const rateLimit=outcomes.find(outcome=>outcome==='cloud_rate_limited'||outcome==='groq_rate_limit');
+ const rateLimit=outcomes.find(outcome=>outcome==='cloud_rate_limited'||outcome==='groq_rate_limit'||outcome==='cerebras_rate_limit');
  if(rateLimit)return {reason:rateLimit};
  if(outcomes.includes('daily_quota')){
   const diagnostic=[...outcomes].reverse().find(outcome=>outcome!=='daily_quota');

@@ -1,4 +1,5 @@
 import {runBatch} from './team-batch.mjs';
+import {runQualificationWork} from './qualification-work.mjs';
 import {departmentReview} from './department-review.mjs';
 import {reviewRequests,linkRequests} from './team-requests.mjs';
 import {verifyOpenKinds,inspectRoutine} from './office-triage.mjs';
@@ -103,6 +104,15 @@ if(stage==='assign'){
  summary('Generated view benchmarks verified at '+base+': '+goals.browserBaselines);
  goals.staffing=await departmentReview({query,base,read:show,activity,proposals});
  goals.teamChecks={checked:batch.length,failed:failed.map(item=>item.role_id)};
+ // Activate only qualified specialists for bounded research-gap exercises.
+ // Same-revision results are retained; neither a baseline nor a practice
+ // assignment changes the proposal decision or grants implementation access.
+ const qualifiedIds=(await query('SELECT role_id FROM agent_roles WHERE qualified=1')).map(r=>r.role_id);
+ const priorQualification=await query("SELECT json_extract(findings,'$.goals.qualificationWork.outcomes') AS outcomes FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.qualificationWork.outcomes')='array' ORDER BY started DESC LIMIT 50",base);
+ goals.qualificationWork=await runQualificationWork({base,proposals,activity,
+  qualified:admissions().filter(id=>qualifiedIds.includes(id)),
+  previous:priorQualification.flatMap(r=>JSON.parse(r.outcomes??'[]'))});
+ summary('Specialist exercises: '+goals.qualificationWork.outcomes.length+' checked; '+goals.qualificationWork.deferred.length+' deferred; independent qualification still required.');
  await persist(query,{proposals,sources,goals,base,run});
  if(failed.length||goals.staffing.outcomes.some(o=>!o.passed)){
   await outcome('blocked');

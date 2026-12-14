@@ -95,6 +95,11 @@ export function independentShadowRoutes(proposal){
  if(!used||!Object.hasOwn(modelFamily,used.id))return [];
  return freeRoutes.filter(r=>Object.hasOwn(modelFamily,r.id)&&r.provider!==used.provider&&modelFamily[r.id]!==modelFamily[used.id]).map(r=>r.id);
 }
+// Restrict the implementation stage only when a configured, independent
+// reviewer exists. Dynamic-family routes remain available to other roles.
+export function shadowImplementationRoutes(configured=[]){
+ return freeRoutes.filter(r=>configured.includes(r.id)&&independentShadowRoutes({stages:[{route:r.id,provider:r.provider,model:r.model}]}).some(id=>configured.includes(id))).map(r=>r.id);
+}
 export async function reviewProposal({proposal,evidence,infer,requireIndependent=false}={}){
  if(!evidence||evidence.base!==proposal?.base||evidence.proposalDigest!==sha256(JSON.stringify(proposal))||evidence.testDigest!==proposal.test.digest)throw Error('evidence_provenance_mismatch');
  if(evidence.accepted!==true)return Object.freeze({verdict:'reject',reasons:['independent verification failed'],modelReviewed:false,eligibleForPublication:false});

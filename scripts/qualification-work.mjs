@@ -1,6 +1,7 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {companyRoster} from '../src/company-roster.mjs';
+import {researchLaneForGap} from './research-shadow-intake.mjs';
 import {skillFor} from '../preview/team-skills.mjs';
 
 // A reviewed, fixed catalog of baseline exercises. Neither research nor a
@@ -8,7 +9,7 @@ import {skillFor} from '../preview/team-skills.mjs';
 const catalog=new Map([
  ['benchmark-version history',['frontend-engineer','browser-qa','chat-versions','Add compare and restore acceptance fixtures; edits alone do not prove restoration.']],
  ['benchmark-visual edits',['interaction-designer','unit-test-specialist','chat-versions','Extend the fixture beyond the existing bounded title edit.']],
- ['benchmark-security scan',['application-security','scope-reviewer','publication-gate','Qualify a per-release security evidence view, including unknown results.']],
+ ['benchmark-security scan',['application-security','scope-reviewer','task-workspace','Qualify a per-release security evidence view, including unknown results.']],
  ['benchmark-observability',['observability-engineer','integration-test-specialist','virtual-office','Trace a single request through assignment, QA and verified deployment.']],
  ['benchmark-mcp',['integration-engineer','application-security','agent-protocol','Qualify actual MCP capability and permission boundaries; the agent protocol alone is not MCP.']],
  ['benchmark-code-review',['implementation-lead','scope-reviewer','pull-request-gate','Qualify independent review of positive and negative candidate changes.']],
@@ -22,11 +23,23 @@ const catalog=new Map([
 ]);
 const roster=new Set(companyRoster.map(r=>r.id));
 export const qualificationWip=3;
-export function planQualificationWork({proposals=[],qualified=[],previous=[]}={}){
+export function planQualificationWork({proposals=[],qualified=[],previous=[],laneDiversity=false}={}){
  const available=new Set(qualified.filter(id=>roster.has(id)));
  const seen=new Map(previous.filter(p=>['baseline_passed','baseline_failed'].includes(p.state)).map(p=>[p.gap,p.state]));
  const occupied=new Set(),work=[],deferred=[];
- for(const p of [...proposals].sort((a,b)=>(a.priority??99)-(b.priority??99)||String(a.gap).localeCompare(String(b.gap)))){
+ const ordered=[...proposals].sort((a,b)=>(a.priority??99)-(b.priority??99)||String(a.gap).localeCompare(String(b.gap)));
+ // First supply one viable baseline to each distinct coding lane. Remaining
+ // qualification slots follow priority. Existing same-base evidence is reused.
+ if(laneDiversity){
+  const lanes=new Set(),first=[];
+  for(const p of ordered){
+   const lane=researchLaneForGap(p.gap),entry=catalog.get(p.gap);
+   if(!lane||lanes.has(lane)||seen.has(p.gap)||p.decision!=='qualification_required'||p.contract||!entry||!entry.slice(0,2).every(id=>available.has(id)))continue;
+   lanes.add(lane);first.push(p);
+  }
+  ordered.splice(0,ordered.length,...first,...ordered.filter(p=>!first.includes(p)));
+ }
+ for(const p of ordered){
   if(p.decision!=='qualification_required'||p.contract)continue;
   if(seen.has(p.gap)){deferred.push({gap:p.gap,reason:seen.get(p.gap)==='baseline_passed'?'independent_fixture_required':'baseline_repair_required'});continue;}
   const entry=catalog.get(p.gap);
@@ -47,9 +60,9 @@ async function executeSuite(suite){
  if(!Number.isSafeInteger(passed)||passed<1||!/^# fail 0$/m.test(stdout))throw Error('baseline_failed');
  return passed;
 }
-export async function runQualificationWork({proposals,qualified,previous,base,activity,execute=executeSuite}){
+export async function runQualificationWork({proposals,qualified,previous,base,activity,laneDiversity=false,execute=executeSuite}){
  if(!/^[a-f0-9]{40}$/.test(base)||typeof activity!=='function')throw Error('invalid_qualification_work');
- const plan=planQualificationWork({proposals,qualified,previous:(previous??[]).filter(p=>p.base===base)});
+ const plan=planQualificationWork({proposals,qualified,previous:(previous??[]).filter(p=>p.base===base),laneDiversity});
  const exercised=new Map();
  const outcomes=await Promise.all(plan.work.map(async item=>{
   let passed=0;

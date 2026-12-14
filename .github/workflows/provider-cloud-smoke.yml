@@ -1,5 +1,8 @@
 name: BADP Provider Cloud Smoke
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/openrouter-key-readiness.mjs']
   workflow_dispatch:
     inputs:
       provider:
@@ -7,6 +10,7 @@ on:
         options:
           - groq
           - openrouter
+          - openrouter-key-readiness
         required: true
       free_budget_confirmed:
         type: boolean
@@ -18,8 +22,21 @@ concurrency:
   group: badp-provider-cloud-smoke
   cancel-in-progress: false
 jobs:
+  key-readiness:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.provider == 'openrouter-key-readiness')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check OpenRouter authentication without inference
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY_2: ${{ secrets.OPENROUTER_API_KEY_2 }}
+        run: node scripts/openrouter-key-readiness.mjs
   smoke:
-    if: github.ref == 'refs/heads/main' && inputs.free_budget_confirmed && vars.BADP_PROVIDER_SMOKE_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.provider != 'openrouter-key-readiness' && inputs.free_budget_confirmed && vars.BADP_PROVIDER_SMOKE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:

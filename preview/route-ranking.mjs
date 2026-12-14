@@ -15,8 +15,9 @@ export function rankRoutes(routes,{history=[],budgets=[],caps={},kind,now=Math.f
   for(const row of rows){
    const weight=row.kind===kind?3:1;
    total+=weight;
-   if(row.outcome==='accepted')wins+=weight;
-   ms+=row.elapsed_ms;
+   if(row.outcome==='validated')wins+=weight;
+   else if(row.outcome==='accepted')wins+=row.kind?.startsWith('team:')?weight*.5:weight;
+   ms+=Number.isFinite(row.elapsed_ms)?Math.max(0,row.elapsed_ms):0;
    if(row.cost===0)known++;
   }
   const samples=Math.max(rows.length,1);

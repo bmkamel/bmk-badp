@@ -8,6 +8,7 @@ const L = (en, ar) => Object.freeze({en, ar});
 const authority = {
  decide: L('Decides: approve or hold a checked release candidate', 'يقرر: اعتماد المرشح المفحوص للإصدار أو إيقافه'),
  scope: L('Decides scope: what the next change is and how it is accepted', 'يقرر النطاق: ما التغيير التالي ومعيار قبوله'),
+ allocate: L('Allocates one implementer per path; cannot change scope', 'يوزّع منفّذاً واحداً لكل مسار؛ لا يغيّر النطاق'),
  plan: L('Plans and recommends; cannot change code', 'يخطط ويوصي؛ لا يغيّر الكود'),
  propose: L('Proposes changes for independent verification', 'يقترح تغييرات تخضع لتحقق مستقل'),
  proposeOnly: L('Proposes only: no trusted verifier for these paths yet', 'اقتراح فقط: لا يوجد محقق موثوق لهذه المسارات بعد'),
@@ -37,7 +38,7 @@ const rows = [
  ['integration-architect','plan',L('Contracts that touch interfaces','عقود تمس الواجهات البرمجية'),L('Interface and data-flow plan','خطة الواجهات وتدفق البيانات'),'integration-engineer'],
  ['data-architect','plan',L('Contracts that touch storage','عقود تمس التخزين'),L('Schema and isolation plan','خطة المخطط والعزل'),'data-engineer'],
  ['reliability-architect','plan',L('Failure reports and run evidence','تقارير الأعطال وأدلة التشغيل'),L('Retry and recovery plan','خطة إعادة المحاولة والتعافي'),'maintenance-engineer'],
- ['implementation-lead','scope',L('Contract plus architecture advice','العقد مع توصيات المعمارية'),L('One implementer per path, no overlap','منفّذ واحد لكل مسار دون تداخل'),'frontend-engineer'],
+ ['implementation-lead','allocate',L('Contract plus architecture advice','العقد مع توصيات المعمارية'),L('One implementer per path, no overlap','منفّذ واحد لكل مسار دون تداخل'),'frontend-engineer'],
  ['frontend-engineer','propose',L('Contract and locked test for preview/ or public/','العقد والاختبار المقفل لمسار preview/ أو public/'),L('UI patch that passes the locked test','تعديل واجهة يجتاز الاختبار المقفل'),'quality-lead'],
  ['backend-engineer','proposeOnly',L('Architecture plan for src/','خطة المعمارية لمسار src/'),L('Service change proposal','مقترح تغيير الخدمة'),'owner'],
  ['data-engineer','proposeOnly',L('Data architect plan','خطة مهندس البيانات المعماري'),L('Query and model change proposal','مقترح تغيير الاستعلام والنموذج'),'owner'],

@@ -58,6 +58,7 @@ function ownership(source, status, reason, paused, command) {
  if (status === 'paused') return ['you', L('Resume the task from the dashboard', 'استأنف المهمة من لوحة التحكم')];
  if (status === 'verified') return ['release-verifier', L('Shipped; confirm the deployed revision', 'تم الشحن؛ تأكد من النسخة المنشورة')];
  const why = text(reason, 80);
+ if(status==='blocked'&&/^(?:all_routes_unavailable:|local_generation_failed:)/.test(reason??''))return ['product-owner',L('Capacity or local generation failed; re-evaluate on an eligible director cycle','تعذر توفير السعة أو التوليد المحلي؛ إعادة التقييم في دورة المدير المؤهلة')];
  return ['maintenance-engineer', why === 'attempts_exhausted'
   ? L('Three attempts failed; rebase on current main and revalidate', 'فشلت ثلاث محاولات؛ أعد التأسيس على main الحالي وأعد التحقق')
   : L('Diagnose the block' + (why ? ': ' + why : ''), 'شخّص سبب التعثر' + (why ? ': ' + why : ''))];

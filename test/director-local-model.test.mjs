@@ -25,6 +25,9 @@ test('both admitted local model profiles use only loopback and preserve the exac
    assert.equal(req.model,cpuProfile(profile).alias);
    assert.equal(req.tools,undefined);
    assert.match(req.messages[1].content,/director_assignments/);
+   assert.deepEqual(JSON.parse(req.messages[1].content).files,{[path]:anchor});
+   assert.equal(req.max_tokens,192);
+   assert.ok(Buffer.byteLength(JSON.stringify(req.messages))<1200);
    return response(profile);
   }});
   assert.equal(calls,1);
@@ -62,5 +65,15 @@ test('auto selects only an admitted pinned profile and records its actual identi
  const workflow=readFileSync(new URL('../.github/workflows/director-assignments.yml',import.meta.url),'utf8');
  assert.match(workflow,/vars\.BADP_DIRECTOR_LOCAL_PROFILE \|\| 'auto'/);
  const shell=readFileSync(new URL('../scripts/open-weight-cpu-run.sh',import.meta.url),'utf8');
- assert.ok(shell.indexOf('qwen-coder-7b "$disk" "$memory"')<shell.indexOf('curl -fsSL'));
+ assert.match(shell,/if \[\[ "\$profile" == auto[^\n]+\n  profile=qwen-coder-1\.5b\nfi/);
+ assert.ok(shell.indexOf('config=$(node')<shell.indexOf('curl -fsSL'));
+});
+
+
+test('local inference timeout fails closed without manufacturing a candidate',async()=>{
+ const profile='qwen-coder-1.5b';
+ let calls=0;
+ await assert.rejects(proposeLocalDirector({plan:plan('auto'),run,attempt,profile,source,fetcher:async()=>{calls++;throw new DOMException('expired','TimeoutError');}}),/local_director_timeout/);
+ assert.equal(calls,1);
+ await assert.rejects(proposeLocalDirector({plan:plan('auto'),run,attempt,profile,source,fetcher:async()=>Response.json({model:cpuProfile(profile).alias,choices:[{finish_reason:'length',message:{content:fixture()}}]})}),/invalid_local_director_output/);
 });

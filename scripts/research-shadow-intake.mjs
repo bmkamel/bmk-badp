@@ -24,7 +24,8 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
  const roles=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
  if(!roles.every(id=>qualified.includes(id)))return null;
  const active=await statement("SELECT role_id FROM agent_roles WHERE qualified=1");
- if(!roles.every(id=>active.results.some(r=>r.role_id===id)))return null;
+ const liveQualified=qualified.filter(id=>active.results.some(r=>r.role_id===id));
+ if(!roles.every(id=>liveQualified.includes(id)))return null;
  // Consider only current-revision completed research, never a stale proposal.
  const rows=await statement("SELECT findings FROM research_cycles WHERE base_sha=? AND outcome IN ('research-only','assigned','implemented','deployed') ORDER BY started DESC LIMIT 20",base);
  const candidates=new Map();
@@ -36,9 +37,10 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
   const result=await statement(`INSERT INTO agent_activity(role_id,run_id,task,phase,state,route,summary)
    SELECT 'company-director',?,?,'plan','done',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
+   AND EXISTS(SELECT 1 FROM research_proposals WHERE gap=? AND base_sha=? AND decision='qualification_required')
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)
-   RETURNING id`,run,item.gap,'shadow-'+base,'shadow-'+base,item.gap);
-  if(result.results.length===1)return item;
+   RETURNING id`,run,item.gap,'shadow-'+base,item.gap,base,'shadow-'+base,item.gap);
+  if(result.results.length===1)return {...item,qualified:liveQualified};
  }
  return null;
 }

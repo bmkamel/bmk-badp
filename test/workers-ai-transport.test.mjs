@@ -30,6 +30,7 @@ test('busy, daily allocation and outages map to rotation classes; errors never c
  const call=(status,body='{}')=>createWorkersAiTransport({apiToken:token,admission:open,fetcher:async()=>new Response(body,{status})})({messages});
  const cases=[[429,'{"errors":[{"code":3040,"message":"Capacity temporarily exceeded"}]}','workers_ai_rate_limit'],
   [429,'{"errors":[{"code":4006,"message":"you have used up your daily free allocation of 10,000 neurons"}]}','workers_ai_quota_denied'],
+  [403,'{"errors":[{"code":4006,"message":"daily free allocation"}]}','workers_ai_quota_denied'],
   [401,'{}','workers_ai_not_authorized'],[503,'{}','workers_ai_unavailable']];
  for(const [status,body,code] of cases){
   const error=await call(status,body).then(()=>null,e=>e);
@@ -38,7 +39,9 @@ test('busy, daily allocation and outages map to rotation classes; errors never c
  assert.equal(classifyRouteError('workers_ai_quota_denied'),'quota');
  assert.equal(classifyRouteError('workers_ai_rate_limit'),'rate');
  assert.equal(classifyRouteError('workers_ai_unavailable'),'outage');
- assert.equal(classifyRouteError('workers_ai_not_authorized'),'fatal');
+ assert.equal(classifyRouteError('workers_ai_not_authorized'),'quota');
+ assert.equal(classifyRouteError('invalid_workers_ai_response'),'outage');
+ assert.equal(classifyRouteError('possible_secret'),'fatal','security failures still stop');
  const denied=createWorkersAiTransport({apiToken:token,admission:{reserve:async()=>({allowed:false})},fetcher:async()=>assert.fail('no request without admission')});
  await assert.rejects(denied({messages}),/workers_ai_quota_denied/);
  const leak=createWorkersAiTransport({apiToken:token,admission:open,fetcher:async()=>assert.fail('secrets never leave')});
@@ -66,4 +69,12 @@ test('Workers AI takes over when Cerebras and Groq are exhausted, before OpenRou
  const reply=await infer({agent:{id:'planner',tier:'small'},messages});
  assert.equal(reply.route,'workers-ai-gemma');
  assert.ok(!calls.includes('other'),'OpenRouter is not reached while Workers AI answers');
+});
+
+test('a rejected Workers AI token falls through to the next free route instead of stopping the run',async()=>{
+ const db={prepare:()=>({bind:()=>({run:async()=>({meta:{changes:1}})})})};
+ const fetcher=async url=>url.includes('cloudflare')?new Response('{}',{status:403}):ok('{"ok":true}');
+ const {infer}=createRotatingInfer({db,keys:{workersAi:token},localPort:18739,fetcher});
+ const reply=await infer({agent:{id:'planner',tier:'small'},messages});
+ assert.equal(reply.route,'local-qwen-7b');
 });

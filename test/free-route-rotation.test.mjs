@@ -20,7 +20,8 @@ test('routes are free providers only and end at the local open-weight model',()=
  assert.equal(classifyRouteError('cerebras_rate_limit'),'rate');
  assert.equal(classifyRouteError('cerebras_quota_denied'),'quota');
  assert.equal(classifyRouteError('cerebras_unavailable'),'outage');
- assert.equal(classifyRouteError('cerebras_not_authorized'),'fatal');
+ assert.equal(classifyRouteError('cerebras_not_authorized'),'quota','a rejected key rests the route and rotation moves on');
+ assert.equal(classifyRouteError('invalid_cerebras_response'),'outage');
  assert.throws(()=>routeOrder('premium'),/invalid_route_tier/);
  assert.equal(classifyRouteError('groq_rate_limit'),'rate');
  assert.equal(classifyRouteError('cloud_quota_denied'),'quota');

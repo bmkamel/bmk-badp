@@ -36,7 +36,7 @@ export function qualify(o,ui){
    {path:file,find:c.anchor,replace:c.anchor+'\n'+rule}
   ]}))[path];}catch{return null;}
  };
- const expected=c.selector+' { min-height: 44px; }';
+ const expected=c.id==='evidence-links'?'#engineering-inspection a, #engineering-discovery a, #history article a { display: inline-flex; align-items: center; min-height: 44px; }':c.selector+' { min-height: 44px; }';
  const good=attempt(expected);
  const checks={
   positive:!!good&&good===ui.replace(c.anchor,c.anchor+'\n'+expected),

@@ -41,6 +41,11 @@ export async function officeRoute(request, env, headers) {
    WHERE i.owner=? ORDER BY t.updated_at DESC LIMIT 200`,owner),
   first("SELECT run_id,json_extract(findings,'$.goals.staffing') report FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.staffing')='object' ORDER BY started DESC LIMIT 1",env.SOURCE_SHA??''),
  ]);
- return reply({...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
+ const checks=new Map();
+ for(const a of activity){
+  if(a.route!=='checks-'+env.SOURCE_SHA||checks.has(a.role_id))continue;
+  checks.set(a.role_id,{role:a.role_id,suite:a.task,state:a.state,summary:a.summary,link:runLink(a.run_id)});
+ }
+ return reply({checks:[...checks.values()],...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
   intake:intake.map(i=>({...i,request:requests.find(t=>t.intake_id===i.id)})), tasks:reconcileAttempts([...direct,...tasks],proof), budget, caps: freeModelCaps()}),staffing:staffing?{...JSON.parse(staffing.report),link:runLink(staffing.run_id)}:null,cycles:cycles.map(c=>({...c,link:runLink(c.run_id)})),proposals:proposals.map(p=>({...p,link:runLink(p.run_id)}))});
 }

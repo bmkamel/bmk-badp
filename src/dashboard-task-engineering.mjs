@@ -405,3 +405,9 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
  }
  return {reason,attempts,blocker};
 }
+
+export function verifiedDashboardKinds(read){
+ const sources={};
+ for(const contract of Object.values(contracts))for(const path of contract.files)sources[path]??=read(path);
+ return Object.keys(contracts).filter(kind=>verifyDashboardCandidate(kind,sources));
+}

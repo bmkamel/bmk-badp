@@ -44,3 +44,34 @@ The current repository roster contains 41 roles across ten departments. The read
 ## Company director approval
 
 For the admitted mobile dashboard contracts, independent QA must pass before the pinned gpt-oss 20B director reviews the exact candidate. The director can stop the pipeline. On approval, a same-run artifact binds the decision to the task, candidate digest, base revision, and model checkpoint. The existing native publisher then revalidates that approval and still checks owner pause, the exact candidate, exact PR CI, the publication lease, and live Cloudflare revision. The model never receives publishing credentials or expands the eligible scope. A refusal, missing proof, stale approval, invalid output, or unsuitable runner blocks publishing rather than silently falling back.
+
+
+## Roster restructure (2026-12-15)
+
+Owner direction: keep only essential employees, redefine roles/tasks, raise
+skills to maximum, expand who may approve/merge/publish, and let the HR
+manager hire only on demonstrated necessary need. Implemented in
+`src/roster-restructure.mjs` as an overlay on the 44-role registry (IDs and
+history preserved for DB compatibility):
+
+- **16 essential active roles**: company-director (GM), staffing-scout (HR
+  manager), public-researcher, product-owner, solution-architect,
+  unit-test-specialist, frontend/backend/maintenance engineers, quality-lead,
+  scope-reviewer, application-security, implementation-lead, skills-assessor,
+  release-verifier, release-observer. Each has a redefined mission, tasks,
+  inputs/outputs, authority limits, and skills pinned at max level (5) with
+  re-qualification evidence required before assignment.
+- **28 retired-merged roles** map into an essential owner (e.g. browser-qa →
+  quality-lead, capacity-planner → staffing-scout); they receive no new
+  assignments. The office shows only the active roster
+  (`activeOfficeRoster`).
+- **Approval quorum**: 6 authorized approvers (director, solution-architect,
+  quality-lead, scope-reviewer, application-security, implementation-lead);
+  any 2 distinct approvals pass. **Publisher pool**: 4 roles (director,
+  quality-lead, release-verifier, release-observer); any 1 may publish after
+  quorum. Independence is preserved: implementer and test author can never
+  approve or publish their own candidate.
+- **HR manager hiring**: hires one instance only when evidence crosses a
+  threshold (queue depth ≥ 8, longest blocked ≥ 120 min, or throughput
+  < 1/hour), bounded by max headcount 20, retiring instances idle ≥ 72h.
+  Every decision returns its evidence for logging.

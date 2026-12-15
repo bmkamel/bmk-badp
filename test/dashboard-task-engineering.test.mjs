@@ -332,3 +332,23 @@ test('upstream 429 with an exhausted alternate stays a temporary rate limit',asy
  assert.deepEqual(calls,['openrouter.ai']);
  assert.deepEqual(core(result),{reason:'cloud_rate_limited'});
 });
+
+
+test('quota transparency dispatches an exact reviewed transform without model capacity and preserves visible status',async()=>{
+ const kind='dashboard-quota-transparency';
+ const files=Object.fromEntries(dashboardTaskContract(kind).files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+ if(verifyDashboardCandidate(kind,files)){
+  assert.equal(deterministicDashboardCandidate(kind,files),null);
+  return;
+ }
+ const result=await generateDashboardCandidate({kind,sources:files,record:()=>assert.fail('no model usage'),fetcher:async()=>assert.fail('no model request')});
+ assert.equal(result.provider,'BADP-reviewed-transform');
+ assert.ok(verifyDashboardCandidate(kind,result.result));
+ const ui=result.result['preview/chat-page.mjs'];
+ const at=ui.indexOf('if(dailyProviderUsage) status.append(');
+ assert.ok(at>ui.indexOf('status.textContent=(inspection'));
+ assert.ok(at<ui.indexOf("$('engineering-switch').textContent"));
+ assert.equal(deterministicDashboardCandidate(kind,result.result),null);
+ const drift={...files,'preview/chat-page.mjs':'different source'};
+ assert.equal((await generateDashboardCandidate({kind,sources:drift,record:()=>assert.fail('no model usage')})).reason,'invalid_dashboard_context');
+});

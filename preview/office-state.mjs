@@ -65,6 +65,7 @@ function ownership(source, status, reason, paused, command) {
  if (status === 'queued') return ['implementation-lead', L('Picked up by the next scheduled queue run', 'يلتقطها تشغيل القائمة المجدول التالي')];
  if (status === 'running') return ['frontend-engineer', L('Implementation in progress in the linked run', 'التنفيذ جارٍ في التشغيل المرتبط')];
  if (status === 'paused') return ['you', L('Resume the task from the dashboard', 'استأنف المهمة من لوحة التحكم')];
+ if (status === 'verify_release') return ['release-verifier', L('Confirm the deployment receipt matches the merged revision','تحقّق أن إيصال النشر يطابق التعديل المدمج')];
  if (status === 'verified') return ['release-verifier', L('Shipped; confirm the deployed revision', 'تم الشحن؛ تأكد من النسخة المنشورة')];
  const why = text(reason, 80);
  if(status==='blocked'&&/^(?:all_routes_unavailable:|local_generation_failed:)/.test(reason??''))return ['product-owner',L('Capacity or local generation failed; re-evaluate on an eligible director cycle','تعذر توفير السعة أو التوليد المحلي؛ إعادة التقييم في دورة المدير المؤهلة')];

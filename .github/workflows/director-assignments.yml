@@ -7,9 +7,11 @@ name: BADP Director Assignments
 # after each of its own verified releases (the release job dispatches the next run).
 on:
   schedule:
-    # Safety net every 30 minutes: GitHub may delay or drop scheduled runs. Every
-    # run checks the hourly release cap; read-only research continues at the cap.
-    - cron: '11,41 * * * *'
+    # Every 10 minutes for continuous development; GitHub may delay or drop
+    # scheduled runs, so the watchdog re-ignites gaps. Each run still checks the
+    # hourly release cap and the quota governor; read-only research continues at
+    # the cap, so the tighter cadence never overspends the free quotas.
+    - cron: '*/10 * * * *'
   workflow_run:
     workflows: ['BADP Preview Deploy']
     types: [completed]
@@ -108,6 +110,11 @@ jobs:
     if: needs.assign.outputs.local_profile != ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    # Best-effort: the local open-weight model runs on CPU and can crash or time
+    # out. Its failure must not fail the whole cycle — the implement job detects
+    # a missing proposal and degrades to a graceful block, and the watchdog and
+    # cron keep the loop moving. So this job never fails the run.
+    continue-on-error: true
     permissions:
       contents: read
     steps:
@@ -125,7 +132,8 @@ jobs:
       - env:
           LOCAL_PROFILE: ${{ needs.assign.outputs.local_profile }}
         run: bash scripts/open-weight-cpu-run.sh "$LOCAL_PROFILE" --director-local-proposal
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: local-proposal-${{ github.run_id }}
           path: ${{ runner.temp }}/director-local-proposal.json

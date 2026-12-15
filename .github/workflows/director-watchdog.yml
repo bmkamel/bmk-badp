@@ -1,0 +1,41 @@
+name: BADP Director Watchdog
+# Keeps the autonomous director loop continuous. The loop normally re-ignites
+# itself (each verified release dispatches the next cycle) with a 30-minute
+# safety-net cron. Both can break: a run can fail, GitHub can drop a scheduled
+# run, or a cycle can exit early. This watchdog runs more often, reads the
+# loop's recent signals, and relaunches it only when it has genuinely stalled
+# or failed — never inside a cooldown, so free quota is never burned by churn.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Evaluate and report the decision without dispatching'
+        type: boolean
+        default: false
+concurrency:
+  group: badp-director-watchdog
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  watch:
+    # Role: reliability-engineer. Only reads loop signals and relaunches the
+    # existing director workflow; it assigns no work and writes no code.
+    if: github.repository == 'bmkamel/bmk-badp' && vars.BADP_ENGINEERING_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BADP_ENGINEERING_PAUSED: ${{ vars.BADP_ENGINEERING_PAUSED }}
+        run: node scripts/director-watchdog.mjs ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true && '--dry-run' || '' }}

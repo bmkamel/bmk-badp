@@ -10,6 +10,7 @@ export function rankRoutes(routes,{history=[],budgets=[],caps={},kind,now=Math.f
   const cap=caps[provider]??8;
   if(used>=cap||rows.some(r=>r.cost>0||
     (r.outcome==='daily_quota'&&Math.floor(r.recorded/86400)===today)||
+    (r.outcome==='auth_rejected'&&Math.floor(r.recorded/86400)===today)||
     (r.outcome==='rate_limited'&&r.recorded>now-900)))continue;
   let wins=1,total=2,ms=0,known=0;
   for(const row of rows){

@@ -69,3 +69,50 @@ test('custom domain derives its own OAuth callback; unknown origins fail closed'
     sqlite.close();
   }
 });
+
+
+test('callback without state is a controlled 403 on both origins, even unconfigured', async () => {
+  for (const o of ['https://badp.bmknexus.com', origin]) {
+    for (const path of ['/auth/github/callback?code=invalid', '/auth/callback?code=invalid', '/auth/github/callback']) {
+      const response = await authRoute(new Request(o + path), {});
+      assert.equal(response.status, 403, o + path);
+      assert.match(await response.text(), /invalid_oauth_transaction/);
+    }
+  }
+});
+
+test('CLIENT_ID/CLIENT_SECRET aliases work; redirect_uri stays /auth/github/callback', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    for (const sql of schema) sqlite.exec(sql);
+    const env = {
+      CLIENT_ID: 'test', CLIENT_SECRET: 'test',
+      SESSION_SECRET: 'test-session-secret-at-least-32-bytes!',
+      GITHUB_ALLOWED_ID: 123,
+      AUTH_ORIGIN: 'https://badp.bmknexus.com',
+      AUTH_DB: {prepare(sql) { return {bind(...args) { return {
+        run: async () => sqlite.prepare(sql).run(...args),
+        first: async () => sqlite.prepare(sql).get(...args) ?? null,
+      }; }}; }},
+    };
+    const start = await authRoute(new Request('https://badp.bmknexus.com/auth/github'), env);
+    assert.equal(start.status, 303);
+    const authorize = new URL(start.headers.get('Location'));
+    assert.equal(authorize.searchParams.get('redirect_uri'),
+      'https://badp.bmknexus.com/auth/github/callback');
+    const state = authorize.searchParams.get('state');
+    const cookie = start.headers.get('Set-Cookie').split(';')[0];
+    const provider = async url => url.endsWith('/user')
+      ? Response.json({id: 123})
+      : Response.json({access_token: 'example'});
+    // Alias callback path completes the same transaction; exchange still
+    // sends the canonical redirect_uri GitHub was given at authorize time.
+    const callback = await authRoute(new Request(
+      'https://badp.bmknexus.com/auth/callback?code=test&state=' + state,
+      {headers: {Cookie: cookie}}), env, provider);
+    assert.equal(callback.status, 303);
+    assert.equal(callback.headers.get('Location'), '/dashboard');
+  } finally {
+    sqlite.close();
+  }
+});

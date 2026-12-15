@@ -189,3 +189,37 @@ secret exists. One key per provider, never rotated to evade limits.
 Mistral's free API, Hugging Face free credits and GitHub Models no longer
 exist as free routes.
 
+
+## No-idle work supply
+
+A lane must never exit empty while the team is unpaused. Supply is layered:
+
+1. **Current-revision research** — proposals with a passed baseline on the
+   running base, as before.
+2. **Ancestor rebase** — research and baselines recorded on a recent ancestor
+   revision (7 days) stay eligible after a merge when neither the contract's
+   target files nor its baseline suite changed since that revision. The
+   propose job proves ancestry with git and passes the real diff; a changed
+   target, a non-ancestor, or a shallow checkout skips the stale contract.
+   Finished gaps are blocked globally, so rebasing never redoes done work.
+3. **Maintenance fallback** — a lane with no eligible research gap claims the
+   next unclaimed theme from a fixed trusted catalog (empty/error/loading
+   states, keyboard focus, reduced motion, bilingual labels, status
+   evidence, responsive layout) for its own file. Each lane+theme is
+   single-use per round (12 lanes x 8 themes before a new round), under the
+   same pause, attempt-cap, cooldown, locked-test and independent-review
+   gates. Unlaned callers keep research-only semantics.
+4. **Baseline auto-refresh** — same-base passed baselines carry forward into
+   every director cycle's outcomes (eligibility no longer vanishes on the
+   second cycle), and ancestor baselines re-run their suite keyed to the
+   current base instead of being forgotten.
+
+Scheduling needs no enable variables: the director runs every 10 minutes,
+research lanes chain after each successful director run on the same SHA and
+also fire on their own `17,47` hourly cron; only
+`BADP_ENGINEERING_PAUSED=true` stops them. That cadence is bounded by
+Actions minutes, not by supply: a full 12-lane wave costs roughly
+12 lanes x 6 jobs, so even at ~2 billed minutes per job a wave is ~144
+minutes and the 2,000 included private-repo minutes last about two weeks
+of twice-daily waves — far less at the chained 10-minute cadence if every
+lane does full work. When minutes run out, work defers; it does not bill.

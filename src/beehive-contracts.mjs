@@ -88,3 +88,55 @@ export function generateBeehiveContracts({proposals,availablePaths,limit=12}={})
  }
  return Object.freeze([...distinct,...rest].slice(0,limit));
 }
+
+// No-idle maintenance supply: when no research gap is eligible, a lane still
+// has bounded, meaningful work on its own file. Themes are a fixed trusted
+// catalog (never research/model text); each lane+theme is claimable once per
+// round, so dedup is structural and the backlog is 12 lanes x 8 themes
+// before a new round opens. Same low-risk, test-first, read-only bounds as
+// generated research contracts.
+export const maintenanceThemes=Object.freeze({
+ 'empty-state':'an explicit empty/unverified state when its data is missing',
+ 'error-state':'an explicit, recoverable error state instead of a silent blank',
+ 'loading-state':'an explicit loading state that never claims completion early',
+ 'keyboard-focus':'visible keyboard focus and a logical tab order for its controls',
+ 'reduced-motion':'respect for prefers-reduced-motion in any animation it renders',
+ 'bilingual-labels':'complete Arabic and English labels for its user-visible text',
+ 'status-evidence':'a clear distinction between recorded evidence and unverified claims',
+ 'responsive-layout':'a usable narrow-screen layout without horizontal overflow',
+});
+export function maintenanceContractForLane(lane,theme,round=1){
+ if(!Object.hasOwn(beehiveLanes,lane)||!Object.hasOwn(maintenanceThemes,theme)||
+  !Number.isInteger(round)||round<1||round>99)return null;
+ const gap='maintenance-'+lane+'-'+theme+(round>1?'-r'+round:'');
+ const allowedPaths=beehiveLanes[lane].filter(isImplementationPath);
+ if(!allowedPaths.length)return null;
+ const contract=validateTestFirstContract({
+  id:'research-'+gap,
+  title:'Maintenance: '+theme.replaceAll('-',' ')+' in '+lane,
+  objective:'Make one small, read-only, observable improvement in '+allowedPaths[0]+
+   ' providing '+maintenanceThemes[theme]+
+   '. No new authority, mutation, network call or permission is added.',
+  allowedPaths,
+  acceptance:[
+   'The '+theme.replaceAll('-',' ')+' improvement is observable in '+allowedPaths[0]+' without changing existing behaviour for current data.',
+   'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
+   'Arabic and English labels are present for any new user-visible text.',
+  ],
+  risk:'low',
+ });
+ const {testPath,...planFields}=contract;
+ return Object.freeze({gap,lane,theme,round,plan:Object.freeze({...planFields,searchTerms:Object.freeze(['export','function','const'])})});
+}
+// Deterministic reconstruction from the gap alone, so finish/handoff/publish
+// stages rebuild the exact contract a lane claimed.
+export function maintenanceContractForGap(gap){
+ if(typeof gap!=='string')return null;
+ for(const lane of beehiveLaneNames)for(const theme of Object.keys(maintenanceThemes)){
+  const prefix='maintenance-'+lane+'-'+theme;
+  if(gap===prefix)return maintenanceContractForLane(lane,theme,1);
+  const match=gap.startsWith(prefix+'-r')?gap.slice(prefix.length+2):null;
+  if(match&&/^\d+$/.test(match))return maintenanceContractForLane(lane,theme,Number(match));
+ }
+ return null;
+}

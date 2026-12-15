@@ -21,6 +21,7 @@ test('routes are free providers only and end at the local open-weight model',()=
  assert.equal(classifyRouteError('cerebras_quota_denied'),'quota');
  assert.equal(classifyRouteError('cerebras_unavailable'),'outage');
  assert.equal(classifyRouteError('cerebras_not_authorized'),'quota','a rejected key rests the route and rotation moves on');
+ assert.equal(classifyRouteError('cloud_auth_rejected'),'auth','an invalid OpenRouter key should disable only that route for today');
  assert.equal(classifyRouteError('invalid_cerebras_response'),'outage');
  assert.throws(()=>routeOrder('premium'),/invalid_route_tier/);
  assert.equal(classifyRouteError('groq_rate_limit'),'rate');
@@ -65,6 +66,34 @@ test('a quota denial blocks that route until the next UTC day; other models keep
   assert.equal(r.status()['groq-120b'],'cooling');
   clock=Date.parse('2026-12-15T00:00:01Z');
   assert.equal(r.status()['groq-120b'],'ready','quota block lifts at the UTC day boundary');
+ }finally{sql.close();}
+});
+
+test('OpenRouter credential rejection is recorded distinctly and falls over to another approved free provider',async()=>{
+ const {sql,db}=memoryDb();
+ let clock=Date.parse('2026-12-14T10:00:00Z');
+ const seen=[],records=[];
+ const fetcher=async(url)=>{
+  seen.push(new URL(url).host);
+  if(url.includes('openrouter'))return new Response('{}',{status:401});
+  return ok('{"from":"groq"}');
+ };
+ const feedback={
+  order:async routes=>[...routes].sort((a,b)=>({"openrouter-free":0,"groq-120b":1}[a.id]??2)-({"openrouter-free":0,"groq-120b":1}[b.id]??2)),
+  record:async(...entry)=>records.push(entry),
+ };
+ try{
+  const r=createRotatingInfer({db,keys:{openrouter:'or-fixture',groq:'gsk-fixture'},groqFreeVerified:true,fetcher,now:()=>clock,feedback});
+  const answer=await r.infer({agent,messages:msgs});
+  assert.equal(answer.route,'groq-120b');
+  assert.deepEqual(seen,['openrouter.ai','api.groq.com']);
+  assert.equal(r.status()['openrouter-free'],'cooling');
+  assert.ok(records.some(([route,,outcome])=>route==='openrouter-free'&&outcome==='auth_rejected'));
+  const second=await r.infer({agent,messages:msgs});
+  assert.equal(second.route,'groq-120b');
+  assert.deepEqual(seen,['openrouter.ai','api.groq.com','api.groq.com'],'do not spend another OpenRouter reservation on the same rejected key that day');
+  clock=Date.parse('2026-12-15T00:00:01Z');
+  assert.equal(r.status()['openrouter-free'],'ready','recheck only after daily boundary, when an operator may have rotated its secret');
  }finally{sql.close();}
 });
 

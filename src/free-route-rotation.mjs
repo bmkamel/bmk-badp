@@ -35,6 +35,7 @@ export const routeOrder=tier=>{
 // A rejected key on Cerebras or Workers AI (401/403) rests that route until the
 // next UTC day, like a spent quota, so the remaining free routes still answer.
 const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|cerebras_not_authorized|workers_ai_not_authorized)$/u;
+const authErrors=/^cloud_auth_rejected$/u;
 const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit)$/u;
 const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|local_model_unavailable|local_model_timeout)$/u;
 export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
@@ -42,6 +43,7 @@ const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
 
 export function classifyRouteError(message){
  if(quotaErrors.test(message))return 'quota';
+ if(authErrors.test(message))return 'auth';
  if(rateErrors.test(message))return 'rate';
  if(outageErrors.test(message))return 'outage';
  return 'fatal';
@@ -124,10 +126,10 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    }catch(error){
     const kind=classifyRouteError(error.message);
     onAttempt?.({agent:agent.id,route:route.id,outcome:kind,error:error.message});
-    await feedback?.record(route.id,agent.id,kind==='rate'?'rate_limited':kind==='quota'?'daily_quota':kind,now()-start,holder.usage?.cost);
+    await feedback?.record(route.id,agent.id,kind==='rate'?'rate_limited':kind==='quota'?'daily_quota':kind==='auth'?'auth_rejected':kind,now()-start,holder.usage?.cost);
     if(kind==='fatal')throw error;
     const t=now();
-    blockedUntil.set(route.id,kind==='quota'?nextUtcDay(t):t+(kind==='rate'?cooldowns.rateMs:cooldowns.outageMs));
+    blockedUntil.set(route.id,kind==='quota'||kind==='auth'?nextUtcDay(t):t+(kind==='rate'?cooldowns.rateMs:cooldowns.outageMs));
     last=error;
    }
   }

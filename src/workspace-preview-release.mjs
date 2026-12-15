@@ -45,7 +45,7 @@ export const reviewerRoutes=Object.freeze([
 ]);
 // The family each implementation route uses; openrouter-free picks among free
 // models, so its family is unknown and every family is treated as shared.
-const implementerFamilies=Object.freeze({cerebras:['gpt-oss'],groq:['gpt-oss'],'workers-ai':['gemma'],'openrouter-free':['*']});
+const implementerFamilies=Object.freeze({cerebras:['gpt-oss'],groq:['gpt-oss'],'workers-ai':['gemma'],'openrouter-free':['*'],'BADP-reviewed-transform':[]});
 // Fits every reviewer transport's request limit (Groq: 16,000 bytes) with the
 // prompt, excerpts and JSON escaping.
 export const reviewerPatchLimit=5000;
@@ -55,7 +55,8 @@ export const badpEngineeringBot='bmk-badp-engineering[bot]';
 // model implementer.
 export function implementerOf({author,branch,body}={}){
  if(typeof branch==='string'&&branch.startsWith('badp/engineering-')){
-  const route=author===badpEngineeringBot&&typeof body==='string'?/^- Implementation: [a-z-]+ via free route ([a-z-]+);/mu.exec(body)?.[1]:undefined;
+  const match=author===badpEngineeringBot&&typeof body==='string'?/^- Implementation: [a-z-]+ via free route ([a-z-]+);|^- Implementation: [a-z-]+ via reviewed deterministic transform (BADP-reviewed-transform);/mu.exec(body):undefined;
+  const route=match?.[1]??match?.[2];
   if(!route||!Object.hasOwn(implementerFamilies,route))throw Error('workspace_preview_implementer_unknown');
   return route;
  }

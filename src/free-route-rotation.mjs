@@ -3,6 +3,7 @@ import {createGroqTransport} from './groq-transport.mjs';
 import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createCerebrasTransport} from './cerebras-transport.mjs';
 import {createWorkersAiTransport} from './workers-ai-transport.mjs';
+import {createSambaNovaTransport} from './sambanova-transport.mjs';
 import {d1ModelBudget} from './free-model-budget.mjs';
 
 // Rotation ACROSS distinct free providers and models, never across several
@@ -17,13 +18,14 @@ export const freeRoutes=Object.freeze([
  {id:'groq-120b',provider:'groq',model:'openai/gpt-oss-120b',tier:'large',location:'cloud'},
  {id:'groq-20b',provider:'groq',model:'openai/gpt-oss-20b',tier:'small',location:'cloud'},
  {id:'workers-ai-gemma',provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',tier:'any',location:'cloud'},
+ {id:'sambanova-120b',provider:'sambanova',model:'gpt-oss-120b',tier:'large',location:'cloud'},
  {id:'openrouter-free',provider:'openrouter-free',model:'openrouter/free',tier:'any',location:'cloud'},
  {id:'local-qwen-7b',provider:'local',model:'qwen-coder-7b-pinned',tier:'any',location:'runner'},
 ].map(Object.freeze));
 
 const preference=Object.freeze({
- large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','openrouter-free','local-qwen-7b']),
- small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','openrouter-free','local-qwen-7b']),
+ large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']),
+ small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']),
 });
 export const routeOrder=tier=>{
  if(!Object.hasOwn(preference,tier))throw Error('invalid_route_tier');
@@ -34,10 +36,10 @@ export const routeOrder=tier=>{
 // contract failure and stops the request instead of trying another route.
 // A rejected key on Cerebras or Workers AI (401/403) rests that route until the
 // next UTC day, like a spent quota, so the remaining free routes still answer.
-const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|cerebras_not_authorized|workers_ai_not_authorized)$/u;
+const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|sambanova_quota_denied|cerebras_not_authorized|workers_ai_not_authorized|sambanova_not_authorized)$/u;
 const authErrors=/^cloud_auth_rejected$/u;
-const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit)$/u;
-const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|local_model_unavailable|local_model_timeout)$/u;
+const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit|sambanova_rate_limit)$/u;
+const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|sambanova_unavailable|invalid_sambanova_response|sambanova_response_limit|local_model_unavailable|local_model_timeout)$/u;
 export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
 const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
 
@@ -82,6 +84,8 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    createOpenRouterFreeTransport({apiKey:keys.openrouter,admission,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='cerebras')return present(keys.cerebras)?
    createCerebrasTransport({apiKey:keys.cerebras,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
+  if(route.provider==='sambanova')return present(keys.sambanova)?
+   createSambaNovaTransport({apiKey:keys.sambanova,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='workers-ai')return present(keys.workersAi)?
    createWorkersAiTransport({apiToken:keys.workersAi,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='local')return local;
@@ -168,3 +172,4 @@ export function teamFeedback(statement,run){
   }
  };
 }
+

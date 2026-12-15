@@ -62,7 +62,7 @@ async function d1Infer(){
  const db={prepare:sql=>({bind:(...params)=>({run:()=>statement(sql,...params)})})};
  const usage=[];
  const infer=createFreeAgentInfer({db,feedback:teamFeedback(statement,process.env.GITHUB_RUN_ID),groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
-  openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
+  openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,sambanovaApiKey:process.env.SAMBANOVA_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
   localPort:process.env.BADP_LOCAL_MODEL_PORT?Number(process.env.BADP_LOCAL_MODEL_PORT):null,
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
@@ -86,6 +86,7 @@ if(mode==='propose'){
  try{
   const configured=freeRoutes.filter(r=>({
    cerebras:Boolean(process.env.CEREBRAS_API_KEY?.trim()),
+   sambanova:Boolean(process.env.SAMBANOVA_API_KEY?.trim()),
    groq:Boolean(process.env.GROQ_API_KEY?.trim())&&groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
    'workers-ai':Boolean(process.env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim()),
    'openrouter-free':Boolean(process.env.OPENROUTER_API_KEY?.trim()),
@@ -115,7 +116,7 @@ if(mode==='propose'){
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
  }
 }else if(mode==='preflight'){
- assert.ok(!process.env.CF_TOKEN&&!process.env.GH_TOKEN&&!process.env.GROQ_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN,'preflight must have no credentials');
+ assert.ok(!process.env.CF_TOKEN&&!process.env.GH_TOKEN&&!process.env.GROQ_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.SAMBANOVA_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN,'preflight must have no credentials');
  const draft=load(inputs[0]);
  if(draft.status!=='prepared')save({status:'stopped',reason:'no_prepared_test'});
  else{
@@ -137,6 +138,7 @@ if(mode==='propose'){
   }else{
    const configured=freeRoutes.filter(r=>({
     cerebras:Boolean(process.env.CEREBRAS_API_KEY?.trim()),
+   sambanova:Boolean(process.env.SAMBANOVA_API_KEY?.trim()),
     groq:Boolean(process.env.GROQ_API_KEY?.trim())&&groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
     'workers-ai':Boolean(process.env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim()),
     'openrouter-free':Boolean(process.env.OPENROUTER_API_KEY?.trim())
@@ -185,7 +187,7 @@ if(mode==='propose'){
  save({status:'qualified',summary:activationSummary(),...result,
   admitHint:'After review, record evidence in config/qualified-roles.json via PR.',usage});
 }else if(mode==='verify'){
- assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
+ assert.ok(!process.env.GROQ_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.SAMBANOVA_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN&&!process.env.CF_TOKEN&&!process.env.GH_TOKEN,'verification must run without credentials');
  const proposed=load(inputs[0]);
  if(proposed.status!=='proposed')save({status:'skipped',reason:proposed.reason??'no proposal'});
  else{
@@ -237,3 +239,4 @@ if(mode==='qualify')console.log('BADP_ROLE_QUALIFICATION '+JSON.stringify({wave:
  results:report.results.map(r=>({role:r.role,execution:r.execution,passed:r.passed,error:r.error??null,routes:r.routes??[]})),usage:report.usage}));
 if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,handoff:report.handoff?.status??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
 if(mode==='propose'||mode==='verify')console.log('BADP_SHADOW_'+mode.toUpperCase()+' '+JSON.stringify({status:report.status,reason:report.reason??null,contract:report.proposal?.contract?.id??report.evidence?.contract??null,accepted:report.evidence?.accepted??null,checks:report.evidence?Object.fromEntries(['baseFailed','candidatePassed','suitePassed','testUnchanged'].map(k=>[k,report.evidence[k]===true])):null,stages:report.proposal?.stages??null}));
+

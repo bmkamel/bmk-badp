@@ -107,3 +107,69 @@ The local route is a pinned, digest-checked GGUF on llama.cpp, bound to loopback
 2. Add a repair loop and Aider as an implementer.
 3. Prove R1-G with two consecutive distinct tasks, one of them research-driven.
 4. Widen the registered research contracts beyond the current four gaps, one reviewed contract at a time.
+
+
+## Beehive parallelism (private repository)
+
+The repository stays private, so GitHub Actions minutes are the scarce
+resource (2,000 included minutes/month on the free plan for private repos),
+not model quota. The beehive shape is therefore: many independent lanes,
+short cloud calls, and a hard cap on simultaneous runners.
+
+- **Twelve disjoint lanes** (`src/beehive-contracts.mjs`): each lane owns one
+  low-risk preview file, so up to twelve contracts can be prepared,
+  implemented and reviewed concurrently without editing the same file.
+  Publication remains serial through the existing publish gate, which
+  re-checks base/head and pause before every merge.
+- **Contract supply** (`generateBeehiveContracts`): ranked research gaps
+  without a hand-registered plan become bounded low-risk contracts
+  deterministically (same gap, same lane, same contract id). Gap text is
+  untrusted data and is reduced to a slug; the objective is a fixed template.
+  Protected paths can never be assigned, and the locked-test, independent
+  review and publication gates are unchanged.
+- **Capacity preflight** (`src/provider-capacity.mjs`) now derives its caps
+  from the verified free limits scaled by `BADP_FREE_TIER_FRACTION`, instead
+  of a hard-coded 8 requests/day/provider. At the default 25% the daily
+  admission ceilings are Cerebras 1,200 requests, Groq 500, Workers AI 75
+  and OpenRouter 12; at 80% they are 3,840 / 1,600 / 240 / 40. Setting the
+  repository variable `BADP_FREE_TIER_FRACTION` to `0.8` therefore roughly
+  triples admitted cloud work while staying inside every verified free
+  limit. Re-verify provider limits before raising it.
+- **Route exchange**: cloud routes prepare and the local Qwen2.5-Coder 7B
+  reviews, or the reverse, under the existing independence rule (reviewer
+  route family differs from implementer). The local route has no quota but
+  is slow on a 4-vCPU runner and its model download costs Actions minutes,
+  so in research lanes it starts only when the repository variable
+  `BADP_LOCAL_FALLBACK` is `true`. With it off, quota exhaustion defers work
+  to the next window instead of spending minutes.
+- **Minute guardrail**: the lane matrix caps `max-parallel` at 10 and each
+  lane job keeps its existing timeout. Ten lanes twice an hour can still
+  exhaust the private-repo minute allowance in days if every lane runs to
+  its timeout; watch the Actions usage page and lower the schedule or
+  `max-parallel` before the allowance is spent. There is no paid fallback:
+  when minutes or quotas run out, work defers, it does not bill.
+
+Activation checklist (repository secrets/variables, one key per provider —
+never rotate backup keys to evade limits):
+
+| Route | Secret | Variable |
+|---|---|---|
+| Groq | `GROQ_API_KEY` | `BADP_GROQ_FREE_VERIFIED=true` |
+| Cerebras | `CEREBRAS_API_KEY` | — (trial credit expires; see below) |
+| SambaNova | `SAMBANOVA_API_KEY` | — (account must have no payment method linked) |
+| Workers AI | `CLOUDFLARE_WORKERS_AI_TOKEN` | — |
+| OpenRouter free | `OPENROUTER_API_KEY` | — |
+| Local Qwen 7B | — | `BADP_LOCAL_FALLBACK=true` (research lanes) |
+| Admission fraction | — | `BADP_FREE_TIER_FRACTION=0.8` (optional, default 0.25) |
+
+SambaNova Cloud is wired as the eighth route: its standing free tier (no
+payment method linked) allows 20 RPM, 20 requests/day and 200K tokens/day
+per model (checked 2026-12-15), admitted at the governed fraction like
+every other route. Cerebras is a $5/30-day trial requiring a card, not a
+standing free tier: expect that route to die at trial expiry and never make
+it a production dependency. NVIDIA NIM free endpoints are licensed for
+prototyping/research/testing only with unpublished limits, and Gemini AI
+Studio free-tier limits are unpublished per project with free-tier data used
+for training; both are deferred, and if added later they stay key-gated and
+restricted to explicitly public prompts. Mistral's free API, Hugging Face
+free credits and GitHub Models no longer exist as free routes.

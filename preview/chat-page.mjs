@@ -239,9 +239,10 @@ function client() {
     return response.json();
   }
   async function refreshEngineering() {
-    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt,workspace=[]}=await engineering();
+    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt,workspace=[],dailyProviderUsage}=await engineering();
     const status=$('engineering-inspection');
     status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');
+    if(dailyProviderUsage) status.append(node('br'),node('strong',t('Observed AI reservations (UTC day)','الحجوزات المرصودة للذكاء الاصطناعي (يوم UTC)')+' · '+new Date(dailyProviderUsage.day*86400000).toISOString().slice(0,10)),node('small',t('Requests','الطلبات')+' '+dailyProviderUsage.requests+' · '+t('Units','الوحدات')+' '+dailyProviderUsage.units+' · '+t('Cost unknown','التكلفة غير معروفة')),node('small',t('Observed BADP reservations, not provider quota remaining.','الحجوزات المرصودة لدى BADP، وليست الحصة المتبقية لدى المزود.')));
     $('engineering-switch').textContent=paused?t('Resume engineering','استئناف التشغيل الهندسي'):t('Pause engineering','إيقاف التشغيل الهندسي');
     $('engineering-switch').onclick=async()=>{try{
       await engineering({action:paused?'resume-system':'pause-system'});await refreshEngineering();

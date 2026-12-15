@@ -26,4 +26,14 @@ BADP takes only the idea. No code was copied from either project.
 - both versions report their real review state
 - the link to the base version is returned by the API
 
-**Next step:** "restore" as a new version. Restoring version 1 after version 2 must add version 3 with version 1's content and leave version 2 intact. Test it the same way: by byte comparison of all three previews.
+## Restore as a new version (implemented)
+
+The restore step is now implemented in `preview/chat.mjs`, keeping the pattern additive: restoring an earlier version adds a new version with that version's preview byte-for-byte and never overwrites or deletes any existing version.
+
+- A restore is `POST /api/chat` with `restoreOf: <versionId>`. It stores a `{versionOf, restore:true}` link in the same `attachment_text` column the edit loop uses, so no schema change is needed.
+- During execution the runner loads the linked version's latest preview artifact and re-saves its HTML verbatim as the new version. The linked version's stored preview is never written again.
+- The base must be an existing version in review; an invalid base, a combined edit+restore request, or an attachment is refused rather than guessed. A restore of a restored version reproduces the original content.
+
+Only the idea is taken from Dyad and Lovable (documented above); no code was copied from either project.
+
+`test/chat-restore-version.test.mjs` asserts it the way the pattern prescribes — by byte comparison of all three previews: restoring version 1 after version 2 adds version 3 with version 1's content and leaves version 2 intact, with the lineage link returned by the API. The locked test fails on the base revision and passes on the candidate, and the whole repository suite passes.

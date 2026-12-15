@@ -8,14 +8,19 @@ const projectId = 'badp-chat';
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const encoder = new TextEncoder();
 const statement = (db, sql, ...params) => db.prepare(sql).bind(...params);
-// A version is an edit of an earlier task's preview. Its link lives in the existing
+// A version links back to an earlier task's preview. Its link lives in the existing
 // attachment_text column with attachment_name NULL; user attachments always carry
-// a name, so the two never collide and no schema change is needed.
+// a name, so the two never collide and no schema change is needed. Two shapes exist:
+// an edit carries a heading (one changed visible element); a restore carries
+// restore:true and copies the linked version's preview verbatim into a new version.
 export function versionLink(task) {
   if (!task || task.attachment_name !== null || typeof task.attachment_text !== 'string') return null;
   try {
     const link = JSON.parse(task.attachment_text);
-    return uuid.test(link?.versionOf ?? '') && typeof link.heading === 'string' ? link : null;
+    if (!uuid.test(link?.versionOf ?? '')) return null;
+    if (typeof link.heading === 'string') return link;
+    if (link.restore === true) return link;
+    return null;
   } catch { return null; }
 }
 // The bounded editor changes exactly one visible element: the page title.
@@ -108,14 +113,16 @@ async function execute(env, owner, id) {
     const link = versionLink(current);
     const generator = {async generate({phase}) {
       if (link && phase === 'plan') return {plan: {goal: current.prompt, steps: [
-        {id: 'inspect', kind: 'inspect', description: 'Load the version being edited', dependsOn: []},
+        {id: 'inspect', kind: 'inspect', description: link.restore ? 'Load the version being restored' : 'Load the version being edited', dependsOn: []},
         {id: 'test', kind: 'test', description: 'Validate offline static markup', dependsOn: ['inspect']},
-        {id: 'preview', kind: 'preview', description: 'Save the new version for review', dependsOn: ['test']},
+        {id: 'preview', kind: 'preview', description: link.restore ? 'Save the restored version for review' : 'Save the new version for review', dependsOn: ['test']},
       ]}};
       if (link) {
         const base = await d1RunStore(db).latestArtifact(link.versionOf, projectId, 'preview');
         if (typeof base?.html !== 'string') throw Error('edit_base_missing');
-        return {patches: [{path: 'app/index.html', content: replaceHeading(base.html, link.heading)}]};
+        // A restore re-saves the linked version's preview byte-for-byte as a new version;
+        // an edit changes exactly one visible element. Neither mutates the linked version.
+        return {patches: [{path: 'app/index.html', content: link.restore ? base.html : replaceHeading(base.html, link.heading)}]};
       }
       if (phase === 'plan') return {plan: {goal: current.prompt, steps: [
         {id: 'inspect', kind: 'inspect', description: 'Interpret the request and choose its permitted path', dependsOn: []},
@@ -180,9 +187,24 @@ export async function chatRoute(request, env, context, headers) {
       let payload;
       try { payload = await boundedJson(request); }
       catch (error) { return reply({error: 'invalid_input'}, error.message === 'input_too_large' ? 413 : 400); }
-      const {id, prompt, attachment, allowAi, editOf} = payload ?? {};
+      const {id, prompt, attachment, allowAi, editOf, restoreOf} = payload ?? {};
       if (!uuid.test(id ?? '') || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
         return reply({error: 'invalid_input'}, 400);
+      }
+      if (restoreOf !== undefined) {
+        // Restoring an earlier version adds a new version with that version's content;
+        // it never overwrites or deletes any existing version (additive history).
+        if (!uuid.test(restoreOf ?? '') || attachment || editOf !== undefined) return reply({error: 'invalid_input'}, 400);
+        const base = await internal(db, owner, restoreOf);
+        if (base?.state !== 'review' || !await d1RunStore(db).latestArtifact(restoreOf, projectId, 'preview')) return reply({error: 'invalid_base'}, 409);
+        await statement(db,
+          "INSERT OR IGNORE INTO chat_tasks(id,owner,prompt,attachment_name,attachment_text,allow_ai,state) SELECT ?,?,?,NULL,?,0,'queued' WHERE (SELECT count(*) FROM chat_tasks WHERE owner=? AND created_at/86400=unixepoch()/86400)<12",
+          id, owner, prompt.trim(), JSON.stringify({versionOf: restoreOf, restore: true}), owner).run();
+        const stored = await internal(db, owner, id);
+        if (!stored) return reply({error: 'daily_limit'}, 429);
+        if (versionLink(stored)?.versionOf !== restoreOf) return reply({error: 'invalid_input'}, 409);
+        await start(id);
+        return reply({id}, 202);
       }
       if (editOf !== undefined) {
         const edit = parseEdit(prompt);

@@ -1,4 +1,4 @@
-import {configured} from './auth.mjs';
+import {authConfig,configured} from './auth.mjs';
 import {authOrigins, beginOAuth, callbackFor, exchangeIdentity} from './oauth.mjs';
 import {authStore, oauthLifetimeMs} from './auth-state.mjs';
 
@@ -34,7 +34,7 @@ export const authReady = env => configured(env) && Boolean(env.AUTH_DB?.prepare)
 
 export async function authenticated(request, env) {
   try {
-    return authReady(env) && await authStore(env.AUTH_DB).verify(read(request, sessionCookie), env.GITHUB_ALLOWED_ID);
+    return authReady(env) && await authStore(env.AUTH_DB).verify(read(request, sessionCookie), authConfig(env).allowedId);
   } catch {
     return false;
   }
@@ -44,6 +44,16 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/auth/')) return null;
   if (!authOrigins.includes(url.origin)) return new Response('Authentication unavailable on this domain. Sign in at https://badp.bmknexus.com', {status: 503, headers});
+  // The GitHub OAuth app callback is /auth/github/callback (that exact
+  // redirect_uri is sent by beginOAuth); /auth/callback is accepted as an
+  // alias so stale links fail controlled instead of 405/503. A callback
+  // without a well-formed state is rejected before the configuration gate:
+  // malformed callbacks must always get 403, never 503 oauth_unavailable,
+  // even if bindings or D1 are unavailable.
+  const isCallback = url.pathname === '/auth/github/callback' || url.pathname === '/auth/callback';
+  if (isCallback && request.method === 'GET' && !/^[-_a-zA-Z0-9]{43}$/.test(url.searchParams.get('state') ?? '')) {
+    return new Response(`Authentication failed [invalid_oauth_transaction]. ${failures.invalid_oauth_transaction}`, {status: 403, headers});
+  }
   if (!authReady(env)) return new Response('Authentication unavailable', {status: 503, headers});
   // A GitHub OAuth app has exactly one callback URL. When AUTH_ORIGIN pins the
   // canonical origin, start sign-in there so the transaction cookie and the
@@ -58,7 +68,7 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
       const browser = await store.start(transaction);
       return redirect(transaction.url, [cookie(transactionCookie(transaction.state), browser, oauthLifetimeMs / 1000)]);
     }
-    if (url.pathname === '/auth/github/callback' && request.method === 'GET') {
+    if (isCallback && request.method === 'GET') {
       const state = url.searchParams.get('state');
       if (!/^[-_a-zA-Z0-9]{43}$/.test(state ?? '')) throw Error('invalid_oauth_transaction');
       const key = transactionCookie(state);
@@ -75,7 +85,8 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
   } catch (error) {
     const reason = Object.hasOwn(failures, error?.message) ? error.message : 'oauth_unavailable';
     const message = failures[reason] ?? 'BADP could not complete sign-in. Try again from the BADP homepage.';
-    return new Response(`Authentication failed [${reason}]. ${message}`, {status: 403, headers});
+    return new Response(`Authentication failed [${reason}]. ${message}`, {status: reason === 'oauth_unavailable' ? 503 : 403, headers});
   }
 }
+
 

@@ -482,7 +482,7 @@ function client() {
     renderLatest();
   });
   loadEngineering();
-  setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); loadEngineering(); } }, 3000);
+  setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); loadEngineering(); } }, 30000);
 }
 
 export function chatPage(lang, theme) {

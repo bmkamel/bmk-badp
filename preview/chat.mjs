@@ -15,7 +15,7 @@ export function versionLink(task) {
   if (!task || task.attachment_name !== null || typeof task.attachment_text !== 'string') return null;
   try {
     const link = JSON.parse(task.attachment_text);
-    return uuid.test(link?.versionOf ?? '') && typeof link.heading === 'string' ? link : null;
+    return uuid.test(link?.versionOf ?? '') && (typeof link.heading === 'string' || link.restore === true) ? link : null;
   } catch { return null; }
 }
 // The bounded editor changes exactly one visible element: the page title.
@@ -115,7 +115,7 @@ async function execute(env, owner, id) {
       if (link) {
         const base = await d1RunStore(db).latestArtifact(link.versionOf, projectId, 'preview');
         if (typeof base?.html !== 'string') throw Error('edit_base_missing');
-        return {patches: [{path: 'app/index.html', content: replaceHeading(base.html, link.heading)}]};
+        return {patches: [{path: 'app/index.html', content: link.restore ? base.html : replaceHeading(base.html, link.heading)}]};
       }
       if (phase === 'plan') return {plan: {goal: current.prompt, steps: [
         {id: 'inspect', kind: 'inspect', description: 'Interpret the request and choose its permitted path', dependsOn: []},
@@ -180,9 +180,22 @@ export async function chatRoute(request, env, context, headers) {
       let payload;
       try { payload = await boundedJson(request); }
       catch (error) { return reply({error: 'invalid_input'}, error.message === 'input_too_large' ? 413 : 400); }
-      const {id, prompt, attachment, allowAi, editOf} = payload ?? {};
+      const {id, prompt, attachment, allowAi, editOf, restoreOf} = payload ?? {};
       if (!uuid.test(id ?? '') || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
         return reply({error: 'invalid_input'}, 400);
+      }
+      if (restoreOf !== undefined) {
+        if (!uuid.test(restoreOf ?? '') || attachment || editOf !== undefined) return reply({error: 'invalid_input'}, 400);
+        const base = await internal(db, owner, restoreOf);
+        if (base?.state !== 'review' || !await d1RunStore(db).latestArtifact(restoreOf, projectId, 'preview')) return reply({error: 'invalid_base'}, 409);
+        await statement(db,
+          "INSERT OR IGNORE INTO chat_tasks(id,owner,prompt,attachment_name,attachment_text,allow_ai,state) SELECT ?,?,?,NULL,?,0,'queued' WHERE (SELECT count(*) FROM chat_tasks WHERE owner=? AND created_at/86400=unixepoch()/86400)<12",
+          id, owner, prompt.trim(), JSON.stringify({versionOf: restoreOf, restore: true}), owner).run();
+        const stored = await internal(db, owner, id);
+        if (!stored) return reply({error: 'daily_limit'}, 429);
+        if (versionLink(stored)?.versionOf !== restoreOf) return reply({error: 'invalid_input'}, 409);
+        await start(id);
+        return reply({id}, 202);
       }
       if (editOf !== undefined) {
         const edit = parseEdit(prompt);

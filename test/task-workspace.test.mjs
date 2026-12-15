@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readdirSync, readFileSync} from 'node:fs';
 import {taskWorkspace, taskStages} from '../preview/task-workspace.mjs';
 import {engineeringRoute} from '../preview/engineering.mjs';
+import {budgetSchema} from '../src/d1-ai-budget.mjs';
 
 const sha = 'a'.repeat(40);
 const verifiedEvidence = JSON.stringify({taskId: 't1', runId: '900', runUrl: 'https://github.com/bmkamel/bmk-badp/actions/runs/900',
@@ -64,6 +65,7 @@ test('the task monitor API returns the workspace view for every record', async (
   db.function('unixepoch', () => 100);
   for (const n of readdirSync(new URL('../db/', import.meta.url)).filter(n => /^00(1[0-7]|19)_.+\.sql$/.test(n)).sort())
    db.exec(readFileSync(new URL(`../db/${n}`, import.meta.url), 'utf8'));
+  db.exec(budgetSchema);
   const adapter = {prepare: sql => ({first: () => db.prepare(sql).get() ?? null, all: () => ({results: db.prepare(sql).all()}),
    bind: (...p) => ({first: () => db.prepare(sql).get(...p) ?? null, all: () => ({results: db.prepare(sql).all(...p)}), run: () => ({meta: db.prepare(sql).run(...p)})})})};
   db.prepare("INSERT INTO engineering_queue(id,owner,kind,status,run_id,pr,merge_sha,evidence) VALUES ('t1','owner','dashboard-theme','verified','900',77,?,?)").run(sha, verifiedEvidence);

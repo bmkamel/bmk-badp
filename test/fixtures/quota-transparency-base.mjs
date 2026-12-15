@@ -1,0 +1,7 @@
+// Immutable pre-quota candidate anchors from main fcce16043846dd00a8fb43e7870cd66ed288c641.
+// Keep generation and negative tests meaningful both before and after deployment.
+export const quotaBase=Object.freeze({
+  "preview/engineering.mjs": "      const usage=await db.prepare(`SELECT u.task_id,u.run_id,u.provider,u.outcome,u.prompt_tokens,u.completion_tokens,u.reported_cost\n        FROM engineering_usage u JOIN engineering_model_tasks t ON t.id=u.task_id\n        WHERE t.owner=? ORDER BY u.recorded_at DESC LIMIT 30`).bind(owner).all();\n      const workspace=taskWorkspace({tasks:reconcileAttempts(results,await officeProof(db,env.SOURCE_SHA)),intake:intake.results,paused:control?.paused!==0});\n      return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery,workspace});",
+  "preview/chat-page.mjs": "    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt,workspace=[]}=await engineering();\n    const status=$('engineering-inspection');\n    status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');\n    $('engineering-switch').textContent=paused?t('Resume engineering','استئناف التشغيل الهندسي'):t('Pause engineering','إيقاف التشغيل الهندسي');",
+  "preview/worker.mjs": ""
+});

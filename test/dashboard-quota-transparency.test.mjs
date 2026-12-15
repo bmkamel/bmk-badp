@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {quotaBase} from './fixtures/quota-transparency-base.mjs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {dashboardTaskContract,deterministicDashboardCandidate,eligibleDashboardTasks,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 
 const kind='dashboard-quota-transparency';
 const paths=dashboardTaskContract(kind).files;
-const source=Object.fromEntries(paths.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
+const source=Object.fromEntries(paths.map(path=>[path,quotaBase[path]]));
 
 test('research makes only the exact observed-reservations task eligible, then the reviewed transform satisfies its contract',()=>{
  const base='a'.repeat(40);
- const report=discoverDashboardOpportunities({base,read:path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')});
+ const report=discoverDashboardOpportunities({base,read:path=>quotaBase[path]});
  const opportunity=eligibleDashboardTasks(report).find(item=>item.kind===kind);
  assert.ok(opportunity);
  assert.equal(opportunity.executionAuthorized,false);

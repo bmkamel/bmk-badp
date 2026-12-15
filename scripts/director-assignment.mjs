@@ -17,6 +17,7 @@ import {createUsageRecorder} from '../src/model-queue-schedule.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {waitForPullRequestWorkflow,trustedPullRequestWorkflows} from '../src/pull-request-gate.mjs';
 import {previewRuntimePaths} from '../src/workspace-preview-release.mjs';
+import {hrStaffingDecision,essentialRoleIds} from '../src/roster-restructure.mjs';
 
 // One stage of a direct director assignment per invocation. Each workflow job
 // runs exactly one stage with only the credentials that stage needs.
@@ -127,6 +128,24 @@ if(stage==='assign'){
   qualified:admissions().filter(id=>qualifiedIds.includes(id)),
   previous:priorQualification.flatMap(r=>JSON.parse(r.outcomes??'[]'))});
  summary('Specialist exercises: '+goals.qualificationWork.outcomes.length+' checked; '+goals.qualificationWork.deferred.length+' deferred; independent qualification still required.');
+ // HR manager (staffing-scout) staffing check each director cycle: hire
+ // only on demonstrated need (queue depth / blocked duration / throughput
+ // thresholds), within the headcount cap; every decision is logged with its
+ // evidence to the office activity feed and the cycle goals. Logging only —
+ // hiring never grants execution or approval authority by itself.
+ try{
+  const [blocked]=await query("SELECT COALESCE(MAX(unixepoch()-updated_at),0) AS s FROM director_assignments WHERE status='blocked'");
+  const [shipped]=await query("SELECT count(*) AS n FROM director_assignments WHERE status='deployed' AND updated_at>unixepoch()-3600");
+  const hr=hrStaffingDecision({
+   activeHeadcount:essentialRoleIds.filter(id=>qualifiedIds.includes(id)).length,
+   queueDepth:proposals.filter(p=>p.decision==='qualification_required').length+active.length,
+   longestBlockedMinutes:Math.floor(Number(blocked?.s??0)/60),
+   throughputPerHour:Number(shipped?.n??0)});
+  goals.hrStaffing=hr;
+  summary('HR staffing ('+hr.action+'): '+hr.reason+' · evidence '+JSON.stringify(hr.evidence));
+  await activity('staffing-scout','plan','HR staffing check',
+   'HR '+hr.action+': '+hr.reason+' · evidence '+JSON.stringify(hr.evidence));
+ }catch(error){summary('HR staffing check skipped: '+String(error?.message??error).slice(0,120));}
  await persist(query,{proposals,sources,goals,base,run});
  if(failed.length||goals.staffing.outcomes.some(o=>!o.passed)){
   await outcome('blocked');

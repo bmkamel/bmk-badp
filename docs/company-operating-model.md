@@ -75,3 +75,27 @@ history preserved for DB compatibility):
   threshold (queue depth ≥ 8, longest blocked ≥ 120 min, or throughput
   < 1/hour), bounded by max headcount 20, retiring instances idle ≥ 72h.
   Every decision returns its evidence for logging.
+
+### Live wiring
+
+- **Publish path** (`src/research-publication.mjs`, called by
+  `scripts/research-publish.mjs`): publication now requires the approval
+  quorum (2 distinct approvers from the 6-pool, implementer and test author
+  excluded) and a publisher from the 4-pool, or it holds with
+  `approval_quorum_not_met` / `publisher_not_authorized`. New handoffs record
+  `implementer`, `testAuthor`, `approvals` (quality-lead + scope-reviewer)
+  and `publisher` (release-verifier) explicitly in `createResearchHandoff`,
+  and the published PR body cites the quorum and publisher.
+  **Backward-compatible fallback:** handoffs produced before approver records
+  existed carry no `approvals` list; for those, the two distinct independent
+  checks already enforced (accepted offline verification → quality-lead,
+  independent model review → scope-reviewer) form the quorum and the
+  publisher defaults to release-verifier, so in-flight lanes never deadlock.
+  Recorded approvals are always judged on the records alone.
+- **HR hiring check** (`scripts/director-assignment.mjs`, assign stage):
+  every director cycle, staffing-scout evaluates `hrStaffingDecision` from
+  live evidence (qualified essential headcount, qualification queue + active
+  assignments, longest blocked duration, deployed throughput last hour),
+  stores the decision in the cycle goals, and logs it with its evidence to
+  the office activity feed. Logging only — a hire decision grants no
+  execution or approval authority by itself.

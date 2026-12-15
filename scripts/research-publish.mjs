@@ -94,6 +94,7 @@ const body=['Autonomous research candidate from run '+runUrl+'.','',
  '- Objective: '+contract.objective,
  '- Verification: locked test '+contract.testPath+' ('+plan.testDigest.slice(0,12)+') failed on base, passed on candidate, full suite passed offline with no network or credentials.',
  '- Independent review: '+plan.reviewer.provider+'/'+plan.reviewer.model+' approved; proposal digest '+plan.proposalDigest.slice(0,12)+'.',
+ '- Approval quorum: '+plan.approval.approvals.join(' + ')+' (implementer '+plan.approval.implementer+' and test author '+plan.approval.testAuthor+' excluded); publisher '+plan.approval.publisher+(plan.approval.legacyFallback?' (legacy handoff fallback)':'')+'.',
  '- Gate: BADP CI and, for preview runtime paths, the independent workspace preview director must pass on this exact head before merge and deploy.'].join('\n');
 const pr=await request('https://api.github.com/repos/'+repository+'/pulls',appToken,'POST',
  {head:plan.branch,base:'main',title:'BADP research: '+contract.id,body});

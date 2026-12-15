@@ -177,6 +177,11 @@ export function createResearchHandoff({base,run,gap,proposal,evidence,review,dig
  return Object.freeze({status:'handoff_ready',gap,contract:plan.id,base,run,
   proposalDigest:evidence.proposalDigest,testDigest:evidence.testDigest,candidateDigests:evidence.candidateDigests,
   reviewer:{provider:review.provider,model:review.model,route:review.route},
+  // Roster authority records: squad implementer/test-author are excluded
+  // from approval; quality-lead (verification) + scope-reviewer (independent
+  // review) form the quorum; release-verifier publishes from the pool.
+  implementer:'frontend-engineer',testAuthor:'unit-test-specialist',
+  approvals:['quality-lead','scope-reviewer'],publisher:'release-verifier',
   publicationAuthorized:false,published:false,requiredNext:'native_publication_gate'});
 }
 

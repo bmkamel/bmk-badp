@@ -78,6 +78,35 @@ test('tampered digests or patches are refused',()=>{
  assert.throws(()=>planResearchPublication({...input,proposal}),/locked_test_digest_mismatch|evidence_provenance_mismatch/);
 });
 
+test('approval quorum and publisher pool gate publication, legacy handoffs fall back',()=>{
+ // Legacy handoff without approver records: verification + independent
+ // review map to quality-lead + scope-reviewer, publisher defaults to pool.
+ const legacy=planResearchPublication(fixture());
+ assert.deepEqual(legacy.approval.approvals,['quality-lead','scope-reviewer']);
+ assert.equal(legacy.approval.publisher,'release-verifier');
+ assert.equal(legacy.approval.legacyFallback,true);
+ // Recorded approvals: any 2 distinct pool approvers excluding implementer/test author.
+ const ok=fixture();ok.handoff={...ok.handoff,implementer:'frontend-engineer',
+  testAuthor:'unit-test-specialist',approvals:['company-director','application-security'],
+  publisher:'release-observer'};
+ const plan=planResearchPublication(ok);
+ assert.equal(plan.approval.legacyFallback,false);
+ assert.equal(plan.approval.publisher,'release-observer');
+ // One approver, duplicates, or implementer/test-author approvals never form quorum.
+ for(const approvals of [['quality-lead'],['quality-lead','quality-lead'],
+   ['implementation-lead','quality-lead'],['unit-test-specialist','scope-reviewer'],
+   ['frontend-engineer','public-researcher']]){
+  const input=fixture();input.handoff={...input.handoff,implementer:'implementation-lead',
+   testAuthor:'unit-test-specialist',approvals,publisher:'release-verifier'};
+  assert.throws(()=>planResearchPublication(input),/approval_quorum_not_met/,approvals.join(','));
+ }
+ // Publisher must be in the 4-pool and not the implementer/test author.
+ for(const publisher of ['frontend-engineer','scope-reviewer','unit-test-specialist']){
+  const input=fixture();input.handoff={...input.handoff,approvals:['quality-lead','company-director'],publisher};
+  assert.throws(()=>planResearchPublication(input),/publisher_not_authorized/,publisher);
+ }
+});
+
 test('publish job is isolated from model keys and gated on an approved handoff',()=>{
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
  const publish=lane.slice(lane.indexOf('\n  publish:'));

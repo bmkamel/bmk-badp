@@ -113,7 +113,7 @@ The blueprint inspector is verified from outside the repository working director
 | --- | --- |
 | `src/local-sqlite.mjs` | `a283c480e2f4d4d1359bd771465c2805588876d18d71816509b3d700db0e7fe1` |
 | `src/development-runner.mjs` | `e824a13b4868f46f1c47ca229f9d3eb82905e053ce06dd835d5b95bec8e939ae` |
-| `scripts/source-live-pilot.mjs` | `dae1d13a34854a1ef4725ae08ce916b357e0ddc30d4a919200484b40375dee3b` |
+| `scripts/source-live-pilot.mjs` | `9134113724e455afdc3a9b805941ed3127d2f8e1121d2dc407ba370a88489da2` |
 | `scripts/publish-source-pilot.mjs` | `46cc509ae308942ba7377be5278a2b74a2efdd2e64e5d87c870d363f5bff0239` |
-| `.github/workflows/source-live-pilot.yml` | `e87c35470371da200c27df124d439fbbb4ba8e60b987241cbbafb88aed14622c` |
+| `.github/workflows/source-live-pilot.yml` | `bb22ee792bcf0b6fb194fa06db01911b112a5922b562992eabab099825abcb5c` |
 | `scripts/blueprint-inspect.mjs` | `8444efb57887f1303a215315a363cc2d77217e6652110338ecbf08eb849042d0` |

@@ -9,6 +9,8 @@ assert.ok(env.CF_TOKEN&&env.GITHUB_OUTPUT);
 const configured=[];
 if(env.OPENROUTER_API_KEY)configured.push({id:'openrouter-free',verifiedFree:true});
 if(env.GROQ_API_KEY&&groqFreePlanVerified(env.BADP_GROQ_FREE_VERIFIED))configured.push({id:'groq',verifiedFree:true});
+if(env.CEREBRAS_API_KEY)configured.push({id:'cerebras',verifiedFree:true});
+if(env.CLOUDFLARE_WORKERS_AI_TOKEN)configured.push({id:'workers-ai',verifiedFree:true});
 const db={prepare:sql=>({all:async()=>{
  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',{method:'POST',headers:{authorization:'Bearer '+env.CF_TOKEN,'content-type':'application/json'},body:JSON.stringify({sql}),signal:AbortSignal.timeout(15000)});
  const data=await response.json();

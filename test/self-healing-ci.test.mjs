@@ -39,3 +39,9 @@ test('repair lane: pause, protected paths, attempt cap, non-team all stop repair
   assert.equal(planCiRepair({conclusion:'failure', isTeamPr:false}).action, 'ignore');
   assert.equal(planCiRepair({conclusion:'success', isTeamPr:true}).action, 'ignore');
 });
+
+test('import-shaped text inside embedded data strings is not a module', () => {
+  const embedded = 'export const idx={files:[{content:"import {x} from \'./director-evidence-contract.mjs\';"}]};';
+  assert.deepEqual(parseRelativeImports(embedded), []);
+  assert.deepEqual(parseRelativeImports("import './office.mjs'; const s=\"from './nope.mjs'\";"), ['./office.mjs']);
+});

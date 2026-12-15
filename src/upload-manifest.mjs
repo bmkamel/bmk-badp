@@ -5,9 +5,31 @@ import {dirname, join, normalize} from 'node:path';
 
 const IMPORT_RE = /(?:import|export)[^'"]*?from\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
 
+// Blank string/template/comment contents so import-shaped text embedded in
+// data (e.g. the generated project index snapshot) is not read as imports.
+// Import specifiers themselves are kept.
+function blankNonCode(source) {
+  const s = String(source); let out = ''; let i = 0;
+  while (i < s.length) {
+    const c = s[i], next = s[i + 1];
+    if (c === '/' && next === '/') { while (i < s.length && s[i] !== '\n') { out += ' '; i++; } continue; }
+    if (c === '/' && next === '*') { out += '  '; i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) { out += s[i] === '\n' ? '\n' : ' '; i++; } out += '  '; i += 2; continue; }
+    if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < s.length && s[j] !== c) { if (s[j] === '\\') j++; j++; }
+      const before = out.slice(-40);
+      const isSpecifier = c !== '`' && /(?:\bfrom|\bimport)\s*\(?\s*$/.test(before);
+      out += isSpecifier ? s.slice(i, j + 1) : c + ' '.repeat(Math.max(0, j - i - 1)) + c;
+      i = j + 1; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+
 export function parseRelativeImports(source) {
   const out = [];
-  for (const m of String(source).matchAll(IMPORT_RE)) out.push(m[1] || m[2] || m[3]);
+  for (const m of blankNonCode(source).matchAll(IMPORT_RE)) out.push(m[1] || m[2] || m[3]);
   return out;
 }
 

@@ -10,7 +10,7 @@ import {compare,decisions} from '../src/research-cycle.mjs';
 import {controls} from '../src/research-controls.mjs';
 
 const read=p=>readFileSync(p,'utf8'),base='e'.repeat(40);
-test('revision-scoped file access returns numbered excerpts locally and only structural metadata for models',()=>{
+test('revision-scoped file access returns numbered excerpts locally and bounded redacted code context to role chat',()=>{
  const index=indexProject(base,path=>read(path)+'\nsecret: example-value');
  assert.equal(index.files.length,15);
  const view=(message,sha=base)=>projectContext(sha,message,'browser-qa','ar',index);
@@ -19,7 +19,12 @@ test('revision-scoped file access returns numbered excerpts locally and only str
  assert.ok(!view('/read ../.env').reply.includes('import'));
  assert.ok(!view('/read preview/office-state.mjs','a'.repeat(40)).reply.includes('import'));
  assert.ok(!JSON.stringify(index).includes('example-value'));
- assert.ok(!view('explain preview/office-state.mjs').context.includes('import '));
+ const context=JSON.parse(view('explain preview/office-state.mjs').context);
+ assert.equal(context.path,'preview/office-state.mjs');
+ assert.match(context.excerpt,/import /);
+ assert.ok(context.excerpt.length<=3600);
+ assert.ok(!JSON.stringify(context).includes('example-value'));
+ assert.ok(!view('explain preview/office-state.mjs','a'.repeat(40)).context);
 });
 test('authenticated intake handler persists role tasks, prevents duplicate submissions, defers unqualified work and associates only eligible requests',async()=>{
  const sql=new DatabaseSync(':memory:');

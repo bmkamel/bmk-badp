@@ -162,6 +162,7 @@ test('director preserves deterministic reviewed transforms when provider quotas 
  assert.equal(directorCapacityAvailable(kind,{budgets,now}),true,'the registered exact transform requires no provider quota');
  assert.equal(directorCapacityAvailable(kind,{budgets:[],now,configured:[]}),true);
  assert.equal(directorCapacityAvailable('dashboard-office-release-evidence',{budgets,now,configured:[]}),true);
+ assert.equal(directorCapacityAvailable('dashboard-quota-transparency',{budgets,now,configured:[]}),true);
  assert.equal(directorCapacityAvailable(providerKind,{budgets,now}),false,'model-generated work respects exhausted provider caps');
  assert.equal(directorCapacityAvailable(providerKind,{budgets:budgets.slice(1),now}),true);
  assert.equal(directorCapacityAvailable(providerKind,{budgets,now:now+86400}),false,'supplied budgets always represent the current database day');

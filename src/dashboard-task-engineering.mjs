@@ -303,9 +303,8 @@ export function deterministicDashboardCandidate(kind,sources){
   const uiSecond="    const status=$('engineering-inspection');";
   const uiThird="    status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');";
   const uiAnchor=[uiFirst,uiSecond,uiThird].join('\n');
-  const uiReplacement=[uiFirst.replace('workspace=[]','workspace=[],dailyProviderUsage'),uiSecond,
-   "    status.append(node('br'),node('strong',t('Observed AI reservations (UTC day)','الحجوزات المرصودة للذكاء الاصطناعي (يوم UTC)')+' · '+new Date(dailyProviderUsage.day*86400000).toISOString().slice(0,10)),node('small',t('Requests','الطلبات')+' '+dailyProviderUsage.requests+' · '+t('Units','الوحدات')+' '+dailyProviderUsage.units+' · '+t('Cost unknown','التكلفة غير معروفة')),node('small',t('Observed BADP reservations, not provider quota remaining.','الحجوزات المرصودة لدى BADP، وليست الحصة المتبقية لدى المزود.')));",
-   uiThird].join('\n');
+  const uiReplacement=[uiFirst.replace('workspace=[]','workspace=[],dailyProviderUsage'),uiSecond,uiThird,
+   "    if(dailyProviderUsage) status.append(node('br'),node('strong',t('Observed AI reservations (UTC day)','الحجوزات المرصودة للذكاء الاصطناعي (يوم UTC)')+' · '+new Date(dailyProviderUsage.day*86400000).toISOString().slice(0,10)),node('small',t('Requests','الطلبات')+' '+dailyProviderUsage.requests+' · '+t('Units','الوحدات')+' '+dailyProviderUsage.units+' · '+t('Cost unknown','التكلفة غير معروفة')),node('small',t('Observed BADP reservations, not provider quota remaining.','الحجوزات المرصودة لدى BADP، وليست الحصة المتبقية لدى المزود.')));"].join('\n');
   if(!api.includes(apiAnchor)||!ui.includes(uiAnchor))return null;
   patches=[{path:apiPath,find:apiAnchor,replace:apiAdded},{path:uiPath,find:uiAnchor,replace:uiReplacement}];
  }else return null;
@@ -374,6 +373,11 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
   if(!proposal)return {reason:'invalid_dashboard_context'};
   const result=materializeDashboardCandidate(kind,sources,proposal);
   return {provider:'BADP-reviewed-transform',proposal,result,attempts:[{provider:'BADP-reviewed-transform',outcome:'accepted'}]};
+ }
+ if(kind==='dashboard-quota-transparency'){
+  const candidate=deterministicDashboardCandidate(kind,sources);
+  if(!candidate)return {reason:'invalid_dashboard_context'};
+  return {...candidate,attempts:[{provider:'BADP-reviewed-transform',outcome:'accepted'}]};
  }
  const context=Object.fromEntries(contract.files.map(path=>[path,sources[path]]));
  if(Object.values(context).some(source=>typeof source!=='string'||Buffer.byteLength(source)>300000))return {reason:'invalid_dashboard_context'};

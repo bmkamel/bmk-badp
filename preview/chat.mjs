@@ -15,19 +15,26 @@ export function versionLink(task) {
   if (!task || task.attachment_name !== null || typeof task.attachment_text !== 'string') return null;
   try {
     const link = JSON.parse(task.attachment_text);
-    return uuid.test(link?.versionOf ?? '') && (typeof link.heading === 'string' || link.restore === true) ? link : null;
+    return uuid.test(link?.versionOf ?? '') && (typeof link.heading === 'string' || typeof link.paragraph === 'string' || link.restore === true) ? link : null;
   } catch { return null; }
 }
 // The bounded editor changes exactly one visible element: the page title.
 export function parseEdit(prompt) {
-  const match = /(?:\b(?:title|heading)\b|العنوان)[^"“«]{0,40}["“«]([^"”»]{1,80})["”»]/iu.exec(prompt);
-  const heading = match?.[1].trim();
+  const quote = '[^"“«]{0,40}["“«]([^"”»]{1,80})["”»]';
+  const paragraph = new RegExp('(?:\\b(?:subtitle|description)\\b|الوصف|الفقرة)' + quote, 'iu').exec(prompt)?.[1].trim();
+  if (paragraph) return {paragraph};
+  const heading = new RegExp('(?:\\b(?:title|heading)\\b|العنوان)' + quote, 'iu').exec(prompt)?.[1].trim();
   return heading ? {heading} : null;
 }
 const replaceHeading = (html, heading) => {
   const start = html.indexOf('<h1>'), end = html.indexOf('</h1>', start);
   if (start < 0 || end < 0) throw Error('edit_target_missing');
   return html.slice(0, start + 4) + escapeHtml(heading) + html.slice(end);
+};
+const replaceParagraph = (html, text) => {
+  const open = '<p dir="auto">', start = html.indexOf(open), end = html.indexOf('</p>', start);
+  if (start < 0 || end < 0) throw Error('edit_target_missing');
+  return html.slice(0, start + open.length) + escapeHtml(text) + html.slice(end);
 };
 const internal = (db, owner, id) => statement(db, 'SELECT * FROM chat_tasks WHERE owner=? AND id=?', owner, id).first();
 
@@ -115,7 +122,7 @@ async function execute(env, owner, id) {
       if (link) {
         const base = await d1RunStore(db).latestArtifact(link.versionOf, projectId, 'preview');
         if (typeof base?.html !== 'string') throw Error('edit_base_missing');
-        return {patches: [{path: 'app/index.html', content: link.restore ? base.html : replaceHeading(base.html, link.heading)}]};
+        return {patches: [{path: 'app/index.html', content: link.restore ? base.html : link.paragraph !== undefined ? replaceParagraph(base.html, link.paragraph) : replaceHeading(base.html, link.heading)}]};
       }
       if (phase === 'plan') return {plan: {goal: current.prompt, steps: [
         {id: 'inspect', kind: 'inspect', description: 'Interpret the request and choose its permitted path', dependsOn: []},
@@ -204,7 +211,7 @@ export async function chatRoute(request, env, context, headers) {
         if (base?.state !== 'review' || !await d1RunStore(db).latestArtifact(editOf, projectId, 'preview')) return reply({error: 'invalid_base'}, 409);
         await statement(db,
           "INSERT OR IGNORE INTO chat_tasks(id,owner,prompt,attachment_name,attachment_text,allow_ai,state) SELECT ?,?,?,NULL,?,0,'queued' WHERE (SELECT count(*) FROM chat_tasks WHERE owner=? AND created_at/86400=unixepoch()/86400)<12",
-          id, owner, prompt.trim(), JSON.stringify({versionOf: editOf, heading: edit.heading}), owner).run();
+          id, owner, prompt.trim(), JSON.stringify({versionOf: editOf, ...edit}), owner).run();
         const stored = await internal(db, owner, id);
         if (!stored) return reply({error: 'daily_limit'}, 429);
         if (versionLink(stored)?.versionOf !== editOf) return reply({error: 'invalid_input'}, 409);

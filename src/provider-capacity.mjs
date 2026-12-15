@@ -8,7 +8,7 @@
 // whole team far below the verified free quotas (e.g. Groq alone allows
 // 250 requests/day/model even at the default 25% fraction).
 import {freeModelCaps,defaultFreeTierFraction} from './free-model-budget.mjs';
-export const freeCapacityProviders=Object.freeze(['groq','openrouter-free','cerebras','workers-ai','sambanova']);
+export const freeCapacityProviders=Object.freeze(['groq','openrouter-free','cerebras','workers-ai','sambanova','zai','ovh','llm7','pollinations','deepinfra','cohere','nvidia','gemini']);
 const providers=freeCapacityProviders;
 export function providerFreeCaps(fraction=defaultFreeTierFraction){
  const caps=new Map(providers.map(p=>[p,{provider:p,requests:0,units:0}]));
@@ -38,3 +38,4 @@ export function planFreeCapacity({rows,configured,day,requiredCalls=1,requiredUn
  choices.sort((a,b)=>b.remainingRequests-a.remainingRequests||b.remainingUnits-a.remainingUnits||a.provider.localeCompare(b.provider));
  return Object.freeze({state:choices.length?'candidate':'deferred',candidates:Object.freeze(choices.map(Object.freeze)),reservationRequired:true});
 }
+

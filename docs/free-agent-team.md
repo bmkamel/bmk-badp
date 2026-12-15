@@ -159,6 +159,14 @@ never rotate backup keys to evade limits):
 | SambaNova | `SAMBANOVA_API_KEY` | — (account must have no payment method linked) |
 | Workers AI | `CLOUDFLARE_WORKERS_AI_TOKEN` | — |
 | OpenRouter free | `OPENROUTER_API_KEY` | — |
+| Z.ai GLM Flash | `ZAI_API_KEY` | — (permanently free Flash models; limits unpublished) |
+| Gemini Flash | `GEMINI_API_KEY` | — (public prompts only; free-tier data trains Google products) |
+| NVIDIA NIM | `NVIDIA_API_KEY` | — (prototyping licence only, ~40 RPM) |
+| DeepInfra | `DEEPINFRA_API_KEY` | — ($5 signup trial; expires) |
+| Cohere | `COHERE_API_KEY` | — (trial key, 1,000 calls/month, evaluation only) |
+| LLM7 | `LLM7_API_KEY` (optional) | — (keyless gateway, fragile limits) |
+| OVHcloud AI Endpoints | — (keyless) | — (2 req/min per IP, emergency route) |
+| Pollinations | — (keyless) | — (100/day per IP, legacy, emergency route) |
 | Local Qwen 7B | — | `BADP_LOCAL_FALLBACK=true` (research lanes) |
 | Admission fraction | — | `BADP_FREE_TIER_FRACTION=0.8` (optional, default 0.25) |
 
@@ -167,9 +175,17 @@ payment method linked) allows 20 RPM, 20 requests/day and 200K tokens/day
 per model (checked 2026-12-15), admitted at the governed fraction like
 every other route. Cerebras is a $5/30-day trial requiring a card, not a
 standing free tier: expect that route to die at trial expiry and never make
-it a production dependency. NVIDIA NIM free endpoints are licensed for
-prototyping/research/testing only with unpublished limits, and Gemini AI
-Studio free-tier limits are unpublished per project with free-tier data used
-for training; both are deferred, and if added later they stay key-gated and
-restricted to explicitly public prompts. Mistral's free API, Hugging Face
-free credits and GitHub Models no longer exist as free routes.
+it a production dependency. Eight further free routes are wired behind the
+same admission: Z.ai GLM Flash (permanently $0, unpublished dynamic limits,
+conservative caps), Gemini Flash (key-gated, explicitly public prompts only
+because free-tier data trains Google products, unpublished per-project
+limits), NVIDIA NIM (key-gated, ~40 RPM, prototyping/research/testing
+licence only), DeepInfra ($5 signup trial, expiry risk), Cohere (trial key,
+1,000 calls/month, evaluation licence), and the keyless emergency gateways
+OVHcloud (2 req/min per shared runner IP), LLM7 (fragile unpublished
+limits) and Pollinations classic (100/day per IP, legacy). Keyless routes
+run with strict admission caps; key-gated routes stay disabled until their
+secret exists. One key per provider, never rotated to evade limits.
+Mistral's free API, Hugging Face free credits and GitHub Models no longer
+exist as free routes.
+

@@ -26,6 +26,34 @@ export const verifiedFreeLimits=Object.freeze([
  // 20 RPM, 20 requests/day, 200K tokens/day per model. No tokens-per-minute
  // figure is published; 10K/request bounds a day of 20 requests to the cap.
  {provider:'sambanova',model:'gpt-oss-120b',requestsPerDay:20,tokensPerDay:200000,tokensPerMinute:10000,verified:'2026-12-15',source:'https://docs.sambanova.ai/docs/en/models/rate-limits'},
+ // Z.ai GLM Flash: permanently $0, limits unpublished (dynamic concurrency,
+ // ~1 concurrent, ~1000 req/day reported), checked 2026-12-15. Caps are
+ // deliberately half the reported figure.
+ {provider:'zai',model:'glm-4.7-flash',requestsPerDay:500,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-15',source:'https://docs.z.ai/guides/overview/pricing'},
+ {provider:'zai',model:'glm-4.5-flash',requestsPerDay:500,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-15',source:'https://docs.z.ai/guides/overview/pricing'},
+ // OVHcloud AI Endpoints keyless anonymous: 2 req/min per IP per model,
+ // checked 2026-12-15. Runner IPs are shared; 120/day is the admission bound.
+ {provider:'ovh',model:'gpt-oss-120b',requestsPerDay:120,tokensPerDay:500000,tokensPerMinute:16000,verified:'2026-12-15',source:'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/'},
+ // LLM7 keyless gateway: limits unpublished/unstable, ~100K tokens/day
+ // reported for token tier, checked 2026-12-15. Emergency route only.
+ {provider:'llm7',model:'gpt-oss:20b',requestsPerDay:100,tokensPerDay:100000,tokensPerMinute:8000,verified:'2026-12-15',source:'https://llm7.io'},
+ // Pollinations classic keyless: 100 text replies/day per IP, 45s spacing,
+ // legacy tier, checked 2026-12-15. Emergency route only.
+ {provider:'pollinations',model:'openai-fast',requestsPerDay:100,tokensPerDay:150000,tokensPerMinute:8000,verified:'2026-12-15',source:'https://pollinations.ai'},
+ // DeepInfra $5 signup trial (no card, expiry risk like Cerebras), checked
+ // 2026-12-15. Caps conserve the trial credit; route dies when it ends.
+ {provider:'deepinfra',model:'meta-llama/Llama-3.3-70B-Instruct',requestsPerDay:200,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-15',source:'https://deepinfra.com/pricing'},
+ // Cohere trial key: 1,000 calls/month, 20 RPM chat, evaluation licence
+ // only, checked 2026-12-15. 33/day bounds a month inside the cap.
+ {provider:'cohere',model:'command-a-03-2025',requestsPerDay:33,tokensPerDay:500000,tokensPerMinute:30000,verified:'2026-12-15',source:'https://docs.cohere.com/docs/rate-limits'},
+ // NVIDIA NIM free developer endpoints: ~40 RPM, prototyping/research/
+ // testing licence only, limits otherwise unpublished, checked 2026-12-15.
+ {provider:'nvidia',model:'meta/llama-3.3-70b-instruct',requestsPerDay:500,tokensPerDay:1000000,tokensPerMinute:30000,verified:'2026-12-15',source:'https://build.nvidia.com'},
+ // Gemini free tier: limits unpublished/per-project (Flash ~250 req/day
+ // reported), free-tier data trains Google products, checked 2026-12-15.
+ // Public prompts only; enforced in rotation via publicOnly.
+ {provider:'gemini',model:'gemini-2.5-flash',requestsPerDay:250,tokensPerDay:1000000,tokensPerMinute:250000,verified:'2026-12-15',source:'https://ai.google.dev/gemini-api/docs/rate-limits'},
+ {provider:'gemini',model:'gemini-2.5-flash-lite',requestsPerDay:500,tokensPerDay:1000000,tokensPerMinute:250000,verified:'2026-12-15',source:'https://ai.google.dev/gemini-api/docs/rate-limits'},
 ].map(Object.freeze));
 
 export const defaultFreeTierFraction=0.25;
@@ -78,4 +106,5 @@ export function d1ModelBudget(db,{fraction=defaultFreeTierFraction}={}){
   },
  });
 }
+
 

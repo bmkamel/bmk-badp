@@ -206,10 +206,22 @@ if(stage==='assign'){
    run,provider,plan.kind,status,elapsed,Number.isFinite(usage?.cost)?usage.cost:null);
  };
  await start(assignmentRoles.implementation,'implement',plan.kind);
- const generated=plan.localProfile?acceptLocalDirector({packet:load(temp+'/director-local-proposal.json'),plan,run,attempt:process.env.GITHUB_RUN_ATTEMPT,source:sources[plan.allowedFiles[0]]}):await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
+ let generated;
+ if(plan.localProfile){
+  // The local open-weight fallback runs on a best-effort job that can crash
+  // (CPU core dump) or time out. If it produced no proposal, degrade to a
+  // graceful block below instead of throwing and failing the whole cycle.
+  try{
+   if(!existsSync(temp+'/director-local-proposal.json'))throw Error('local_fallback_unavailable');
+   generated=acceptLocalDirector({packet:load(temp+'/director-local-proposal.json'),plan,run,attempt:process.env.GITHUB_RUN_ATTEMPT,source:sources[plan.allowedFiles[0]]});
+  }catch(localError){
+   const code=String(localError?.message??localError).match(/^[a-z_]+$/)?.[0]??'local_fallback_unavailable';
+   generated={result:undefined,reason:code,attempts:[{provider:'local-open-weight',outcome:'provider_or_validation_failure',code}]};
+  }
+ }else generated=await generateDashboardCandidate({routing,kind:plan.kind,sources,opportunity:research.opportunity,db:d1,record,
   apiKey:process.env.OPENROUTER_API_KEY,openRouterBackupApiKey:process.env.OPENROUTER_API_KEY_2,groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   cerebrasApiKey:process.env.CEREBRAS_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN});
- if(plan.localProfile)await record(generated.provider,'accepted',undefined);
+ if(plan.localProfile&&generated.result)await record(generated.provider,'accepted',undefined);
  const trail=(generated.attempts??[]).map(a=>a.provider+':'+a.outcome).join(' -> ');
  if(!generated.result){
   await outcome('blocked');

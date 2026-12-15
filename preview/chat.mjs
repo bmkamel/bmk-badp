@@ -8,19 +8,14 @@ const projectId = 'badp-chat';
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const encoder = new TextEncoder();
 const statement = (db, sql, ...params) => db.prepare(sql).bind(...params);
-// A version links back to an earlier task's preview. Its link lives in the existing
+// A version is an edit of an earlier task's preview. Its link lives in the existing
 // attachment_text column with attachment_name NULL; user attachments always carry
-// a name, so the two never collide and no schema change is needed. Two shapes exist:
-// an edit carries a heading (one changed visible element); a restore carries
-// restore:true and copies the linked version's preview verbatim into a new version.
+// a name, so the two never collide and no schema change is needed.
 export function versionLink(task) {
   if (!task || task.attachment_name !== null || typeof task.attachment_text !== 'string') return null;
   try {
     const link = JSON.parse(task.attachment_text);
-    if (!uuid.test(link?.versionOf ?? '')) return null;
-    if (typeof link.heading === 'string') return link;
-    if (link.restore === true) return link;
-    return null;
+    return uuid.test(link?.versionOf ?? '') && (typeof link.heading === 'string' || link.restore === true) ? link : null;
   } catch { return null; }
 }
 // The bounded editor changes exactly one visible element: the page title.
@@ -113,15 +108,13 @@ async function execute(env, owner, id) {
     const link = versionLink(current);
     const generator = {async generate({phase}) {
       if (link && phase === 'plan') return {plan: {goal: current.prompt, steps: [
-        {id: 'inspect', kind: 'inspect', description: link.restore ? 'Load the version being restored' : 'Load the version being edited', dependsOn: []},
+        {id: 'inspect', kind: 'inspect', description: 'Load the version being edited', dependsOn: []},
         {id: 'test', kind: 'test', description: 'Validate offline static markup', dependsOn: ['inspect']},
-        {id: 'preview', kind: 'preview', description: link.restore ? 'Save the restored version for review' : 'Save the new version for review', dependsOn: ['test']},
+        {id: 'preview', kind: 'preview', description: 'Save the new version for review', dependsOn: ['test']},
       ]}};
       if (link) {
         const base = await d1RunStore(db).latestArtifact(link.versionOf, projectId, 'preview');
         if (typeof base?.html !== 'string') throw Error('edit_base_missing');
-        // A restore re-saves the linked version's preview byte-for-byte as a new version;
-        // an edit changes exactly one visible element. Neither mutates the linked version.
         return {patches: [{path: 'app/index.html', content: link.restore ? base.html : replaceHeading(base.html, link.heading)}]};
       }
       if (phase === 'plan') return {plan: {goal: current.prompt, steps: [
@@ -192,8 +185,6 @@ export async function chatRoute(request, env, context, headers) {
         return reply({error: 'invalid_input'}, 400);
       }
       if (restoreOf !== undefined) {
-        // Restoring an earlier version adds a new version with that version's content;
-        // it never overwrites or deletes any existing version (additive history).
         if (!uuid.test(restoreOf ?? '') || attachment || editOf !== undefined) return reply({error: 'invalid_input'}, 400);
         const base = await internal(db, owner, restoreOf);
         if (base?.state !== 'review' || !await d1RunStore(db).latestArtifact(restoreOf, projectId, 'preview')) return reply({error: 'invalid_base'}, 409);

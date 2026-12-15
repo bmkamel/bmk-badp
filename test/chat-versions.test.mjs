@@ -78,6 +78,12 @@ for (const {lang, prompt, edit, expected, dir} of [
     assert.equal(heading(after), expected, 'the visible title changed');
     assert.equal(withoutHeading(after), withoutHeading(before), 'nothing else changed');
     assert.equal(await (await call('/api/chat/' + original + '/preview/inline')).text(), before, 'the original version is unchanged');
+
+    const restored = crypto.randomUUID();
+    assert.equal((await call('/api/chat', {method: 'POST', body: {id: restored, prompt: 'Restore it', restoreOf: original}})).status, 202);
+    assert.equal(await (await call('/api/chat/' + restored + '/preview/inline')).text(), before);
+    assert.equal(await (await call('/api/chat/' + version + '/preview/inline')).text(), after);
+    assert.equal((await (await call('/api/chat/' + restored)).json()).versionOf, original);
   } finally { close(); }
 });
 
@@ -101,6 +107,7 @@ test('edits stay private, bounded and escaped', async () => {
     assert.equal((await call('/api/chat', {method: 'POST', body: {id: crypto.randomUUID(), prompt: 'Change the title to "X"', editOf: crypto.randomUUID()}})).status, 409,
       'only an existing version in review can be edited');
     assert.equal((await call('/api/chat', {method: 'POST', body: {id: crypto.randomUUID(), prompt: 'Change the title to "X"', editOf: 'not-a-uuid'}})).status, 400);
+    assert.equal((await call('/api/chat', {method: 'POST', body: {id: crypto.randomUUID(), prompt: 'Restore it', restoreOf: crypto.randomUUID()}})).status, 409);
   } finally { close(); }
 });
 

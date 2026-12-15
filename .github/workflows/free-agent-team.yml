@@ -1,11 +1,10 @@
 name: BADP Free Agent Team (shadow)
-# Manual and scheduled shadow runs of the free agent team: qualify a wave of roles,
-# or run one engineering task. It records evidence only: no PR,
-# merge, deployment or engineering-task write. Publication remains with the
-# native engineering queue and its existing gates.
+# Scheduled and manual shadow runs qualify role waves and turn current research gaps into
+# bounded candidate evidence. They never open PRs, merge, deploy or write engineering tasks;
+# publication remains with the native engineering queue and its existing gates.
 on:
   schedule:
-    # Bounded shadow preparation; no publication or deployment permissions.
+    # Bounded, quota-governed shadow qualification and candidate evidence; no publication or deployment.
     - cron: '17,47 * * * *'
   workflow_run:
     workflows: ['BADP Director Assignments']
@@ -94,7 +93,7 @@ jobs:
       github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
       vars.BADP_ENGINEERING_PAUSED != 'true' &&
       ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
-       (vars.BADP_SHADOW_AUTO_ENABLED == 'true' && (github.event_name == 'schedule' ||
+       (github.event_name == 'schedule' ||
        (github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.path == '.github/workflows/director-assignments.yml' &&

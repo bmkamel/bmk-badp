@@ -33,9 +33,10 @@ test('repository lease excludes other projects and wrong owners',async t=>{
 test('capacity reads current UTC rows without reservation',async t=>{
  const {db,sql}=fixture(t);
  sql.exec("INSERT INTO ai_daily_budget VALUES ('groq',CAST(unixepoch()/86400 AS INTEGER),8,40000)");
- const result=await readFreeCapacity({db,configured:[{id:'groq',verifiedFree:true},{id:'openrouter-free',verifiedFree:true}]});
- assert.equal(result.candidates[0].provider,'openrouter-free');
- assert.equal(sql.prepare('SELECT count(*) AS n FROM ai_daily_budget').get().n,1);
+ sql.exec("INSERT INTO ai_daily_budget VALUES ('openrouter-free',CAST(unixepoch()/86400 AS INTEGER),8,40000)");
+ const result=await readFreeCapacity({db,configured:[{id:'cerebras',verifiedFree:true},{id:'workers-ai',verifiedFree:true}]});
+ assert.deepEqual(result.candidates.map(x=>x.provider),['cerebras','workers-ai']);
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM ai_daily_budget').get().n,2,'capacity discovery does not reserve or mutate quota');
 });
 test('evidence loader denies stale and unverified qualification',async()=>{
  const scope={projectId:'p',taskId:'t',repository:'bmkamel/bmk-badp',baseSha,task:'patch'};

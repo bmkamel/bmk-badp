@@ -19,6 +19,15 @@ test('capacity respects configured free providers and does not reserve',()=>{
  assert.equal(result.candidates[0].provider,'openrouter-free');assert.equal(result.reservationRequired,true);
  assert.equal(planFreeCapacity({...args,configured:[args.configured[0]]}).state,'deferred');
 });
+test('capacity preflight recognizes every supported free route and filters only configured providers',()=>{
+ const providers=['groq','openrouter-free','cerebras','workers-ai'];
+ const rows=providers.map(provider=>({provider,day:4,requests:provider==='groq'||provider==='openrouter-free'?8:0,units:0}));
+ const configured=providers.map(id=>({id,verifiedFree:true}));
+ const result=planFreeCapacity({rows,configured,day:4,requiredCalls:1,requiredUnits:100});
+ assert.deepEqual(result.candidates.map(x=>x.provider),['cerebras','workers-ai']);
+ assert.equal(planFreeCapacity({rows,configured:[{id:'groq',verifiedFree:true}],day:4}).state,'deferred');
+ assert.equal(result.reservationRequired,true);
+});
 test('skill evidence scoped to version, task artifact and independent checks',()=>{
  const e={trustedVerifier:true,skillId:'OPC-001',version:'1.0.0',engine:'opencode',projectId:'p',baseSha,artifactDigest:'a'.repeat(64),checks:{'scope-validated':true,'independent-tests':true,'review-required':true}};
  assert.equal(verifySkillEvidence({skillId:'OPC-001',projectId:'p',baseSha,evidence:e}),true);

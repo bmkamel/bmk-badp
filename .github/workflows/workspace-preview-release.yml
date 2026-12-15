@@ -6,7 +6,6 @@ on:
       - 'preview/chat-page.mjs'
       - 'preview/chat.mjs'
       - 'preview/worker.mjs'
-      - '.github/workflows/workspace-preview-release.yml'
       - 'src/workspace-preview-release.mjs'
       - 'test/workspace-preview-release.test.mjs'
       - 'test/chat.test.mjs'
@@ -14,6 +13,8 @@ on:
       - 'test/chat-versions.test.mjs'
       - 'scripts/open-weight-cpu-probe.mjs'
       - 'scripts/workspace-preview-api-director.mjs'
+# This file is not in its own trigger paths: a change to it is a workflow change
+# and is judged by BADP Workflow Change Review, which runs from main.
 permissions:
   contents: read
 concurrency:

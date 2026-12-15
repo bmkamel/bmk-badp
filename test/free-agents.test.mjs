@@ -37,7 +37,7 @@ test('five agents map to roster roles with independent author, tester and approv
  assert.equal(assertIndependentAgents(),true);
  for(const agent of Object.values(freeAgents)){
   assert.ok(agent.route.length>=1);
-  assert.ok(agent.route.every(r=>['cerebras','groq','workers-ai','sambanova','openrouter-free','local'].includes(r.provider)),'free routes only');
+  assert.ok(agent.route.every(r=>['cerebras','groq','workers-ai','sambanova','zai','gemini','nvidia','deepinfra','cohere','ovh','llm7','pollinations','openrouter-free','local'].includes(r.provider)),'free routes only');
   assert.equal(agent.route.at(-1).provider,'local','local open-weight model is the last resort');
   assert.match(agent.system,/JSON/);
  }
@@ -113,7 +113,11 @@ test('free routes: per-model admission, fallback only on quota, never a paid rou
   assert.deepEqual(urls.map(u=>u[1]),['openai/gpt-oss-120b','openai/gpt-oss-20b','openrouter/free']);
   assert.equal(usage[0].agent,'planner');
   const unverified=createFreeAgentInfer({db,groqApiKey:'gsk-test',groqFreeVerified:false,fetcher});
-  await assert.rejects(()=>unverified({agent:freeAgents.planner,messages:[{role:'system',content:'s'},{role:'user',content:'u'}]}),/free_route_unconfigured/);
+  // Unverified Groq is never used; the always-available keyless emergency
+  // routes answer instead, still with no paid path.
+  const keyless=await unverified({agent:freeAgents.planner,messages:[{role:'system',content:'s'},{role:'user',content:'u'}]});
+  assert.equal(keyless.route,'ovh-gpt-oss-120b');
+  assert.equal(keyless.provider,'ovh');
  }finally{sql.close();}
 });
 
@@ -127,4 +131,6 @@ test('autonomy metrics count only BADP-published PRs',()=>{
  ],{now:new Date('2026-12-14T00:00:00Z')});
  assert.deepEqual(m,{total:5,merged:4,autonomousMerged:2,autonomousSharePercent:50,lastSevenDays:{merged:3,autonomousMerged:1},humanAssistedMerged:2});
 });
+
+
 

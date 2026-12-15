@@ -14,9 +14,9 @@ const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];
 const agent={id:'planner',tier:'large'};
 
 test('routes are free providers only and end at the local open-weight model',()=>{
- assert.deepEqual(routeOrder('large').map(r=>r.id),['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']);
- assert.deepEqual(routeOrder('small').map(r=>r.id),['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']);
- assert.ok(freeRoutes.every(r=>['cerebras','groq','workers-ai','sambanova','openrouter-free','local'].includes(r.provider)));
+ assert.deepEqual(routeOrder('large').map(r=>r.id),['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']);
+ assert.deepEqual(routeOrder('small').map(r=>r.id),['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']);
+ assert.ok(freeRoutes.every(r=>['cerebras','groq','workers-ai','sambanova','zai','gemini','nvidia','deepinfra','cohere','ovh','llm7','pollinations','openrouter-free','local'].includes(r.provider)));
  assert.equal(classifyRouteError('cerebras_rate_limit'),'rate');
  assert.equal(classifyRouteError('cerebras_quota_denied'),'quota');
  assert.equal(classifyRouteError('cerebras_unavailable'),'outage');
@@ -38,14 +38,14 @@ test('rate limits cool down, quotas wait for the next UTC day, then rotation res
  const fetcher=async(url,init)=>{
   const model=JSON.parse(init.body).model;seen.push(model);
   if(url.includes('groq'))return groqLimited?new Response('{}',{status:429}):ok('{"from":"groq"}');
-  if(url.includes('openrouter'))return new Response('{}',{status:429});
+  if(url.includes('openrouter')||url.includes('ovh.net')||url.includes('llm7')||url.includes('pollinations'))return new Response('{}',{status:429});
   return ok('{"from":"local"}');
  };
  try{
   const r=createRotatingInfer({db,keys:{groq:'gsk-x',openrouter:'or-x'},groqFreeVerified:true,localPort:18739,fetcher,now:()=>clock});
   const first=await r.infer({agent,messages:msgs});
   assert.equal(first.route,'local-qwen-7b','never stops: falls through to the local model');
-  assert.deepEqual(seen,['openai/gpt-oss-120b','openai/gpt-oss-20b','openrouter/free','qwen-coder-7b-pinned']);
+  assert.deepEqual(seen,['openai/gpt-oss-120b','openai/gpt-oss-20b','openrouter/free','gpt-oss-120b','gpt-oss:20b','openai-fast','qwen-coder-7b-pinned'],'keyless emergency routes are tried before the local model');
   assert.equal(r.status()['groq-120b'],'cooling');
   seen.length=0;
   await r.infer({agent,messages:msgs});
@@ -108,12 +108,12 @@ test('security, cost and contract failures stop instead of rotating',async()=>{
  }finally{sql.close();}
 });
 
-test('one key per provider; no configured route means unconfigured, not paid',async()=>{
+test('one key per provider; no configured route (keyless excluded) means unconfigured, not paid',async()=>{
  const {sql,db}=memoryDb();
  try{
   assert.throws(()=>createRotatingInfer({db,keys:{groq:['gsk-a','gsk-b']}}),/one_key_per_provider/);
   const r=createRotatingInfer({db,keys:{groq:'gsk-x'},groqFreeVerified:false});
-  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_route_unconfigured/);
+  await assert.rejects(()=>r.infer({agent,messages:msgs,allowedRouteIds:['groq-120b']}),/free_route_unconfigured/);
  }finally{sql.close();}
 });
 
@@ -125,11 +125,11 @@ test('configured routes excluded by cooldown or persisted ranking report capacit
   const r=createRotatingInfer({db,keys:{openrouter:'or-x'},fetcher});
   await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
   await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
-  assert.equal(calls,1);
+  assert.equal(calls,4,'OpenRouter plus the three keyless emergency routes, then all cooling');
   const filtered=createRotatingInfer({db,keys:{openrouter:'or-x'},fetcher,
    feedback:{order:async()=>[],record:async()=>{throw Error('unexpected attempt');}}});
   await assert.rejects(()=>filtered.infer({agent,messages:msgs}),/free_capacity_exhausted/);
-  assert.equal(calls,1);
+  assert.equal(calls,4);
  }finally{sql.close();}
 });
 
@@ -195,4 +195,6 @@ test('independent route allowlist prevents fallback to the implementer even unde
   assert.equal(calls.length,1);
  }finally{sql.close();}
 });
+
+
 

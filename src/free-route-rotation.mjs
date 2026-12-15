@@ -4,6 +4,7 @@ import {createOpenRouterFreeTransport} from './openrouter-free.mjs';
 import {createCerebrasTransport} from './cerebras-transport.mjs';
 import {createWorkersAiTransport} from './workers-ai-transport.mjs';
 import {createSambaNovaTransport} from './sambanova-transport.mjs';
+import {createExtraFreeTransport,extraFreeProviders} from './extra-free-transports.mjs';
 import {d1ModelBudget} from './free-model-budget.mjs';
 
 // Rotation ACROSS distinct free providers and models, never across several
@@ -20,12 +21,20 @@ export const freeRoutes=Object.freeze([
  {id:'workers-ai-gemma',provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',tier:'any',location:'cloud'},
  {id:'sambanova-120b',provider:'sambanova',model:'gpt-oss-120b',tier:'large',location:'cloud'},
  {id:'openrouter-free',provider:'openrouter-free',model:'openrouter/free',tier:'any',location:'cloud'},
+ {id:'zai-glm-flash',provider:'zai',model:'glm-4.7-flash',tier:'any',location:'cloud'},
+ {id:'gemini-flash',provider:'gemini',model:'gemini-2.5-flash',tier:'any',location:'cloud',publicOnly:true},
+ {id:'nvidia-llama-70b',provider:'nvidia',model:'meta/llama-3.3-70b-instruct',tier:'large',location:'cloud'},
+ {id:'deepinfra-llama-70b',provider:'deepinfra',model:'meta-llama/Llama-3.3-70B-Instruct',tier:'large',location:'cloud'},
+ {id:'cohere-command-a',provider:'cohere',model:'command-a-03-2025',tier:'any',location:'cloud'},
+ {id:'ovh-gpt-oss-120b',provider:'ovh',model:'gpt-oss-120b',tier:'large',location:'cloud',keyless:true},
+ {id:'llm7-gpt-oss-20b',provider:'llm7',model:'gpt-oss:20b',tier:'small',location:'cloud',keyless:true},
+ {id:'pollinations-fast',provider:'pollinations',model:'openai-fast',tier:'small',location:'cloud',keyless:true},
  {id:'local-qwen-7b',provider:'local',model:'qwen-coder-7b-pinned',tier:'any',location:'runner'},
 ].map(Object.freeze));
 
 const preference=Object.freeze({
- large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']),
- small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','openrouter-free','local-qwen-7b']),
+ large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']),
+ small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']),
 });
 export const routeOrder=tier=>{
  if(!Object.hasOwn(preference,tier))throw Error('invalid_route_tier');
@@ -36,10 +45,10 @@ export const routeOrder=tier=>{
 // contract failure and stops the request instead of trying another route.
 // A rejected key on Cerebras or Workers AI (401/403) rests that route until the
 // next UTC day, like a spent quota, so the remaining free routes still answer.
-const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|sambanova_quota_denied|cerebras_not_authorized|workers_ai_not_authorized|sambanova_not_authorized)$/u;
+const quotaErrors=/^(cloud_quota_denied|groq_quota_denied|cerebras_quota_denied|workers_ai_quota_denied|sambanova_quota_denied|cerebras_not_authorized|workers_ai_not_authorized|sambanova_not_authorized|zai_quota_denied|zai_not_authorized|ovh_quota_denied|ovh_not_authorized|llm7_quota_denied|llm7_not_authorized|pollinations_quota_denied|pollinations_not_authorized|deepinfra_quota_denied|deepinfra_not_authorized|cohere_quota_denied|cohere_not_authorized|nvidia_quota_denied|nvidia_not_authorized|gemini_quota_denied|gemini_not_authorized)$/u;
 const authErrors=/^cloud_auth_rejected$/u;
-const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit|sambanova_rate_limit)$/u;
-const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|sambanova_unavailable|invalid_sambanova_response|sambanova_response_limit|local_model_unavailable|local_model_timeout)$/u;
+const rateErrors=/^(cloud_rate_limited|groq_rate_limit|cerebras_rate_limit|workers_ai_rate_limit|sambanova_rate_limit|zai_rate_limit|ovh_rate_limit|llm7_rate_limit|pollinations_rate_limit|deepinfra_rate_limit|cohere_rate_limit|nvidia_rate_limit|gemini_rate_limit)$/u;
+const outageErrors=/^(cloud_upstream_unavailable|groq_unavailable|cerebras_unavailable|workers_ai_unavailable|invalid_cerebras_response|cerebras_response_limit|invalid_workers_ai_response|workers_ai_response_limit|sambanova_unavailable|invalid_sambanova_response|sambanova_response_limit|zai_unavailable|invalid_zai_response|zai_response_limit|ovh_unavailable|invalid_ovh_response|ovh_response_limit|llm7_unavailable|invalid_llm7_response|llm7_response_limit|pollinations_unavailable|invalid_pollinations_response|pollinations_response_limit|deepinfra_unavailable|invalid_deepinfra_response|deepinfra_response_limit|cohere_unavailable|invalid_cohere_response|cohere_response_limit|nvidia_unavailable|invalid_nvidia_response|nvidia_response_limit|gemini_unavailable|invalid_gemini_response|gemini_response_limit|local_model_unavailable|local_model_timeout)$/u;
 export const cooldowns=Object.freeze({rateMs:60000,outageMs:120000});
 const nextUtcDay=now=>(Math.floor(now/86400000)+1)*86400000;
 
@@ -88,15 +97,18 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    createSambaNovaTransport({apiKey:keys.sambanova,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='workers-ai')return present(keys.workersAi)?
    createWorkersAiTransport({apiToken:keys.workersAi,model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
+  if(Object.hasOwn(extraFreeProviders,route.provider))return route.keyless||present(keys[route.provider])?
+   createExtraFreeTransport({provider:route.provider,apiKey:keys[route.provider],model:route.model,admission,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='local')return local;
   return null;
  };
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
- const infer=async ({agent,messages,schema,allowedRouteIds})=>{
+ const infer=async ({agent,messages,schema,allowedRouteIds,publicPrompt=false})=>{
   let last=Error('free_capacity_exhausted');
   const known=routeOrder(agent.tier??'large');
   if(allowedRouteIds!==undefined&&(!Array.isArray(allowedRouteIds)||!allowedRouteIds.length||new Set(allowedRouteIds).size!==allowedRouteIds.length||allowedRouteIds.some(id=>!known.some(r=>r.id===id))))throw Error('invalid_independent_routes');
-  const routes=allowedRouteIds===undefined?known:known.filter(r=>allowedRouteIds.includes(r.id));
+  const eligible=known.filter(r=>!r.publicOnly||publicPrompt===true);
+  const routes=allowedRouteIds===undefined?eligible:eligible.filter(r=>allowedRouteIds.includes(r.id));
   // A configured route may be excluded by cooldown or persisted budget history.
   // That is temporary capacity exhaustion, not missing configuration.
   const configured=routes.some(route=>!!build({...route}));
@@ -172,4 +184,5 @@ export function teamFeedback(statement,run){
   }
  };
 }
+
 

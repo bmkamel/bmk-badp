@@ -32,6 +32,7 @@ export async function officeRoute(request, env, headers) {
   all(`SELECT id,kind,run_id,pr,merge_sha,evidence,reason,stage_owner,created_at AS requested_at,updated_at,
    1 AS director_assignment,
    CASE WHEN status='deployed' AND merge_sha=json_extract(evidence,'$.deployment.sourceSha') THEN 'verified'
+    WHEN status IN ('merged','deployed') THEN 'verify_release'
     WHEN status='blocked' AND EXISTS (
      SELECT 1 FROM director_assignments AS recovered
      WHERE recovered.kind=director_assignments.kind AND recovered.status='deployed'

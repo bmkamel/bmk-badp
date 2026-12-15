@@ -250,7 +250,7 @@ test('a later receipt-backed delivery clears the matching old blocker from the l
   assert.equal(sql.prepare("SELECT status FROM director_assignments WHERE id='old-block'").get().status,'blocked','history is preserved in D1');
   add('mismatched','deployed',300,'b'.repeat(40),sha);
   add('awaiting-deploy','merged',400,null,sha);
-  const pending=await (await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1',SOURCE_SHA:sha},{})).json();
+  const pending=await (await officeRoute(new Request('https://x/api/office?fresh=1'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1',SOURCE_SHA:sha},{})).json();
   for (const id of ['mismatched','awaiting-deploy']) {
    const item=pending.assignments.find(a=>a.id===id);
    assert.equal(item.status,'verify_release');

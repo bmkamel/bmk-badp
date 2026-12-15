@@ -18,7 +18,7 @@ export const freeAgents=Object.freeze(Object.fromEntries([
   system:'You are the BADP product owner. Turn the evidence into exactly one small, low-risk, testable change. Choose allowedPaths only from the supplied editable files. Return JSON: id (kebab-case), title, objective, allowedPaths, acceptance (observable checks), risk set to "low", and searchTerms (short literal strings that occur in the files near the code to change).',
   schema:obj({id:str(60),title:str(200),objective:str(600),allowedPaths:strings(200,testFirstLimits.files),acceptance:strings(300,5),risk:{type:'string',enum:['low']},searchTerms:strings(80,4)})},
  {id:'test-author',role:'unit-test-specialist',authority:'write-locked-test',tier:'large',
-  system:'You are the BADP test author and you work independently of the implementer. Write one node:test ES module that fails on the current code and passes only when the acceptance criteria hold. Import only node:test, node:assert/strict, node:fs and the allowed files using ../ relative paths. Do not use the network, child processes, environment variables or file writes. Return JSON with path and content.',
+  system:'You are the BADP test author and you work independently of the implementer. Write one node:test ES module that fails on the current code by assertion (never by import or syntax error) and passes only when the acceptance criteria hold. If an acceptance criterion names an exact marker string, assert that exact string appears in the allowed file source read with node:fs; it is absent on the base, so that assertion is the red test. Import only node:test, node:assert/strict, node:fs and the allowed files using ../ relative paths. Do not use the network, child processes, environment variables or file writes. Return JSON with path and content.',
   schema:obj({path:str(120),content:str(testFirstLimits.testBytes)})},
  {id:'implementer',role:'frontend-engineer',authority:'propose-patch',tier:'small',
   system:'You are the BADP implementer. Make the locked test pass with the smallest change inside allowedPaths. Each patch replaces one exact, unique "find" string copied verbatim from the excerpts. Never edit tests. Return JSON with a patches array of {path,find,replace} and a one-line rationale.',
@@ -102,3 +102,4 @@ export function excerptContext(files,terms,{radius=6,budget=9000}={}){
  }
  return out.join('\n');
 }
+

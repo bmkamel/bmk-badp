@@ -77,3 +77,11 @@ test('maintenance contracts cover every lane and theme and reconstruct from the 
  assert.equal(maintenanceContractForGap('benchmark-mcp'),null);
  assert.equal(maintenanceContractForLane('unknown','empty-state'),null);
 });
+
+
+test('generated and maintenance contracts carry a base-absent marker for the locked red test',()=>{
+ const research=generatedContractForGap('benchmark-observability');
+ assert.match(research.plan.acceptance[0],/data-badp-gap="benchmark-observability"/);
+ const maintenance=maintenanceContractForLane('roster','loading-state');
+ assert.match(maintenance.plan.acceptance[0],/data-badp-maintenance="loading-state"/);
+});

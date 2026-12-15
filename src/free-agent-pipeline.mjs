@@ -141,7 +141,7 @@ export function verifyProposal({proposal,repoDir,base,runTests}={}){
 
 // Independent review requires a known model family and distinct provider.
  // OpenRouter's dynamic route cannot attest a family; it is not eligible here.
-const modelFamily=Object.freeze({'cerebras-120b':'gpt-oss','cerebras-qwen':'qwen','groq-120b':'gpt-oss','groq-20b':'gpt-oss','workers-ai-gemma':'gemma','local-qwen-7b':'qwen'});
+const modelFamily=Object.freeze({'cerebras-120b':'gpt-oss','cerebras-qwen':'qwen','groq-120b':'gpt-oss','groq-20b':'gpt-oss','workers-ai-gemma':'gemma','sambanova-120b':'gpt-oss','zai-glm-flash':'glm','nvidia-llama-70b':'llama','deepinfra-llama-70b':'llama','cohere-command-a':'command','ovh-gpt-oss-120b':'gpt-oss','llm7-gpt-oss-20b':'gpt-oss','local-qwen-7b':'qwen'});
 export function independentShadowRoutes(proposal){
  const stage=proposal?.stages?.at(-1);
  const used=freeRoutes.find(r=>r.id===stage?.route&&r.provider===stage?.provider&&r.model===stage?.model);
@@ -169,3 +169,4 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
  // Shadow mode records eligibility only; publication stays with the native queue.
  return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})});
 }
+

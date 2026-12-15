@@ -30,6 +30,15 @@ const requestStage=Object.freeze({
  merged:L('Merged; deployment unverified','مدمج؛ النشر غير متحقق'),
  deployed:L('Deployment unverified','النشر غير متحقق'), blocked:L('Blocked','متعثر'),
 });
+const requestNext=Object.freeze({
+ assigned:L('Wait for the implementation candidate','انتظر التعديل من فريق التنفيذ'),
+ implemented:L('Run the independent acceptance checks','شغّل فحوص القبول المستقلة'),
+ qa_passed:L('Prepare the candidate for independent review','جهّز التعديل للمراجعة المستقلة'),
+ pr_open:L('Review the linked pull request','راجع طلب الدمج المرتبط'),
+ merged:L('Verify the deployment against the merged revision','تحقّق أن النسخة المنشورة تطابق التعديل المدمج'),
+ deployed:L('Confirm the deployment receipt matches the merged revision','تحقّق أن إيصال النشر يطابق التعديل المدمج'),
+ blocked:L('Inspect the linked run and resolve the reported blocker','افحص التشغيل المرتبط وعالج سبب التعثر'),
+});
 function linkedProgress(ticket) {
  if(!text(ticket?.assignment_id,64)||!Object.hasOwn(requestStage,ticket?.state))return null;
  const verified=ticket.state==='deployed'&&ticket.release_verified===1&&Boolean(commitLink(ticket.merge_sha));
@@ -86,7 +95,12 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   }
   // A verified linked release closes the request projection. Keep the original
   // request and evidence in history, without pretending the request itself shipped.
-  const status=progress?.verified?'transferred':t.status;
+  const linkedOpen=progress&&!progress.verified&&['queued','transferred'].includes(t.status);
+  const status=progress?.verified?'transferred':linkedOpen?(ticket.state==='blocked'?'blocked':'linked'):t.status;
+  if(linkedOpen){
+   fallback=progress.role??'company-director';
+   next=requestNext[ticket.state];
+  }
   if(progress?.verified){
    fallback=progress.role??'release-verifier';
    next=L('Linked delivery verified; no further action','تم التحقق من التسليم المرتبط؛ لا إجراء مطلوب');

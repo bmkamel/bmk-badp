@@ -27,7 +27,7 @@ function client() {
   const statusLabel = {running:t('Running','يعمل الآن'), waiting:t('Waiting on you','ينتظرك'), blocked:t('Blocked','متعثر'), assigned:t('Assigned','مكلّف'),
     completed:t('Completed','مكتمل'), available:t('Available','متاح'), needs_qualification:t('Needs qualification','يحتاج تأهيلاً'), not_verified:t('Not verified','غير متحقق')};
   const taskStatus = {queued:t('Queued','في الانتظار'), running:t('Running','قيد التنفيذ'), blocked:t('Blocked','متعثرة'), paused:t('Paused','متوقفة'),
-    linked:t('Linked work active','تنفيذ مرتبط مفتوح'), historical:t('Past attempt','محاولة سابقة'), transferred:t('Transferred','أُحيلت للمدير'), verified:t('Verified','تم التحقق'), needs_scope:t('Needs scope','تحتاج نطاقاً'), inspected:t('Inspected','تم فحصها')};
+    verify_release:t('Deployment not verified','النشر غير متحقق'), linked:t('Linked work active','تنفيذ مرتبط مفتوح'), historical:t('Past attempt','محاولة سابقة'), transferred:t('Transferred','أُحيلت للمدير'), verified:t('Verified','تم التحقق'), needs_scope:t('Needs scope','تحتاج نطاقاً'), inspected:t('Inspected','تم فحصها')};
   const qualLabel = {qualified:t('Qualified','مؤهَّل'), not_qualified:t('Not qualified yet','غير مؤهل بعد'), not_verified:t('Not verified: no qualification record','غير متحقق: لا يوجد سجل تأهيل')};
   const phaseLabel = {qualify:t('qualification','التأهيل'), research:t('research','البحث'), plan:t('planning','التخطيط'), advise:t('advice','المشورة'),
     test:t('locked test','الاختبار المقفل'), implement:t('implementation','التنفيذ'), verify:t('verification','التحقق'), review:t('review','المراجعة')};

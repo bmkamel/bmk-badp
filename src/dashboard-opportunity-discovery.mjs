@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor,hasMobileSendAffordance,mobileSendAnchor,hasMobileTaskLinks,taskLinksAnchor,hasAdaptivePreviewHeight,previewHeightAnchor,hasMobileEditSend,editSendAnchor,hasConsentTarget,consentTargetAnchor,hasFileTarget,fileTargetAnchor} from './dashboard-task-engineering.mjs';
+import {hasDashboardTaskCards,taskCardsAnchor,hasComposerHintContrast,composerHintAnchor,hasMobileSendAffordance,mobileSendAnchor,hasMobileTaskLinks,taskLinksAnchor,hasAdaptivePreviewHeight,previewHeightAnchor,hasMobileEditSend,editSendAnchor,hasConsentTarget,consentTargetAnchor,hasFileTarget,fileTargetAnchor,verifyDashboardCandidate} from './dashboard-task-engineering.mjs';
 
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 const checks=Object.freeze([
@@ -14,7 +14,7 @@ const checks=Object.freeze([
  {id:'consent-target',priority:8,title:'Give the AI-draft consent checkbox a 24px minimum tap target',files:['preview/chat-page.mjs'],test:'dashboard-consent-target',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(consentTargetAnchor+'\n').length===2&&!hasConsentTarget(source['preview/chat-page.mjs'])},
  {id:'file-target',priority:9,title:'Give the attach-file input the 44px minimum height of the other controls',files:['preview/chat-page.mjs'],test:'dashboard-file-target',verifierAvailable:true,evidence:source=>source['preview/chat-page.mjs'].split(fileTargetAnchor+'\n').length===2&&!hasFileTarget(source['preview/chat-page.mjs'])},
  {id:'service-health',priority:3,title:'Show live status for connected engineering services',files:['preview/worker.mjs','preview/chat-page.mjs'],test:'dashboard-service-health',evidence:source=>!/service-health/.test(source['preview/worker.mjs']+source['preview/chat-page.mjs'])},
- {id:'quota-transparency',priority:4,title:'Show observed free-provider quota and unknown cost distinctly',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-quota-transparency',evidence:source=>!(/ai_daily_budget/.test(source['preview/engineering.mjs'])&&/quota/.test(source['preview/chat-page.mjs']))},
+ {id:'quota-transparency',priority:4,title:'Show observed free-provider reservations and unknown cost distinctly',files:['preview/engineering.mjs','preview/chat-page.mjs'],test:'dashboard-quota-transparency',verifierAvailable:true,evidence:source=>!verifyDashboardCandidate('dashboard-quota-transparency',source)},
 ]);
 
 // This is a read-only evidence inventory. Even trusted verifiers do not grant

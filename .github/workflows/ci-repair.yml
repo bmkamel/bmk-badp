@@ -1,0 +1,55 @@
+name: BADP CI Repair
+on:
+  workflow_run:
+    workflows: ["BADP CI"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  repair-plan:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Build bounded CI repair plan
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion || 'failure' }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url || '' }}
+        run: |
+          set -eu
+          is_team=false
+          case "$HEAD_BRANCH" in codex/*) is_team=true ;; esac
+          jq -n --arg conclusion "$CONCLUSION" --argjson isTeamPr "$is_team" '{conclusion: $conclusion, isTeamPr: $isTeamPr, paused: false, attempts: 0, touchedPaths: [], fixTouchesWorkflow: false, badpAppHasWorkflows: false, failureKind: "unknown"}' | node scripts/ci-repair-plan.mjs > repair-plan.json
+          cat repair-plan.json
+          {
+            echo '## BADP CI repair plan'
+            echo '```json'
+            cat repair-plan.json
+            echo '```'
+            echo "Failed run: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update repair issue
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -eu
+          title="BADP CI repair: run $RUN_ID"
+          body="Maintenance-engineer repair plan for failed run $RUN_URL"$'\n\n'"$(cat repair-plan.json)"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

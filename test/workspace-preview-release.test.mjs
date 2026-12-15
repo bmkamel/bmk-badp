@@ -103,3 +103,19 @@ test('the gate job runs the reviewer from the base revision with model keys only
  assert.match(wf,/^permissions:\n  contents: read$/m);
  assert.ok(!/\$\{\{ github\.event\.pull_request\.body \}\}[^\n]*\n[^\n]*run:/.test(job)&&/REVIEW_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/.test(job),'the body only reaches the script as an environment value');
 });
+
+test('exact quota evidence rejects drift and additional paths without changing gate permissions',async()=>{
+ const {exactQuotaCandidate}=await import('../src/workspace-preview-release.mjs');
+ const {quotaBase}=await import('./fixtures/quota-transparency-base.mjs');
+ const {deterministicDashboardCandidate}=await import('../src/dashboard-task-engineering.mjs');
+ const changedPaths=['preview/chat-page.mjs','preview/engineering.mjs'];
+ const baseSources=Object.fromEntries(changedPaths.map(p=>[p,quotaBase[p]]));
+ const headSources=deterministicDashboardCandidate('dashboard-quota-transparency',baseSources).result;
+ const evidence={changedPaths,baseSources,headSources};
+ assert.equal(exactQuotaCandidate(evidence),true);
+ for(const change of [{changedPaths:[...changedPaths,'preview/worker.mjs']},{headSources:baseSources},
+  {baseSources:headSources},{headSources:null},{headSources:{...headSources,[changedPaths[0]]:headSources[changedPaths[0]]+'\n// extra'}},
+  {headSources:{...headSources,'preview/worker.mjs':''}}])
+  assert.equal(exactQuotaCandidate({...evidence,...change}),false);
+ await assert.rejects(reviewWorkspacePreview({...context,changedPaths,infer:async()=>assert.fail('existing scope must remain closed')}),/review_scope/);
+});

@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {releaseDirectorDigest} from './company-release-manager.mjs';
+import {deterministicDashboardCandidate,verifyDashboardCandidate} from './dashboard-task-engineering.mjs';
 
 export const previewRuntimePaths=Object.freeze(['preview/chat-page.mjs','preview/chat.mjs','preview/worker.mjs']);
 export const previewTestPaths=Object.freeze(['test/chat.test.mjs','test/native-workspace.test.mjs','test/chat-versions.test.mjs']);
@@ -67,6 +68,15 @@ export function independentReviewers(implementer){
  const families=implementerFamilies[implementer];
  if(!families)throw Error('workspace_preview_implementer_unknown');
  return reviewerRoutes.filter(r=>r.provider!==implementer&&!families.includes('*')&&!families.includes(r.family));
+}
+
+// Stage 1: pure evidence validation. No release permission or reviewer changes.
+export function exactQuotaCandidate({changedPaths,baseSources,headSources}={}){
+ const kind='dashboard-quota-transparency',paths=['preview/chat-page.mjs','preview/engineering.mjs'];
+ if(!Array.isArray(changedPaths)||changedPaths.length!==paths.length||!paths.every(p=>changedPaths.includes(p)))return false;
+ if(!baseSources||!headSources||[baseSources,headSources].some(s=>Object.keys(s).length!==paths.length||!paths.every(p=>Object.hasOwn(s,p)&&typeof s[p]==='string')))return false;
+ const expected=deterministicDashboardCandidate(kind,baseSources);
+ return !!expected&&paths.every(p=>expected.result[p]===headSources[p])&&verifyDashboardCandidate(kind,headSources);
 }
 
 export function preparePreviewReview({pullRequest,base,head,qaHead,run,attempt,changedPaths,patch,snippets}={}){

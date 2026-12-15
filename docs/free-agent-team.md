@@ -1,5 +1,7 @@
 # BADP free agent team
 
+> Current state (2026-12-15): lanes are live, not shadow-only — first bot publication PR #314. See [STATE.md](STATE.md) for proven vs pending claims, routes, and guardrails. Sections below describing shadow/manual-only operation or private-repo minute limits are historical where they conflict with STATE.md.
+
 Owner direction 2026-12-14: build working AI agents at zero added cost. Research lanes prepare candidates in shadow stages (propose, offline verify, independent review). Only a candidate with an approved `handoff_ready` bundle enters the trusted publication stage (`scripts/research-publish.mjs`), which re-derives every digest without model-provider keys or executing model-authored code, then passes the native gate: PR, BADP CI, the workspace preview director for preview runtime paths, merge, deploy and live `sourceSha` verification. `BADP_ENGINEERING_PAUSED` and the D1 emergency stop block publication; stale, duplicate or held candidates publish nothing.
 
 ## Why
@@ -109,10 +111,9 @@ The local route is a pinned, digest-checked GGUF on llama.cpp, bound to loopback
 4. Widen the registered research contracts beyond the current four gaps, one reviewed contract at a time.
 
 
-## Beehive parallelism (private repository)
+## Beehive parallelism (repository now public)
 
-The repository stays private, so GitHub Actions minutes are the scarce
-resource (2,000 included minutes/month on the free plan for private repos),
+The repository was made public on 2026-12-15 after a clean secret scan, so standard GitHub Actions minutes are unlimited; the scarce resources are now free model quotas and the D1 daily read quota. Historical note: while private, minutes were the scarce resource (2,000 included minutes/month),
 not model quota. The beehive shape is therefore: many independent lanes,
 short cloud calls, and a hard cap on simultaneous runners.
 
@@ -226,3 +227,4 @@ lane does full work. When minutes run out, work defers; it does not bill.
 
 ## D1 read economy (5M rows/day free tier)
 Office poll 60s + 60s server cache (stale-if-error), chat poll 30s, per-process SELECT caching in lanes, indexes in db/0026. Estimate: office open 8h/day was ~2,880 polls x ~1,500 scanned rows = 4.3M rows/day alone; now ~480 polls, most cache hits, <0.2M. Chat poll 3s->30s cuts its reads 10x. Lane reference reads (roles/control/cycles) cached per run instead of per stage. Quota exhaustion defers with `d1_quota_deferred`, no retry hammering.
+

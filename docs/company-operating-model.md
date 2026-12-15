@@ -1,6 +1,6 @@
 # BADP AI company: operating guide
 
-BADP turns a product goal into scoped work with named owners, independent acceptance, and traceable releases. The roster defines more than 30 specialist roles. A **role** is a reusable assignment and its required capabilities. A **worker** is a qualified instance with a lease for a specific assignment. The personnel manager proposes staffing; only a qualified runtime can claim a job. Roles listed, slots planned, workers actually active, and live-model calls made are four different counts. Idle roles consume no provider requests.
+BADP turns a product goal into scoped work with named owners, independent acceptance, and traceable releases. Since the 2026-12-15 restructure (PR #313) the roster has **16 essential active roles**; 28 former roles are retired-merged into essential owners (registry IDs preserved). See [STATE.md](STATE.md). A **role** is a reusable assignment and its required capabilities. A **worker** is a qualified instance with a lease for a specific assignment. The personnel manager proposes staffing; only a qualified runtime can claim a job. Roles listed, slots planned, workers actually active, and live-model calls made are four different counts. Idle roles consume no provider requests.
 
 ## Product lifecycle
 
@@ -99,3 +99,4 @@ history preserved for DB compatibility):
   stores the decision in the cycle goals, and logs it with its evidence to
   the office activity feed. Logging only — a hire decision grants no
   execution or approval authority by itself.
+

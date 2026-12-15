@@ -39,3 +39,33 @@ test('the callback uses the initiating attempt when two OAuth tabs are open', as
     sqlite.close();
   }
 });
+
+
+test('custom domain derives its own OAuth callback; unknown origins fail closed', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    for (const sql of schema) sqlite.exec(sql);
+    const env = {
+      GITHUB_CLIENT_ID: 'test', GITHUB_CLIENT_SECRET: 'test',
+      SESSION_SECRET: 'test-session-secret-at-least-32-bytes!',
+      GITHUB_ALLOWED_ID: '123',
+      AUTH_DB: {prepare(sql) { return {bind(...args) { return {
+        run: async () => sqlite.prepare(sql).run(...args),
+        first: async () => sqlite.prepare(sql).get(...args) ?? null,
+      }; }}; }},
+    };
+    const start = await authRoute(new Request('https://badp.bmknexus.com/auth/github'), env);
+    assert.equal(start.status, 303);
+    assert.equal(new URL(start.headers.get('Location')).searchParams.get('redirect_uri'),
+      'https://badp.bmknexus.com/auth/github/callback');
+    const unknown = await authRoute(new Request('https://evil.example/auth/github'), env);
+    assert.equal(unknown.status, 503);
+    assert.match(await unknown.text(), /badp\.bmknexus\.com/);
+    const pinned = await authRoute(new Request(origin+'/auth/github'),
+      {...env, AUTH_ORIGIN: 'https://badp.bmknexus.com'});
+    assert.equal(pinned.status, 303);
+    assert.equal(pinned.headers.get('Location'), 'https://badp.bmknexus.com/auth/github');
+  } finally {
+    sqlite.close();
+  }
+});

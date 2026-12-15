@@ -1,8 +1,7 @@
 import {configured} from './auth.mjs';
-import {beginOAuth, exchangeIdentity} from './oauth.mjs';
+import {authOrigins, beginOAuth, callbackFor, exchangeIdentity} from './oauth.mjs';
 import {authStore, oauthLifetimeMs} from './auth-state.mjs';
 
-const origin = 'https://badp-r1-preview.bmkamel.workers.dev';
 const sessionCookie = '__Host-badp-session';
 const headers = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'};
 const cookie = (name, value, age) => name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
@@ -44,11 +43,18 @@ export async function authenticated(request, env) {
 export async function authRoute(request, env, fetcher = (...args) => globalThis.fetch(...args)) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/auth/')) return null;
-  if (url.origin !== origin || !authReady(env)) return new Response('Authentication unavailable', {status: 503, headers});
+  if (!authOrigins.includes(url.origin)) return new Response('Authentication unavailable on this domain. Sign in at https://badp.bmknexus.com', {status: 503, headers});
+  if (!authReady(env)) return new Response('Authentication unavailable', {status: 503, headers});
+  // A GitHub OAuth app has exactly one callback URL. When AUTH_ORIGIN pins the
+  // canonical origin, start sign-in there so the transaction cookie and the
+  // callback share a host; otherwise derive the callback from this origin.
+  const canonical = authOrigins.includes(env.AUTH_ORIGIN) ? env.AUTH_ORIGIN : url.origin;
+  if (url.pathname === '/auth/github' && request.method === 'GET' && url.origin !== canonical) return redirect(canonical + '/auth/github');
+  const callback = callbackFor(url.origin);
   try {
     const store = authStore(env.AUTH_DB);
     if (url.pathname === '/auth/github' && request.method === 'GET') {
-      const transaction = await beginOAuth(env);
+      const transaction = await beginOAuth(env, callback);
       const browser = await store.start(transaction);
       return redirect(transaction.url, [cookie(transactionCookie(transaction.state), browser, oauthLifetimeMs / 1000)]);
     }
@@ -57,11 +63,11 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
       if (!/^[-_a-zA-Z0-9]{43}$/.test(state ?? '')) throw Error('invalid_oauth_transaction');
       const key = transactionCookie(state);
       const transaction = await store.consume(state, read(request, key) ?? read(request, '__Host-badp-oauth'));
-      const account = await exchangeIdentity({code: url.searchParams.get('code'), state, transaction, env, fetcher});
+      const account = await exchangeIdentity({code: url.searchParams.get('code'), state, transaction, env, callback, fetcher});
       const session = await store.createSession(account);
       return redirect('/dashboard', [cookie(key, '', 0), cookie(sessionCookie, session, 3600)]);
     }
-    if (url.pathname === '/auth/logout' && request.method === 'POST' && request.headers.get('Origin') === origin) {
+    if (url.pathname === '/auth/logout' && request.method === 'POST' && authOrigins.includes(request.headers.get('Origin'))) {
       await store.revoke(read(request, sessionCookie));
       return redirect('/', [cookie(sessionCookie, '', 0)]);
     }
@@ -72,3 +78,4 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
     return new Response(`Authentication failed [${reason}]. ${message}`, {status: 403, headers});
   }
 }
+

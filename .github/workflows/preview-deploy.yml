@@ -124,6 +124,7 @@ jobs:
               {type:"d1", name:"ENGINE_DB", id:"c52bcd53-f510-4340-9a96-30eef4127345"},
               {type:"ai", name:"AI"},
               {type:"plain_text", name:"SOURCE_SHA", text:env.GITHUB_SHA},
+            {type:"plain_text", name:"AUTH_ORIGIN", text:"https://badp.bmknexus.com"},
               {type:"plain_text", name:"GITHUB_ALLOWED_ID", text:"293351277"},
               {type:"secret_text", name:"GITHUB_CLIENT_ID", text:env.GITHUB_CLIENT_ID},
               {type:"secret_text", name:"GITHUB_CLIENT_SECRET", text:env.GITHUB_CLIENT_SECRET},

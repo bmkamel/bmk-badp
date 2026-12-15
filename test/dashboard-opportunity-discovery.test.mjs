@@ -32,7 +32,7 @@ test('reports unmet dashboard contracts with immutable evidence but no execution
  assert.ok(report.every(item=>item.base===base&&item.executionAuthorized===false&&item.status==='review-required'));
  assert.ok(report.filter(item=>item.verifierAvailable).every(item=>item.excludedReason===null));
  assert.ok(report.filter(item=>!item.verifierAvailable).every(item=>item.excludedReason==='trusted_task_specific_verifier_missing'));
- assert.deepEqual(eligibleDashboardTasks(report).map(item=>item.requirement),['data-freshness','retry-visibility']);
+ assert.deepEqual(eligibleDashboardTasks(report).map(item=>item.requirement),['data-freshness','retry-visibility','quota-transparency']);
  assert.ok(report.every(item=>item.allowedFiles.length>0&&item.evidence.length===item.allowedFiles.length));
 });
 
@@ -54,12 +54,18 @@ test('discovery tracks each completed reviewed repair without authorizing execut
  const first=deterministicDashboardCandidate('dashboard-data-freshness',current);
  assert.ok(first);
  const afterFirst=discoverDashboardOpportunities({base,read:path=>first.result[path]});
- assert.deepEqual(eligibleDashboardTasks(afterFirst).map(item=>item.requirement),['retry-visibility']);
+ assert.deepEqual(eligibleDashboardTasks(afterFirst).map(item=>item.requirement),['retry-visibility','quota-transparency']);
  const second=deterministicDashboardCandidate('dashboard-retry-visibility',first.result);
  assert.ok(second);
  const afterSecond=discoverDashboardOpportunities({base,read:path=>second.result[path]});
- assert.deepEqual(eligibleDashboardTasks(afterSecond),[]);
+ assert.deepEqual(eligibleDashboardTasks(afterSecond).map(item=>item.requirement),['quota-transparency']);
  assert.ok(afterSecond.every(item=>item.executionAuthorized===false));
+});
+test('quota transparency disappears only after a fully verified bilingual candidate',()=>{
+ const candidate=deterministicDashboardCandidate('dashboard-quota-transparency',live);
+ assert.ok(candidate);
+ assert.equal(verifyDashboardCandidate('dashboard-quota-transparency',candidate.result),true);
+ assert.equal(discoverDashboardOpportunities({base,read:path=>candidate.result[path]}).some(item=>item.requirement==='quota-transparency'),false);
 });
 test('live inventory agrees with acceptance for both registered contracts',()=>{
  const findings=discoverDashboardOpportunities({base,read:path=>live[path]});

@@ -139,6 +139,15 @@ const contracts=Object.freeze({
    ['preview/chat-page.mjs',source=>/task\.attempts/.test(source)&&/Attempts/.test(source)&&/المحاولات/u.test(source)],
   ]),
  }),
+ 'dashboard-quota-transparency':Object.freeze({
+  requirement:'quota-transparency',priority:4,
+  files:Object.freeze(['preview/engineering.mjs','preview/chat-page.mjs']),
+  goal:'Show the UTC-day aggregate reservations recorded in ai_daily_budget for the four already approved free-provider routes. The API may expose only UTC day, aggregate observed request count, aggregate observed units, and null reported cost. The cost is unknown because this reservation table has no cost field. Label that cost as unknown in English and Arabic, and say that these are BADP observed reservations, not remaining vendor quota. Do not show credentials, model names, provider breakdowns, or claim remaining vendor capacity. Keep authorization and existing task views unchanged. Return exactly two source-anchored patches in the allowed files.',
+  checks:Object.freeze([
+   ['preview/engineering.mjs',source=>/const dailyProviderUsage=await db\.prepare\("SELECT CAST\(unixepoch\(\)\/86400 AS INTEGER\) AS day,COALESCE\(SUM\(requests\),0\) AS requests,COALESCE\(SUM\(units\),0\) AS units,NULL AS reportedCost FROM ai_daily_budget WHERE provider IN \('groq','openrouter-free','cerebras','workers-ai'\) AND day=CAST\(unixepoch\(\)\/86400 AS INTEGER\)"\)\.first\(\)/.test(source)&&/discovery,dailyProviderUsage,workspace/.test(source)],
+   ['preview/chat-page.mjs',source=>/dailyProviderUsage\.day/.test(source)&&/dailyProviderUsage\.requests/.test(source)&&/dailyProviderUsage\.units/.test(source)&&/Cost unknown/.test(source)&&/التكلفة غير معروفة/u.test(source)&&/not provider quota remaining/.test(source)&&/ليست الحصة المتبقية لدى المزود/u.test(source)],
+  ]),
+ }),
 });
 
 export function dashboardTaskContract(kind){return contracts[kind]??null;}
@@ -284,6 +293,21 @@ export function deterministicDashboardCandidate(kind,sources){
   if(sql.length!==2||reasons.length!==1||ui.includes('task.attempts'))return null;
   const anchor=sql.join('\n'),reason=reasons[0];
   patches=[{path:apiPath,find:anchor,replace:anchor.replaceAll('requested_at,','requested_at,attempts,')},{path:uiPath,find:reason,replace:"       if(Number.isInteger(task.attempts)) line.append(node('small',t('Attempts','المحاولات')+' '+task.attempts));\n"+reason}];
+ }else if(kind==='dashboard-quota-transparency'){
+  const usageAnchor='      const usage=await db.prepare(`SELECT u.task_id,u.run_id,u.provider,u.outcome,u.prompt_tokens,u.completion_tokens,u.reported_cost\n        FROM engineering_usage u JOIN engineering_model_tasks t ON t.id=u.task_id\n        WHERE t.owner=? ORDER BY u.recorded_at DESC LIMIT 30`).bind(owner).all();';
+  const workspaceLine='      const workspace=taskWorkspace({tasks:reconcileAttempts(results,await officeProof(db,env.SOURCE_SHA)),intake:intake.results,paused:control?.paused!==0});';
+  const replyLine='      return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery,workspace});';
+  const apiAnchor=[usageAnchor,workspaceLine,replyLine].join('\n');
+  const apiAdded=[usageAnchor,workspaceLine,"      const dailyProviderUsage=await db.prepare(\"SELECT CAST(unixepoch()/86400 AS INTEGER) AS day,COALESCE(SUM(requests),0) AS requests,COALESCE(SUM(units),0) AS units,NULL AS reportedCost FROM ai_daily_budget WHERE provider IN ('groq','openrouter-free','cerebras','workers-ai') AND day=CAST(unixepoch()/86400 AS INTEGER)\").first();",replyLine.replace('discovery,workspace','discovery,dailyProviderUsage,workspace')].join('\n');
+  const uiFirst='    const {tasks,intake=[],usage=[],paused,inspection,discovery,generatedAt,workspace=[]}=await engineering();';
+  const uiSecond="    const status=$('engineering-inspection');";
+  const uiThird="    status.textContent=(inspection ? t('Latest inspection: ','آخر فحص: ')+new Date(inspection.day*86400000).toISOString().slice(0,10) : '')+(generatedAt?' · '+t('Last updated: ','آخر تحديث: ')+new Date(generatedAt).toLocaleString():'');";
+  const uiAnchor=[uiFirst,uiSecond,uiThird].join('\n');
+  const uiReplacement=[uiFirst.replace('workspace=[]','workspace=[],dailyProviderUsage'),uiSecond,
+   "    status.append(node('br'),node('strong',t('Observed AI reservations (UTC day)','الحجوزات المرصودة للذكاء الاصطناعي (يوم UTC)')+' · '+new Date(dailyProviderUsage.day*86400000).toISOString().slice(0,10)),node('small',t('Requests','الطلبات')+' '+dailyProviderUsage.requests+' · '+t('Units','الوحدات')+' '+dailyProviderUsage.units+' · '+t('Cost unknown','التكلفة غير معروفة')),node('small',t('Observed BADP reservations, not provider quota remaining.','الحجوزات المرصودة لدى BADP، وليست الحصة المتبقية لدى المزود.')));",
+   uiThird].join('\n');
+  if(!api.includes(apiAnchor)||!ui.includes(uiAnchor))return null;
+  patches=[{path:apiPath,find:apiAnchor,replace:apiAdded},{path:uiPath,find:uiAnchor,replace:uiReplacement}];
  }else return null;
  try{
   const proposal=JSON.stringify({patches});

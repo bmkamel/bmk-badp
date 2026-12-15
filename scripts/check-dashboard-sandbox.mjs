@@ -63,6 +63,12 @@ if(task.kind===directorEvidenceKind){
  officeSandbox({[directorEvidencePath]:expected[directorEvidencePath]},['test/director-evidence-contract.test.mjs']);
  process.exit(0);
 }
+if(task.kind==='dashboard-quota-transparency'){
+ officeSandbox({
+  'preview/engineering.mjs':expected['preview/engineering.mjs'],
+  'preview/chat-page.mjs':expected['preview/chat-page.mjs'],
+ },['test/locale-engineering.test.mjs']);
+}
 pull();
 const ui=readFileSync('preview/chat-page.mjs','utf8');
 const harness=`import assert from 'node:assert/strict';

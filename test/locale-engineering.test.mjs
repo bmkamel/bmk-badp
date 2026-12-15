@@ -105,9 +105,18 @@ test('durable intake is idempotent, scoped, and supports pause/resume',async()=>
     db.prepare('INSERT INTO engineering_discovery_runs(day,base_sha,run_id,report) VALUES (?,?,?,?)').run(20700,report.base,'42',JSON.stringify(report));
     db.prepare('INSERT INTO engineering_discovery_runs(day,base_sha,run_id,report) VALUES (?,?,?,?)').run(20700,'c'.repeat(40),'43',JSON.stringify({...report,base:'c'.repeat(40)}));
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM engineering_discovery_runs WHERE day=20700').get().n,2);
+    db.exec('CREATE TABLE ai_daily_budget (provider TEXT NOT NULL, day INTEGER NOT NULL, requests INTEGER NOT NULL, units INTEGER NOT NULL, PRIMARY KEY(provider,day))');
+    db.prepare('INSERT INTO ai_daily_budget(provider,day,requests,units) VALUES (?,CAST(unixepoch()/86400 AS INTEGER),?,?)').run('openrouter-free',3,8304);
     const get=await engineeringRoute(new Request('https://badp.test/api/engineering'),{ENGINE_DB:adapter,GITHUB_ALLOWED_ID:'owner'},{});
     assert.equal(get.status,200);
-    assert.deepEqual((await get.json()).discovery.report,report);
+    const payload=await get.json();
+    assert.deepEqual(payload.discovery.report,report);
+    if(payload.dailyProviderUsage){
+      assert.deepEqual(Object.keys(payload.dailyProviderUsage).sort(),['day','reportedCost','requests','units']);
+      assert.equal(payload.dailyProviderUsage.requests,3);
+      assert.equal(payload.dailyProviderUsage.units,8304);
+      assert.equal(payload.dailyProviderUsage.reportedCost,null);
+    }
   } finally {db.close();}
 });
 

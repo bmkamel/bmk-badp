@@ -39,20 +39,29 @@ export function researchShadowPlans({base,findings,availablePaths=[]}={}){
  }
  return eligible.sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap));
 }
-export async function claimResearchShadow(statement,{base,run,availablePaths,qualified,lane}){
+// Detailed variant reports why no candidate was claimed, so a lane that
+// finds nothing still leaves a visible office record instead of silence.
+export async function claimResearchShadowDetailed(statement,{base,run,availablePaths,qualified,lane}){
  if(!/^[a-f0-9]{40}$/.test(base)||!/^\d+$/.test(run??''))throw Error('invalid_shadow_identity');
  availablePaths=researchLanePaths(lane,availablePaths);
  const roles=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
- if(!roles.every(id=>qualified.includes(id)))return null;
+ if(!roles.every(id=>qualified.includes(id)))return {claim:null,reason:'roles_unqualified'};
  const active=await statement("SELECT role_id FROM agent_roles WHERE qualified=1");
  const liveQualified=qualified.filter(id=>active.results.some(r=>r.role_id===id));
- if(!roles.every(id=>liveQualified.includes(id)))return null;
+ if(!roles.every(id=>liveQualified.includes(id)))return {claim:null,reason:'roles_unqualified'};
  // Consider only current-revision completed research, never a stale proposal.
  const rows=await statement("SELECT findings FROM research_cycles WHERE base_sha=? AND outcome IN ('research-only','assigned','implemented','deployed') ORDER BY started DESC LIMIT 20",base);
  const candidates=new Map();
  for(const row of rows.results){
   let findings;try{findings=JSON.parse(row.findings);}catch{continue;}
   for(const p of researchShadowPlans({base,findings,availablePaths}))if(!candidates.has(p.gap))candidates.set(p.gap,p);
+ }
+ if(!candidates.size){
+  if(!rows.results.length){
+   const latest=await statement("SELECT base_sha FROM research_cycles ORDER BY started DESC LIMIT 1");
+   if(latest.results[0]&&latest.results[0].base_sha!==base)return {claim:null,reason:'stale_base'};
+  }
+  return {claim:null,reason:'no_baseline'};
  }
  for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
   const route='shadow-'+base;
@@ -74,10 +83,16 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
    RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]));
   if(result.results.length===1){
    const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
-   return {...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)};
+   return {claim:{...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)},reason:null};
   }
  }
- return null;
+ const gaps=[...candidates.keys()];
+ const attempts=await statement(`SELECT task,count(*) AS n,sum(state='done') AS done FROM agent_activity WHERE role_id='company-director' AND route=? AND task IN (${gaps.map(()=>'?').join(',')}) GROUP BY task`,'shadow-'+base,...gaps);
+ const exhausted=attempts.results.some(r=>Number(r.n)>=3||Number(r.done)>0);
+ return {claim:null,reason:exhausted?'attempts_exhausted':'conflict'};
+}
+export async function claimResearchShadow(statement,input){
+ return (await claimResearchShadowDetailed(statement,input)).claim;
 }
 
  // Only a known claim can be completed. Keep a short fixed outcome, never model

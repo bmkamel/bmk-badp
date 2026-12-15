@@ -66,6 +66,16 @@ test('completed roles link to their evidence; waiting roles name what they wait 
  assert.equal(by(s,'technical-writer').status,'waiting');
 });
 
+test('fresh completed work outranks a standing assignment in the office',()=>{
+ const s=officeState({qualifiedRows:all,caps,now,
+  tasks:[{id:'b',kind:'theme-actions',status:'queued',requested_at:now-40}],
+  activity:[{id:3,role_id:'implementation-lead',run_id:'222',phase:'plan',state:'done',summary:'no_eligible_research_gap:conflict',started_at:now-300,ended_at:now-290}]});
+ const lead=by(s,'implementation-lead');
+ assert.equal(lead.status,'completed');
+ assert.equal(lead.evidence.summary,'no_eligible_research_gap:conflict');
+ assert.equal(s.stats.assigned,0);
+});
+
 test('assignment board: each real task has one accountable owner, a next action and evidence',()=>{
  const tasks=[
   {id:'a',kind:'language-names',status:'blocked',reason:'attempts_exhausted',evidence:'https://github.com/bmkamel/bmk-badp/actions/runs/5',requested_at:now-50},

@@ -4,10 +4,14 @@ import {freeModelCaps} from '../src/free-model-budget.mjs';
 
 // Read-only data for the virtual office. GET only; it never writes or calls a model.
 // A missing table (before migration 0022) reads as empty rather than failing.
+let officeCache=null;const dbIds=new WeakMap();let dbSeq=0; // {key,at,data} 60s TTL: D1 rows-read economy
 export async function officeRoute(request, env, headers) {
  const reply = (data, status = 200) => Response.json(data, {headers, status});
  if (request.method !== 'GET') return reply({error: 'method_not_allowed'}, 405);
  const db = env.ENGINE_DB, owner = env.GITHUB_ALLOWED_ID;
+ if(db&&!dbIds.has(db))dbIds.set(db,++dbSeq);
+ const cacheKey=env.SOURCE_SHA?owner+'|'+env.SOURCE_SHA+'|'+dbIds.get(db):null;
+ if(cacheKey&&!new URL(request.url).searchParams.has('fresh')&&officeCache&&officeCache.key===cacheKey&&Date.now()-officeCache.at<60000)return reply({...officeCache.data,cached:true});
  if (!db) return reply({error: 'storage_unavailable'}, 503);
  const all = async (sql, ...params) => { try { return (await db.prepare(sql).bind(...params).all()).results ?? []; } catch { return []; } };
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
@@ -56,6 +60,11 @@ export async function officeRoute(request, env, headers) {
   if(a.route!=='checks-'+env.SOURCE_SHA||checks.has(a.role_id))continue;
   checks.set(a.role_id,{role:a.role_id,suite:a.task,state:a.state,summary:a.summary,link:runLink(a.run_id)});
  }
- return reply({checks:[...checks.values()],...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
-  intake:intake.map(i=>({...i,request:requests.find(t=>t.intake_id===i.id)})), tasks:reconcileAttempts([...direct,...tasks],proof), budget, caps: freeModelCaps()}),staffing:staffing?{...JSON.parse(staffing.report),link:runLink(staffing.run_id)}:null,cycles:cycles.map(c=>({...c,link:runLink(c.run_id)})),proposals:proposals.map(p=>({...p,link:runLink(p.run_id)}))});
+ const data={checks:[...checks.values()],...officeState({qualifiedRows, activity, paused: control ? control.paused !== 0 : false,
+  intake:intake.map(i=>({...i,request:requests.find(t=>t.intake_id===i.id)})), tasks:reconcileAttempts([...direct,...tasks],proof), budget, caps: freeModelCaps()}),staffing:staffing?{...JSON.parse(staffing.report),link:runLink(staffing.run_id)}:null,cycles:cycles.map(c=>({...c,link:runLink(c.run_id)})),proposals:proposals.map(p=>({...p,link:runLink(p.run_id)}))};
+ // Quota-blocked D1 returns empty reads; serve last-known with stale flag
+ // instead of a blank office, and never hammer retries.
+ if(activity.length===0&&qualifiedRows.length===0&&officeCache&&officeCache.key===cacheKey)return reply({...officeCache.data,stale:true});
+ if(cacheKey)officeCache={key:cacheKey,at:Date.now(),data};
+ return reply(data);
 }

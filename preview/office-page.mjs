@@ -762,7 +762,7 @@ function client() {
   }
   switchTab('team');
   load();
-  setInterval(() => { if (!document.hidden) load(); }, 10000);
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }
 

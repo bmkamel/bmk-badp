@@ -13,6 +13,7 @@ import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 import {createActivityRecorder} from '../src/agent-activity.mjs';
+import {cachedStatement,d1DeferReason} from '../src/d1-read-economy.mjs';
 
 import {admissions} from "./roster.mjs";
 const qualifiedRoles=admissions();
@@ -59,7 +60,8 @@ async function d1Infer(){
   assert.ok(data.success&&data.result[0]?.success);
   return data.result[0];
  };
- const db={prepare:sql=>({bind:(...params)=>({run:()=>statement(sql,...params)})})};
+ const cached=cachedStatement(statement);
+ const db={prepare:sql=>({bind:(...params)=>({run:()=>cached(sql,...params)})})};
  const usage=[];
  const infer=createFreeAgentInfer({db,feedback:teamFeedback(statement,process.env.GITHUB_RUN_ID),groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
   openrouterApiKey:process.env.OPENROUTER_API_KEY,cerebrasApiKey:process.env.CEREBRAS_API_KEY,sambanovaApiKey:process.env.SAMBANOVA_API_KEY,workersAiToken:process.env.CLOUDFLARE_WORKERS_AI_TOKEN,zaiApiKey:process.env.ZAI_API_KEY,llm7ApiKey:process.env.LLM7_API_KEY,deepinfraApiKey:process.env.DEEPINFRA_API_KEY,cohereApiKey:process.env.COHERE_API_KEY,nvidiaApiKey:process.env.NVIDIA_API_KEY,geminiApiKey:process.env.GEMINI_API_KEY,fraction:freeTierFraction(process.env.BADP_FREE_TIER_FRACTION),
@@ -67,7 +69,7 @@ async function d1Infer(){
   onUsage:u=>usage.push({agent:u.agent,route:u.route,prompt:u.usage?.prompt_tokens??null,completion:u.usage?.completion_tokens??null,cost:u.usage?.cost??null})});
  // The virtual office reads these records; writing them never affects the run.
  const activity=createActivityRecorder({db,runId:process.env.GITHUB_RUN_ID??null,onError:()=>{}});
- return {infer,usage,activity,statement};
+ return {infer,usage,activity,statement:cached};
 }
 
 if(mode==='propose'){

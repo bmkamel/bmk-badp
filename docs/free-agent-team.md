@@ -223,3 +223,6 @@ Actions minutes, not by supply: a full 12-lane wave costs roughly
 minutes and the 2,000 included private-repo minutes last about two weeks
 of twice-daily waves — far less at the chained 10-minute cadence if every
 lane does full work. When minutes run out, work defers; it does not bill.
+
+## D1 read economy (5M rows/day free tier)
+Office poll 60s + 60s server cache (stale-if-error), chat poll 30s, per-process SELECT caching in lanes, indexes in db/0026. Estimate: office open 8h/day was ~2,880 polls x ~1,500 scanned rows = 4.3M rows/day alone; now ~480 polls, most cache hits, <0.2M. Chat poll 3s->30s cuts its reads 10x. Lane reference reads (roles/control/cycles) cached per run instead of per stage. Quota exhaustion defers with `d1_quota_deferred`, no retry hammering.

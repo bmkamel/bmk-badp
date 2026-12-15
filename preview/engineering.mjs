@@ -29,7 +29,8 @@ export async function engineeringRoute(request, env, headers) {
         FROM engineering_usage u JOIN engineering_model_tasks t ON t.id=u.task_id
         WHERE t.owner=? ORDER BY u.recorded_at DESC LIMIT 30`).bind(owner).all();
       const workspace=taskWorkspace({tasks:reconcileAttempts(results,await officeProof(db,env.SOURCE_SHA)),intake:intake.results,paused:control?.paused!==0});
-      return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery,workspace});
+      const dailyProviderUsage=await db.prepare("SELECT CAST(unixepoch()/86400 AS INTEGER) AS day,COALESCE(SUM(requests),0) AS requests,COALESCE(SUM(units),0) AS units,NULL AS reportedCost FROM ai_daily_budget WHERE provider IN ('groq','openrouter-free','cerebras','workers-ai') AND day=CAST(unixepoch()/86400 AS INTEGER)").first();
+      return reply({generatedAt:new Date().toISOString(),tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery,dailyProviderUsage,workspace});
     }
     if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) return reply({error:'origin_not_allowed'}, 403);
     const data = await boundedJson(request).catch(() => null);

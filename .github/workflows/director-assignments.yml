@@ -7,9 +7,11 @@ name: BADP Director Assignments
 # after each of its own verified releases (the release job dispatches the next run).
 on:
   schedule:
-    # Safety net every 30 minutes: GitHub may delay or drop scheduled runs. Every
-    # run checks the hourly release cap; read-only research continues at the cap.
-    - cron: '11,41 * * * *'
+    # Every 10 minutes for continuous development; GitHub may delay or drop
+    # scheduled runs, so the watchdog re-ignites gaps. Each run still checks the
+    # hourly release cap and the quota governor; read-only research continues at
+    # the cap, so the tighter cadence never overspends the free quotas.
+    - cron: '*/10 * * * *'
   workflow_run:
     workflows: ['BADP Preview Deploy']
     types: [completed]

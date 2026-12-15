@@ -132,7 +132,7 @@ test('release pacing preserves research and independent checks without admitting
  assert.ok(pace>0&&pace<assign.indexOf('scripts/browser-qa.mjs')&&pace<assign.indexOf('director-assignment.mjs assign'),'pace runs first');
  assert.doesNotMatch(assign,/if: steps\.pace\.outputs\.open == 'true'/,'research and checks continue at the cap');
  assert.match(assign,/RELEASE_WINDOW_OPEN: \$\{\{ steps\.pace\.outputs\.open \}\}/);
- assert.match(workflow,/cron: '11,41 \* \* \* \*'/,'the schedule is a 30-minute safety net');
+ assert.match(workflow,/cron: '\*\/10 \* \* \* \*'/,'the schedule runs every 10 minutes for continuous development');
  const script=read('scripts/director-assignment.mjs');
  assert.match(script,/SELECT unixepoch\(\) AS now/,'one clock for both sides of the window');
  const discovery=script.indexOf('Promise.all([runBatch(query,{base,run}),discoverSources()])');

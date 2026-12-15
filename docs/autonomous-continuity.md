@@ -36,7 +36,7 @@ loop keeps moving.
 
 ## 3. Layer B — resilient watchdog (shipped)
 
-A new workflow `BADP Director Watchdog` runs every 15 minutes. It reads the
+A new workflow `BADP Director Watchdog` runs every 10 minutes. It reads the
 loop's signals — the last director run's state and age, in-flight board work,
 and the engineering-pause flag — and relaunches the director **only when it has
 genuinely failed or stalled**, never inside a cooldown:
@@ -73,18 +73,38 @@ lane's PR goes through the existing independent-review gate unchanged.
 
 ## 5. Zero-cost quota discipline
 
-- The watchdog cooldown and the existing hourly release cap bound dispatch rate.
-- `laneWidth` caps concurrent model work; providers are spread round-robin; the
-  daily budget admission (`ai_daily_budget`) still gates every call.
-- No paid provider, no quota bypass; providers fail over on exhaustion.
+A 10-lane target on a 10-minute cadence can burst far past the free daily caps,
+so the pure, unit-tested `src/quota-governor.mjs` (`governLanes`) decides how
+many lanes to actually launch each tick from the free budget that remains:
 
-## 6. Owner decisions required for Phase 2
+- It funds lanes only from each provider's remaining free budget (keeping a
+  reserve), spreads them most-available-first, and never over-commits a provider.
+- It **targets** the configured width (`BADP_DIRECTOR_LANES`, default 10) but
+  throttles to the highest fundable width, and degrades to **zero lanes →
+  research-only** when no free budget remains — graceful, never overspending,
+  never stopping the loop.
+- The watchdog cooldown and the existing hourly release cap bound dispatch rate;
+  the daily budget admission (`ai_daily_budget`) still gates every call. No paid
+  provider, no quota bypass; providers fail over on exhaustion.
 
-1. **Lane width `N`** — recommended start `2`, within free quotas, tunable later
-   via a repository variable `BADP_DIRECTOR_LANES`.
-2. **Merge serialization** — enable GitHub's native merge queue on `main`
-   (changes branch protection — owner decision), or use a `concurrency`-group
-   serialized release job (no new permission; can ship without a branch-protection
-   change).
-3. **Review/merge of `.github/workflows`, `scripts/`, `src/` changes** after the
-   independent review — these surfaces are security-sensitive and propose-only.
+If 10 lanes cannot be sustained free, the governor runs the highest free width
+and the actual sustained count is reported to the owner.
+
+## 6. Autonomy grant and the invariants that stay
+
+The owner has granted full self-development autonomy: lane target `10`
+(`BADP_DIRECTOR_LANES`), 10-minute cadence, and **direct self-merge and
+self-deploy after the automated gates pass — with no manual owner step** — with
+the trust boundary extended to self-merge in `src/`, `scripts/` and
+`.github/workflows` once those gates pass.
+
+Two safety invariants remain in force and are removed only on the owner's
+explicit instruction:
+
+1. **The independent automated review gate stays on every PR.** "No review"
+   means no *owner* review; it never means lower quality. The independent
+   reviewer is what makes autonomy safe and is never weakened or bypassed.
+2. **Gate-integrity tripwire.** Any self-change that touches the gate or
+   reviewer files themselves (`.github/workflows`, the reviewer logic) **alerts
+   the owner** and gets stricter scrutiny, so the loop cannot silently weaken
+   its own oversight.

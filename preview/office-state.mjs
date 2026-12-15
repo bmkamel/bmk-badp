@@ -78,6 +78,8 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   ...(Array.isArray(tasks) ? tasks : []).map(t => ({...t, source: 'task', title: text(t.kind, 120)})),
   ...(Array.isArray(intake) ? intake : []).map(t => ({...t, source: 'intake', title: text(t.command, 160)})),
  ].filter(t => text(t.id, 64) && text(t.status, 20));
+ const representedDirectorIds=new Set();
+ const directorIds=new Set(rows.filter(t=>t.source==='task'&&t.director_assignment===1&&t.status!=='verified'&&t.status!=='historical').map(t=>t.id));
  return rows.map(t => {
   let [fallback, next] = ownership(t.source, t.status, t.reason, paused,t.command);
   const tagged=t.source==='intake'&&officeRoster.some(r=>t.command?.endsWith('\n(@'+r.id+')'));
@@ -98,6 +100,7 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   const linkedOpen=progress&&!progress.verified&&['queued','transferred'].includes(t.status);
   const status=progress?.verified?'transferred':linkedOpen?(ticket.state==='blocked'?'blocked':'linked'):t.status;
   if(linkedOpen){
+   representedDirectorIds.add(ticket.assignment_id);
    fallback=progress.role??'company-director';
    next=requestNext[ticket.state];
   }
@@ -111,7 +114,8 @@ export function buildAssignments(tasks = [], intake = [], {paused = false} = {})
   const evidence = unique([prLink(t.pr), commitLink(t.merge_sha), runLink(t.run_id), urlLink(t.evidence),runLink(t.proofRun),runLink(ticket?.review_run),runLink(ticket?.run_id),prLink(ticket?.pr),commitLink(ticket?.merge_sha),urlLink(text(recorded?.qaRun,200)),urlLink(text(recorded?.run,200)),urlLink(text(recorded?.runUrl,200)),urlLink(text(recorded?.review?.run,200))]);
   return Object.freeze({id: text(t.id, 64), ...(tagged?{requestId:t.id,...(progress?{progress}:{})}:{}), source: t.source, title: t.title ?? text(t.id, 64), status: text(status, 20), owner, next,
    reason: text(t.reason, 80), evidence, requestedAt: int(t.requested_at), shipped: t.status === 'verified' && Boolean(t.merge_sha)});
- }).sort((a, b) => b.requestedAt - a.requestedAt);
+ }).filter(a=>a.source!=='task'||!directorIds.has(a.id)||!representedDirectorIds.has(a.id))
+  .sort((a, b) => b.requestedAt - a.requestedAt);
 }
 
 // No rows means the qualification state was never recorded: not verified.

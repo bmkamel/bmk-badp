@@ -165,3 +165,10 @@ test('the trusted runner judges the exact candidate head and ignores the PR copy
   assert.equal(r.record.code,'permission_change');
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('workflow files are judged by the workflow gate, not by the Workspace Preview gate',()=>{
+ const preview=readFileSync(join(root,'.github/workflows/workspace-preview-release.yml'),'utf8');
+ const paths=preview.slice(preview.indexOf('    paths:'),preview.indexOf('permissions:'));
+ assert.doesNotMatch(paths,/\.github\/workflows/u);
+ assert.match(readFileSync(join(root,gateWorkflowPath),'utf8'),/paths: \['\.github\/workflows\/\*\*'\]/u);
+});

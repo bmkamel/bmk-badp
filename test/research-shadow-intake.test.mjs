@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome,qaRepairFeedback} from '../scripts/research-shadow-intake.mjs';
+import {researchShadowPlans,researchLanes,researchLanePaths,researchLaneForGap,claimResearchShadow,claimResearchShadowDetailed,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome,qaRepairFeedback} from '../scripts/research-shadow-intake.mjs';
 import {proposeCandidate,preflightPrepared,implementPrepared,reviewProposal,independentShadowRoutes,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 const base='a'.repeat(40),gap='benchmark-version history';
@@ -274,3 +274,31 @@ test('offline test runners enable only namespace-local loopback before dropping 
 });
 
 
+
+test('a lane that claims nothing reports a reason code for the office record',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  const input={base,run:'20',qualified,availablePaths};
+  assert.deepEqual(await claimResearchShadowDetailed(statement,{...input,qualified:qualified.slice(1)}),{claim:null,reason:'roles_unqualified'});
+  assert.deepEqual(await claimResearchShadowDetailed(statement,input),{claim:null,reason:'no_baseline'});
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('9','b'.repeat(40),JSON.stringify(findings));
+  assert.deepEqual(await claimResearchShadowDetailed(statement,input),{claim:null,reason:'stale_base'});
+  const unbaselined=structuredClone(findings);unbaselined.goals.qualificationWork.outcomes[0].state='baseline_failed';
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(unbaselined));
+  assert.deepEqual(await claimResearchShadowDetailed(statement,input),{claim:null,reason:'no_baseline'});
+  db.prepare("UPDATE research_cycles SET findings=? WHERE base_sha=?").run(JSON.stringify(findings),base);
+  db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(gap,base,'10');
+  const first=await claimResearchShadowDetailed(statement,input);
+  assert.equal(first.claim.gap,gap);assert.equal(first.reason,null);
+  assert.deepEqual(await claimResearchShadowDetailed(statement,{...input,run:'21'}),{claim:null,reason:'conflict'});
+  assert.equal(await finishResearchShadow(statement,{base,run:'20',gap,outcome:'handoff_ready'}),true);
+  assert.deepEqual(await claimResearchShadowDetailed(statement,{...input,run:'22'}),{claim:null,reason:'attempts_exhausted'});
+  // The propose lane records the empty outcome in the office instead of exiting silently.
+  const shadow=readFileSync('scripts/free-agent-shadow.mjs','utf8');
+  assert.match(shadow,/activity\.note\(\{role:'company-director',phase:'plan',state:'done',summary:'no_eligible_research_gap:'\+/);
+ }finally{db.close();}
+});

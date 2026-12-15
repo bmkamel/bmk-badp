@@ -160,11 +160,13 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
   if (lastExecution?.state === 'running' && now - lastExecution.started_at < staleAfter) { status = 'running'; current = {task: lastExecution.task, phase: lastExecution.phase, url: lastExecution.url}; }
   else if (asking) { status = 'waiting'; current = {task: last.summary, phase: last.phase, url: last.url}; }
   else if (blockedTask) { status = 'blocked'; current = {task: blockedTask.title, assignment: blockedTask.id, url: blockedTask.evidence[0]?.url ?? null}; }
+  // Fresh finished work outranks a standing assignment, so completed lanes
+  // are visible instead of being masked by an older assigned task.
+  else if (lastExecution?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: lastExecution.summary ?? lastExecution.task, url: lastExecution.url}; }
   else if (mine.length) { status = 'assigned'; current = {task: mine[0].title, assignment: mine[0].id, url: mine[0].evidence[0]?.url ?? null}; }
   else if (q === 'not_verified') status = 'not_verified';
   else if (q === 'not_qualified') status = 'needs_qualification';
   else if ((lastExecution?.state === 'running' || lastExecution?.state === 'failed') && fresh) { status = 'blocked'; current = {task: lastExecution.state === 'running' ? 'stalled' : lastExecution.summary, phase: lastExecution.phase, url: lastExecution.url}; }
-  else if (lastExecution?.state === 'done' && fresh) { status = 'completed'; evidence = {summary: lastExecution.summary ?? lastExecution.task, url: lastExecution.url}; }
   const qualificationTask = q === 'qualified' ? null : L(`Run the free agent team workflow with qualify-wave ${role.wave}`, `شغّل مسار فريق الوكلاء بخيار qualify-wave ${role.wave}`);
   // Qualification outcomes are not evidence of completed delivery.
   const outcomes = feed.filter(a => a.role_id === role.id && a.phase && a.phase !== 'qualify' &&

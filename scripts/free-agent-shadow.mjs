@@ -1,5 +1,5 @@
 import {teamFeedback,freeRoutes} from '../src/free-route-rotation.mjs';
-import {claimResearchShadow,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome} from './research-shadow-intake.mjs';
+import {claimResearchShadowDetailed,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome} from './research-shadow-intake.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -100,8 +100,14 @@ if(mode==='propose'){
   })[r.provider]).map(r=>r.id);
   const implementationRoutes=shadowImplementationRoutes(configured);
   if(automated&&!implementationRoutes.length)throw Error('independent_reviewer_unavailable');
-  claim=automated?await claimResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE}):null;
-  if(automated&&!claim){save({status:'stopped',reason:'no_eligible_research_gap',usage});}
+  let claimReason=null;
+  if(automated)({claim,reason:claimReason}=await claimResearchShadowDetailed(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE}));
+  if(automated&&!claim){
+   // Leave a visible office record: an idle lane checked and found nothing
+   // eligible, with the reason, instead of exiting silently.
+   await activity.note({role:'company-director',phase:'plan',state:'done',summary:'no_eligible_research_gap:'+(claimReason??'unknown')});
+   save({status:'stopped',reason:'no_eligible_research_gap',detail:claimReason,usage});
+  }
   else{
    if(claim)activity.setTask(claim.gap);
    const sources=automated?[]:await fetchSources();

@@ -211,6 +211,9 @@ test('office API closes only owner-scoped requests with exact deployment receipt
   assert.equal(body.colleagues.find(c=>c.id===role).assignments.includes('mismatch'),true);
   assert.equal(body.colleagues.find(c=>c.id===role).assignments.includes('verified'),false);
   assert.equal(byId('mismatch').progress.verified,false);
+  assert.equal(byId('a-mismatch'),undefined,'do not show a second active card for the same assignment');
+  assert.equal(byId('a-verified').shipped,true,'keep the single verified delivery receipt');
+  assert.equal(body.colleagues.find(c=>c.id===role).assignments.includes('a-mismatch'),false);
   assert.equal(byId('foreign'),undefined);
   assert.equal(sql.prepare("SELECT status FROM engineering_intake WHERE id='verified'").get().status,'queued');
  }finally{sql.close();}

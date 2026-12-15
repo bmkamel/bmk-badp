@@ -30,6 +30,7 @@ export async function officeRoute(request, env, headers) {
    json_extract(evidence,'$.acceptanceAr') metric_ar FROM research_proposals
    ORDER BY json_extract(evidence,'$.priority'),last_seen DESC LIMIT 50`),
   all(`SELECT id,kind,run_id,pr,merge_sha,evidence,reason,stage_owner,created_at AS requested_at,updated_at,
+   1 AS director_assignment,
    CASE WHEN status='deployed' AND merge_sha=json_extract(evidence,'$.deployment.sourceSha') THEN 'verified'
     WHEN status='blocked' THEN 'blocked' ELSE 'running' END AS status
    FROM director_assignments WHERE status<>'deployed' OR id IN

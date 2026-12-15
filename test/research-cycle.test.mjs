@@ -90,6 +90,20 @@ test('team route health survives a new process without changing model tier or lo
  assert.ok(!next.some(r=>r.id==='cerebras-qwen'));
 });
 
+test('a persisted provider outage cools down across role-workflow runs and recovers after the bounded window',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('db/0024_research.sql','utf8'));
+ db.exec(freeModelBudgetSchema);
+ const statement=async(q,...args)=>({results:db.prepare(q).all(...args)});
+ try{
+  await teamFeedback(statement,'run-before-outage').record('cerebras-qwen','implementer','outage',1000);
+  const next=await teamFeedback(statement,'run-after-outage').order(routeOrder('small'),'implementer',freeModelCaps());
+  assert.equal(next[0].id,'groq-20b','the next eligible free provider receives the work');
+  assert.ok(!next.some(r=>r.id==='cerebras-qwen'),'the D1-recorded outage is honored by a fresh workflow instance');
+  assert.equal(next.at(-1).provider,'local','local free fallback remains last');
+ }finally{db.close();}
+});
+
 test('only current Chromium evidence resolves scoped benchmarks without granting execution',async()=>{
  const {recordBrowserBaseline}=await import('../src/research-cycle.mjs');
  const features=['browser testing','design system','visual edits'];

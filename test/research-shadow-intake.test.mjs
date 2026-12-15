@@ -78,7 +78,10 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
  assert.match(workflow,/max-parallel: 3/);
- assert.match(workflow,/vars\.BADP_SHADOW_AUTO_ENABLED == 'true'/,'speculative schedules require explicit enablement while delivery is being proven');
+ assert.doesNotMatch(workflow,/BADP_SHADOW_AUTO_ENABLED/,'bounded research lanes run automatically after qualifying triggers');
+ assert.match(workflow,/github.event_name == 'schedule' \|\|/,'scheduled activation is enabled');
+ assert.match(workflow,/vars\.BADP_ENGINEERING_PAUSED != 'true'/,'the owner pause remains an emergency stop');
+ assert.match(workflow,/github.event.workflow_run.head_sha == github.sha/,'workflow completion must match the current main revision');
  assert.match(workflow,/lane: \[ui, office, release\]/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);

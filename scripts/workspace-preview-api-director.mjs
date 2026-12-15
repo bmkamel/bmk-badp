@@ -5,7 +5,7 @@
 // changes are never approved. The verdict is recorded as an artifact and log.
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
-import {previewReleasePaths,reviewWorkspacePreview,implementerOf,independentReviewers,reviewerVerdict} from '../src/workspace-preview-release.mjs';
+import {quotaReviewPaths,reviewedTransform,reviewWorkspacePreview,implementerOf,independentReviewers,reviewerVerdict} from '../src/workspace-preview-release.mjs';
 import {createCerebrasTransport} from '../src/cerebras-transport.mjs';
 import {createGroqTransport} from '../src/groq-transport.mjs';
 import {createWorkersAiTransport} from '../src/workers-ai-transport.mjs';
@@ -20,7 +20,7 @@ const base=env.REVIEW_BASE,head=revision;
 // Diff from the merge base, so the reviewer judges only what this PR changes.
 const from=git(['merge-base',base,head]).trim();
 const changedPaths=git(['diff','--no-ext-diff','--name-only',from,head]).trim().split('\n');
-const patch=git(['diff','--no-ext-diff','--binary',from,head,'--',...previewReleasePaths]);
+const patch=git(['diff','--no-ext-diff','--binary',from,head]);
 const page=git(['show',head+':preview/chat-page.mjs']);
 const route=git(['show',head+':preview/chat.mjs']);
 const worker=git(['show',head+':preview/worker.mjs']);
@@ -32,6 +32,10 @@ const snippets=[
   '; dashboard frame-src self: '+worker.includes("frame-src 'self'")+'; top-level responses are cache no-store: '+worker.includes("'Cache-Control':'no-store'"),
 ];
 const implementer=implementerOf({author:env.REVIEW_AUTHOR,branch:env.REVIEW_BRANCH,body:env.REVIEW_BODY});
+// Read every candidate byte from git objects, not the PR description or working tree.
+// The trusted transform is defined by REVIEW_BASE, never the PR head.
+const readQuotaSources=sha=>Object.fromEntries(quotaReviewPaths.map(path=>[path,git(['show',sha+':'+path])]));
+const quotaSources=implementer===reviewedTransform&&from===base?{baseSources:readQuotaSources(base),headSources:readQuotaSources(head)}:{};
 // One review is one request. BADP's D1 budget is not shared with this job, so
 // each route gets a fixed allowance of one call here.
 const admission=()=>{let n=0;return {reserve:async()=>({allowed:++n<=1})};};
@@ -55,7 +59,7 @@ for(const reviewer of independentReviewers(implementer)){
  };
  try{
   const approval=await reviewWorkspacePreview({pullRequest:Number(env.REVIEW_PR),base,head,qaHead:env.REVIEW_QA_HEAD,run:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,
-   changedPaths,patch,snippets,infer,reviewer,implementer});
+   changedPaths,patch,snippets,infer,reviewer,implementer,...quotaSources});
   const record={...approval,tried};
   writeFileSync(env.RUNNER_TEMP+'/workspace-preview-approval.json',JSON.stringify(record),{flag:'wx'});
   console.log('BADP_WORKSPACE_PREVIEW_DIRECTOR '+JSON.stringify(record));

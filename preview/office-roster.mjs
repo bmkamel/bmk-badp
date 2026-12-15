@@ -1,5 +1,6 @@
 import {leadership} from '../src/company-leadership.mjs';
 import {companyRoster} from '../src/company-roster.mjs';
+import {essentialRoleIds,roleStatus} from '../src/roster-restructure.mjs';
 
 // Virtual office view of the 44 roster roles. Wave and execution mirror
 // src/role-activation.mjs (a test keeps them in step); that module cannot be
@@ -72,3 +73,7 @@ export const officeRoster = Object.freeze(companyRoster.map(role => {
   title: leadership[role.id]?.title.en ?? role.title, titleAr: leadership[role.id]?.title.ar ?? row[3], charter: role.charter, charterAr: row[4]});
 }));
 if (officeRoster.length !== 44 || rows.length !== 44) throw Error('office_roster_incomplete');
+// Restructured office: only essential roles are active staff; retired-merged
+// roles stay in the registry for history and are not shown as employees.
+export const activeOfficeRoster = Object.freeze(officeRoster.filter(r => essentialRoleIds.includes(r.id))
+ .map(r => Object.freeze({...r, status: roleStatus(r.id)})));

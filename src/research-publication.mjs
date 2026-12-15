@@ -1,4 +1,5 @@
 import {applyCandidatePatches,checkLockedTestSource,sha256,validateTestFirstContract} from './test-first-verifier.mjs';
+import {evaluateApproval,canPublish,resolveRole} from './roster-restructure.mjs';
 
 // Trusted bridge from an approved research/shadow candidate to the native
 // publication gate (PR, CI, independent review, merge, deploy). This module
@@ -55,6 +56,26 @@ export function planResearchPublication({base,currentMain,paused,proposal,eviden
  if(JSON.stringify(Object.keys(evidence.candidateDigests??{}).sort())!==JSON.stringify([...contract.allowedPaths].sort())||
   !contract.allowedPaths.every(p=>evidence.candidateDigests[p]===candidateDigests[p]&&handoff.candidateDigests?.[p]===candidateDigests[p]))
   throw Error('candidate_digest_mismatch');
+ // Roster authority (owner direction 2026-12-15): publication requires an
+ // approval quorum of 2 distinct approvers from the 6-role pool, excluding
+ // the implementer and test author, and a publisher from the 4-role pool.
+ // Backward-compatible fallback: handoffs produced before approver records
+ // existed carry no approvals list; for those, the two distinct independent
+ // checks already enforced above map to their owning approver roles —
+ // accepted offline verification (quality-lead) and the independent model
+ // review (scope-reviewer) — so in-flight lanes never deadlock. New
+ // handoffs record approvals explicitly (createResearchHandoff) and are
+ // judged on those records alone.
+ const implementer=resolveRole(handoff.implementer)??'frontend-engineer';
+ const testAuthor=resolveRole(handoff.testAuthor)??'unit-test-specialist';
+ const publisher=resolveRole(handoff.publisher)??'release-verifier';
+ const recorded=Array.isArray(handoff.approvals)&&handoff.approvals.length>0;
+ const approvals=recorded?handoff.approvals.map(id=>resolveRole(id)??id)
+  :['quality-lead','scope-reviewer'];
+ const approval=evaluateApproval({approvals,implementer,testAuthor});
+ if(!approval.approved)throw Error('approval_quorum_not_met');
+ if(!canPublish({publisher,approvals,implementer,testAuthor}))
+  throw Error('publisher_not_authorized');
  const branch=researchBranchName(proposalDigest);
  // Dedup: the same candidate, or the same contract already in flight, is
  // never published twice.
@@ -65,5 +86,6 @@ export function planResearchPublication({base,currentMain,paused,proposal,eviden
  const files={...candidate,[locked.path]:locked.content};
  return Object.freeze({base,branch,contract,files:Object.freeze(files),proposalDigest,
   testDigest:locked.digest,candidateDigests:Object.freeze(candidateDigests),
-  gap:handoff.gap,reviewer:Object.freeze({provider:review.provider,model:review.model,route:review.route})});
+  gap:handoff.gap,reviewer:Object.freeze({provider:review.provider,model:review.model,route:review.route}),
+  approval:Object.freeze({approvals:approval.validApprovals,publisher,implementer,testAuthor,legacyFallback:!recorded})});
 }

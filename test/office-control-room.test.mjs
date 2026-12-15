@@ -218,3 +218,25 @@ test('office API closes only owner-scoped requests with exact deployment receipt
   assert.equal(sql.prepare("SELECT status FROM engineering_intake WHERE id='verified'").get().status,'queued');
  }finally{sql.close();}
 });
+
+test('a later receipt-backed delivery clears the matching old blocker from the live office board',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ try{
+  for(const f of readdirSync(new URL('../db/',import.meta.url)).filter(name=>/^00(1[0-9]|2[0-5])_.+\.sql$/u.test(name)).sort())
+   sql.exec(readFileSync(new URL('../db/'+f,import.meta.url),'utf8'));
+  const role='maintenance-engineer',kind='dashboard-director-evidence-query',sha='e'.repeat(40);
+  sql.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(role);
+  const add=(id,status,updated,receipt,merge)=>sql.prepare(`INSERT INTO director_assignments
+   (id,kind,base_sha,branch,roles,research,status,stage_owner,run_id,merge_sha,evidence,created_at,updated_at)
+   VALUES (?,?,?,'test-branch','{}','{}',?,?,'123',?,?,?,?)`).run(id,kind,sha,status,role,merge,JSON.stringify({deployment:{sourceSha:receipt}}),updated,updated);
+  add('old-block','blocked',100,null,null);
+  add('later-delivery','deployed',200,sha,sha);
+  const db={prepare(q){return {bind(...a){return {all:async()=>({results:sql.prepare(q).all(...a)}),first:async()=>sql.prepare(q).get(...a)??null};}};}};
+  const body=await (await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:db,GITHUB_ALLOWED_ID:'1',SOURCE_SHA:sha},{})).json();
+  assert.equal(body.assignments.find(a=>a.id==='old-block').status,'historical');
+  assert.equal(body.assignments.find(a=>a.id==='later-delivery').status,'verified');
+  assert.equal(body.colleagues.find(c=>c.id===role).status,'available');
+  assert.equal(body.stats.blocked,0);
+  assert.equal(sql.prepare("SELECT status FROM director_assignments WHERE id='old-block'").get().status,'blocked','history is preserved in D1');
+ }finally{sql.close();}
+});

@@ -32,6 +32,9 @@ export function applyDirectorEvidencePatch(source,patch){
  if(!directorEvidencePresent(result))throw Error('dashboard_acceptance_failed');
  return result;
 }
-// Trusted fixture only: a known positive sample for testing the model-generated
-// contract. Never called by the production implementation route.
-export const directorEvidenceFixture=()=>JSON.stringify({patches:[{path:directorEvidencePath,find:directorEvidenceAnchor,replace:variants[0]}]});
+// Trusted fixed proposal for the exact one-column change. The production
+// router still applies the full registered verifier before accepting it.
+export const directorEvidenceProposal=source=>directorEvidenceMissing(source)?
+ JSON.stringify({patches:[{path:directorEvidencePath,find:directorEvidenceAnchor,replace:variants[0]}]}):null;
+// Known positive sample for isolated local inference tests.
+export const directorEvidenceFixture=()=>directorEvidenceProposal(directorEvidenceAnchor+'\n');

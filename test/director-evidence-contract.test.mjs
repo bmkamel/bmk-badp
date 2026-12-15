@@ -34,27 +34,22 @@ test('director evidence projection accepts only a single read-only SELECT column
  assert.equal(materializeDashboardCandidate(kind,before,JSON.stringify(indent))[path],after);
 });
 
-test('model route proposes the projection through an existing metered provider, with no deterministic fallback',async()=>{
+test('registered projection uses the exact reviewed transform without calling a model or charging quota',async()=>{
  const sql=new DatabaseSync(':memory:');
  try{
   sql.exec(budgetSchema);
   const db={prepare:q=>({bind:(...args)=>({run:async()=>({meta:sql.prepare(q).run(...args)})})})};
-  let calls=0;const attempts=[];
+  let calls=0;
   const result=await generateDashboardCandidate({kind,sources:before,db,groqApiKey:'fixture',groqFreeVerified:true,
-   record:async(provider,outcome)=>attempts.push([provider,outcome]),fetcher:async(_url,options)=>{
-    calls++;
-    const messages=JSON.parse(options.body).messages;
-    assert.match(messages[0].content,/SELECT anchor/);
-    assert.match(messages[1].content,/director_assignments/);
-    return Response.json({choices:[{finish_reason:'stop',message:{content:fixture()}}],usage:{}});
-   }});
-  assert.equal(calls,1);
-  assert.deepEqual(attempts,[['groq','accepted']]);
-  assert.equal(result.provider,'groq');
+   record:()=>assert.fail('fixed transform must not record model usage'),fetcher:async()=>{calls++;throw Error('model must not be called');}});
+  assert.equal(calls,0);
+  assert.equal(result.provider,'BADP-reviewed-transform');
+  assert.deepEqual(result.attempts,[{provider:'BADP-reviewed-transform',outcome:'accepted'}]);
   assert.equal(result.result[path],patched());
-  assert.equal(sql.prepare('SELECT sum(requests) AS n FROM ai_daily_budget').get().n,1);
-  const absent=await generateDashboardCandidate({kind,sources:before,db,record:()=>{}});
-  assert.equal(absent.result,undefined);
+  assert.equal(sql.prepare('SELECT COALESCE(sum(requests),0) AS n FROM ai_daily_budget').get().n,0);
+  const absent=await generateDashboardCandidate({kind,sources:{[path]:result.result[path]},db,record:()=>{},fetcher:async()=>{calls++;throw Error('model must not be called');}});
+  assert.equal(absent.reason,'invalid_dashboard_context');
+  assert.equal(calls,0);
  }finally{sql.close();}
 });
 

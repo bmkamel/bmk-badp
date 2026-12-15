@@ -7,11 +7,15 @@ import {requireLeadershipDecision} from './company-leadership.mjs';
 import {competitiveKind} from './competitive-learning.mjs';
 import {rankRoutes} from '../preview/route-ranking.mjs';
 import {officeEvidenceKind} from './office-evidence-contract.mjs';
+import {directorEvidenceKind} from './director-evidence-contract.mjs';
 
 // Match production routing without reading provider credentials or reserving quota.
 // The implementation stage still performs the authoritative atomic reservation.
 export function directorCapacityAvailable(kind,routing={}){
- if(kind===officeEvidenceKind)return true;
+ // These two contracts use fixed, reviewed transforms and spend no model quota.
+ // Keep them dispatchable when all provider lanes reach their daily caps; the
+ // implementation still validates the exact source anchor and QA still runs.
+ if(kind===officeEvidenceKind||kind===directorEvidenceKind)return true;
  const routes=['cerebras','openrouter-free','groq','workers-ai'].filter(id=>routing.configured===undefined||routing.configured.includes(id));
  return rankRoutes(routes.map(id=>[id]),{...routing,kind}).length>0;
 }

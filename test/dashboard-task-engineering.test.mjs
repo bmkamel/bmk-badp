@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {mobileSendAnchor,compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,deterministicDashboardCandidate,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
+import {directorEvidenceKind,directorEvidencePath,directorEvidenceAnchor,directorEvidencePresent} from '../src/director-evidence-contract.mjs';
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
 
 const base='a'.repeat(40);
@@ -275,6 +276,18 @@ test('reviewed transforms finish both known gaps without a model and refuse repe
  assert.ok(verifyDashboardCandidate('dashboard-data-freshness',second.result));
  assert.equal(deterministicDashboardCandidate('dashboard-retry-visibility',second.result),null);
  assert.equal(deterministicDashboardCandidate('dashboard-data-freshness',{...preRepairSources,'preview/chat-page.mjs':'changed source'}),null);
+});
+test('the registered director evidence column uses its exact reviewed transform without model or quota access',async()=>{
+ const source=directorEvidenceAnchor+'\n    FROM director_assignments';
+ const sources={[directorEvidencePath]:source};
+ assert.equal(directorEvidencePresent(source),false);
+ let modelCalls=0;
+ const result=await generateDashboardCandidate({kind:directorEvidenceKind,sources,opportunity:{},record:()=>assert.fail('deterministic transform must not record provider usage'),fetcher:async()=>{modelCalls++;throw Error('model must not be called');}});
+ assert.equal(result.provider,'BADP-reviewed-transform');
+ assert.equal(result.attempts[0].outcome,'accepted');
+ assert.equal(modelCalls,0);
+ assert.ok(directorEvidencePresent(result.result[directorEvidencePath]));
+ assert.equal(deterministicDashboardCandidate(directorEvidenceKind,result.result),null);
 });
 test('current dashboard gaps have either a reviewed transform or already satisfy acceptance',()=>{
  const files=Object.fromEntries(dashboardTaskContract('dashboard-data-freshness').files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));

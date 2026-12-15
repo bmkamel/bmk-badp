@@ -73,12 +73,15 @@ test('a fixed contract reaches the test author before the implementer without an
  assert.equal(result.published,false);
  await assert.rejects(()=>proposeCandidate({base,editableFiles:plan.allowedPaths,readFile:()=>'',infer,fixedPlan:{...plan,allowedPaths:['preview/auth.mjs']}}),/contract_path_not_permitted/);
 });
-test('scheduled shadow lane stays read-only for GitHub and does not start a local runner model',()=>{
+test('scheduled research lane publishes only through the isolated trusted stage and does not start a local runner model',()=>{
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
  assert.match(workflow,/max-parallel: 3/);
- assert.match(workflow,/vars\.BADP_SHADOW_AUTO_ENABLED == 'true'/,'speculative schedules require explicit enablement while delivery is being proven');
+ assert.doesNotMatch(workflow,/BADP_SHADOW_AUTO_ENABLED/,'bounded research lanes run automatically after qualifying triggers');
+ assert.match(workflow,/github.event_name == 'schedule' \|\|/,'scheduled activation is enabled');
+ assert.match(workflow,/vars\.BADP_ENGINEERING_PAUSED != 'true'/,'the owner pause remains an emergency stop');
+ assert.match(workflow,/github.event.workflow_run.head_sha == github.sha/,'workflow completion must match the current main revision');
  assert.match(workflow,/lane: \[ui, office, release\]/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);
@@ -90,7 +93,11 @@ test('scheduled shadow lane stays read-only for GitHub and does not start a loca
  assert.match(lane,/verify:\n    needs: implement\n    if: needs.implement.outputs.ready == 'true'/);
  assert.match(lane,/BADP_PREPARE_ONLY: 'true'/);
  assert.match(lane,/permissions:\n  contents: read/);
- assert.doesNotMatch(lane,/contents: write|pull-requests: write|actions: write|local-model-server/);
+ assert.doesNotMatch(lane,/local-model-server/);
+ const publish=lane.slice(lane.indexOf('\n  publish:'));
+ assert.match(publish,/needs\.review\.outputs\.handoff_ready == 'true'/);
+ assert.doesNotMatch(publish,/GROQ_API_KEY|CEREBRAS_API_KEY|OPENROUTER_API_KEY|CLOUDFLARE_WORKERS_AI_TOKEN/);
+ assert.doesNotMatch(lane.slice(0,lane.indexOf('\n  publish:')),/contents: write|pull-requests: write|actions: write/);
  assert.match(lane,/unshare --net/);
  assert.match(workflow,/workflows: \['BADP Director Assignments'\]/);
  assert.match(workflow,/github.event.workflow_run.conclusion == 'success'/);
@@ -262,3 +269,4 @@ test('offline test runners enable only namespace-local loopback before dropping 
   }
  }
 });
+

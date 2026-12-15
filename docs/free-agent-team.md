@@ -1,6 +1,6 @@
-# BADP free agent team (shadow)
+# BADP free agent team
 
-Owner direction 2026-12-14: build working AI agents at zero added cost. This phase adds five agents and a general verifier, and runs them in **shadow mode only**. They produce evidence; they never open a PR, merge, deploy or write engineering tasks. The native engineering queue stays the only publisher.
+Owner direction 2026-12-14: build working AI agents at zero added cost. Research lanes prepare candidates in shadow stages (propose, offline verify, independent review). Only a candidate with an approved `handoff_ready` bundle enters the trusted publication stage (`scripts/research-publish.mjs`), which re-derives every digest without model-provider keys or executing model-authored code, then passes the native gate: PR, BADP CI, the workspace preview director for preview runtime paths, merge, deploy and live `sourceSha` verification. `BADP_ENGINEERING_PAUSED` and the D1 emergency stop block publication; stale, duplicate or held candidates publish nothing.
 
 ## Why
 
@@ -103,7 +103,7 @@ The local route is a pinned, digest-checked GGUF on llama.cpp, bound to loopback
 
 ## Next phases
 
-1. Measure shadow runs.
-2. Let approved shadow candidates enter the native queue through its existing PR, CI, lease, pause and deployment gates.
-3. Add a repair loop and Aider as an implementer.
-4. Prove R1-G with two consecutive distinct tasks, one of them research-driven.
+1. Measure autonomous runs: publication rate, holds by reason, interventions per task.
+2. Add a repair loop and Aider as an implementer.
+3. Prove R1-G with two consecutive distinct tasks, one of them research-driven.
+4. Widen the registered research contracts beyond the current four gaps, one reviewed contract at a time.

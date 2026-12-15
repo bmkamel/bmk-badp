@@ -67,6 +67,9 @@ test('cooldown and UTC renewal preserve provider identity and cost constraints',
  const history=[{provider:'a',outcome:'daily_quota',recorded:100,elapsed_ms:200},{provider:'c',cost:1}];
  assert.deepEqual(rankRoutes(routes,{history,now:200}),[['b']]);
  assert.deepEqual(rankRoutes(routes,{history,now:86401}),[['b'],['a']]);
+ const outage=[{provider:'a',outcome:'outage',recorded:100,elapsed_ms:200,cost:0}];
+ assert.ok(!rankRoutes(routes,{history:outage,now:200}).some(([id])=>id==='a'),'a recent provider outage is cooled down across process restarts');
+ assert.ok(rankRoutes(routes,{history:outage,now:221}).some(([id])=>id==='a'),'the outage circuit breaker recovers after its bounded cooldown');
  const rejected=[{provider:'a',outcome:'auth_rejected',recorded:100,elapsed_ms:20}];
  assert.deepEqual(rankRoutes(routes,{history:rejected,now:200}).map(([id])=>id).includes('a'),false,'a rejected credential is not retried again that UTC day');
  assert.deepEqual(rankRoutes(routes,{history:rejected,now:86401}).some(([id])=>id==='a'),true,'retry once after the UTC day boundary');
@@ -85,6 +88,20 @@ test('team route health survives a new process without changing model tier or lo
  assert.equal(next[0].id,'groq-20b');
  assert.equal(next.at(-1).provider,'local');
  assert.ok(!next.some(r=>r.id==='cerebras-qwen'));
+});
+
+test('a persisted provider outage cools down across role-workflow runs and recovers after the bounded window',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('db/0024_research.sql','utf8'));
+ db.exec(freeModelBudgetSchema);
+ const statement=async(q,...args)=>({results:db.prepare(q).all(...args)});
+ try{
+  await teamFeedback(statement,'run-before-outage').record('cerebras-qwen','implementer','outage',1000);
+  const next=await teamFeedback(statement,'run-after-outage').order(routeOrder('small'),'implementer',freeModelCaps());
+  assert.equal(next[0].id,'groq-20b','the next eligible free provider receives the work');
+  assert.ok(!next.some(r=>r.id==='cerebras-qwen'),'the D1-recorded outage is honored by a fresh workflow instance');
+  assert.equal(next.at(-1).provider,'local','local free fallback remains last');
+ }finally{db.close();}
 });
 
 test('only current Chromium evidence resolves scoped benchmarks without granting execution',async()=>{

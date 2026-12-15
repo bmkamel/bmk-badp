@@ -1,5 +1,6 @@
 // Rank only transports already admitted by the calling stage. Unknown cost
 // remains unknown. A positive charge suspends a route pending review.
+export const outageCooldownSeconds=120;
 export function rankRoutes(routes,{history=[],budgets=[],caps={},kind,now=Math.floor(Date.now()/1000)}={}){
  const today=Math.floor(now/86400);
  const scored=[];
@@ -11,7 +12,8 @@ export function rankRoutes(routes,{history=[],budgets=[],caps={},kind,now=Math.f
   if(used>=cap||rows.some(r=>r.cost>0||
     (r.outcome==='daily_quota'&&Math.floor(r.recorded/86400)===today)||
     (r.outcome==='auth_rejected'&&Math.floor(r.recorded/86400)===today)||
-    (r.outcome==='rate_limited'&&r.recorded>now-900)))continue;
+    (r.outcome==='rate_limited'&&r.recorded>now-900)||
+    (r.outcome==='outage'&&r.recorded>now-outageCooldownSeconds)))continue;
   let wins=1,total=2,ms=0,known=0;
   for(const row of rows){
    const weight=row.kind===kind?3:1;

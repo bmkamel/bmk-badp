@@ -56,6 +56,7 @@ export function generatedContractForGap(gap,{availablePaths}={}){
    '", with an explicit unverified/empty state when evidence is missing. No new authority, mutation, network call or permission is added.',
   allowedPaths,
   acceptance:[
+   'The rendered output in '+allowedPaths[0]+' carries the exact marker data-badp-gap="'+name+'", which is absent before this change, so a locked test can fail on the base by asserting that marker.',
    'The improvement is observable in '+allowedPaths[0]+' without changing existing behaviour for current data.',
    'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
    'Arabic and English labels are present for any new user-visible text.',
@@ -119,6 +120,7 @@ export function maintenanceContractForLane(lane,theme,round=1){
    '. No new authority, mutation, network call or permission is added.',
   allowedPaths,
   acceptance:[
+   'The rendered output in '+allowedPaths[0]+' carries the exact marker data-badp-maintenance="'+theme+'", which is absent before this change, so a locked test can fail on the base by asserting that marker.',
    'The '+theme.replaceAll('-',' ')+' improvement is observable in '+allowedPaths[0]+' without changing existing behaviour for current data.',
    'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
    'Arabic and English labels are present for any new user-visible text.',
@@ -140,3 +142,4 @@ export function maintenanceContractForGap(gap){
  }
  return null;
 }
+

@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {eligibleDashboardTasks,deterministicDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 
+import {quotaBase} from './fixtures/quota-transparency-base.mjs';
+
 const base='a'.repeat(40);
 const live=Object.fromEntries(['preview/engineering.mjs','preview/chat-page.mjs','preview/worker.mjs']
  .map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
@@ -62,14 +64,14 @@ test('discovery tracks each completed reviewed repair without authorizing execut
  assert.ok(afterSecond.every(item=>item.executionAuthorized===false));
 });
 test('quota transparency disappears only after a fully verified bilingual candidate',()=>{
- const candidate=deterministicDashboardCandidate('dashboard-quota-transparency',live);
+ const candidate=deterministicDashboardCandidate('dashboard-quota-transparency',quotaBase);
  assert.ok(candidate);
  assert.equal(verifyDashboardCandidate('dashboard-quota-transparency',candidate.result),true);
  assert.equal(discoverDashboardOpportunities({base,read:path=>candidate.result[path]}).some(item=>item.requirement==='quota-transparency'),false);
 });
 test('live inventory agrees with acceptance for both registered contracts',()=>{
  const findings=discoverDashboardOpportunities({base,read:path=>live[path]});
- for(const requirement of ['data-freshness','retry-visibility']){
+ for(const requirement of ['data-freshness','retry-visibility','quota-transparency']){
   assert.equal(findings.some(item=>item.requirement===requirement),!verifyDashboardCandidate('dashboard-'+requirement,live));
  }
 });

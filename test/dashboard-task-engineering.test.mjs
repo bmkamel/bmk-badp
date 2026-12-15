@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {mobileSendAnchor,compactDashboardContext,dashboardTaskContract,eligibleDashboardTasks,deterministicDashboardCandidate,generateDashboardCandidate,materializeDashboardCandidate,verifyDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {directorEvidenceKind,directorEvidencePath,directorEvidenceAnchor,directorEvidencePresent} from '../src/director-evidence-contract.mjs';
 import {budgetSchema} from '../src/d1-ai-budget.mjs';
+import {quotaBase} from './fixtures/quota-transparency-base.mjs';
 
 const base='a'.repeat(40);
 // The attempt trail and blocker are checked in their own tests.
@@ -336,11 +337,8 @@ test('upstream 429 with an exhausted alternate stays a temporary rate limit',asy
 
 test('quota transparency dispatches an exact reviewed transform without model capacity and preserves visible status',async()=>{
  const kind='dashboard-quota-transparency';
- const files=Object.fromEntries(dashboardTaskContract(kind).files.map(path=>[path,readFileSync(new URL('../'+path,import.meta.url),'utf8')]));
- if(verifyDashboardCandidate(kind,files)){
-  assert.equal(deterministicDashboardCandidate(kind,files),null);
-  return;
- }
+ const files=Object.fromEntries(dashboardTaskContract(kind).files.map(path=>[path,quotaBase[path]]));
+ assert.equal(verifyDashboardCandidate(kind,files),false);
  const result=await generateDashboardCandidate({kind,sources:files,record:()=>assert.fail('no model usage'),fetcher:async()=>assert.fail('no model request')});
  assert.equal(result.provider,'BADP-reviewed-transform');
  assert.ok(verifyDashboardCandidate(kind,result.result));

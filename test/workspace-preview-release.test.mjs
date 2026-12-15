@@ -44,6 +44,9 @@ test('the API director never shares provider or model family with the implemente
  const body=route=>'Direct director assignment x.\n\n- Implementation: frontend-engineer via free route '+route+'; attempts: '+route+':accepted.\n';
  const branch='badp/engineering-'+'1'.repeat(8)+'-1111-1111-1111-'+'1'.repeat(12);
  assert.equal(implementerOf({author:badpEngineeringBot,branch,body:body('cerebras')}),'cerebras');
+ const transformBody='Direct director assignment x.\\n\\n- Implementation: frontend-engineer via reviewed deterministic transform BADP-reviewed-transform; attempts: BADP-reviewed-transform:accepted.\\n';
+ assert.equal(implementerOf({author:badpEngineeringBot,branch,body:transformBody}),'BADP-reviewed-transform');
+ assert.deepEqual(independentReviewers('BADP-reviewed-transform').map(r=>r.provider),reviewerRoutes.map(r=>r.provider),'a deterministic transform has no model lineage to exclude');
  assert.equal(implementerOf({author:'bmkamel',branch:'claude/x',body:''}),null,'a person wrote it');
  for(const bad of [{author:'someone',branch,body:body('cerebras')},{author:badpEngineeringBot,branch,body:'no route'},{author:badpEngineeringBot,branch,body:body('paid-route')},{author:badpEngineeringBot,branch:'claude/x',body:''}])
   assert.throws(()=>implementerOf(bad),/implementer_unknown/);

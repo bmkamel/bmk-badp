@@ -8,7 +8,8 @@ export const verifiedFreeLimits=Object.freeze([
  // OpenRouter free variants without purchased credits, https://openrouter.ai/docs/api/reference/limits, checked 2026-12-14.
  // No token ceiling is published; the request ceiling is the binding constraint.
  {provider:'openrouter-free',model:'openrouter/free',requestsPerDay:50,tokensPerDay:null,tokensPerMinute:null,verified:'2026-12-14',source:'https://openrouter.ai/docs/api/reference/limits'},
- // Cerebras free trial, https://inference-docs.cerebras.ai/support/rate-limits, checked 2026-12-14.
+ // Cerebras free trial ($5 credit, 30 days, card required — expiry risk: this
+ // route dies when the trial ends and must never be a production dependency), https://inference-docs.cerebras.ai/support/rate-limits, checked 2026-12-14.
  // gpt-oss-120b: 5 RPM, 1M tokens/day. No request-per-day figure is published, so
  // 5 RPM x 60 x 8 working hours bounds it. qwen-3.8-27b publishes no daily token
  // cap; BADP applies the same 1M/day as its own ceiling to conserve trial credit.
@@ -21,6 +22,10 @@ export const verifiedFreeLimits=Object.freeze([
  // free allocation and nothing can be billed on Workers Paid. No request ceiling is
  // published; 300/day bounds it.
  {provider:'workers-ai',model:'@cf/google/gemma-4-26b-a4b-it',requestsPerDay:300,tokensPerDay:300000,tokensPerMinute:30000,verified:'2026-12-14',source:'https://developers.cloudflare.com/workers-ai/platform/pricing/'},
+ // SambaNova Cloud free tier (no payment method linked), checked 2026-12-15:
+ // 20 RPM, 20 requests/day, 200K tokens/day per model. No tokens-per-minute
+ // figure is published; 10K/request bounds a day of 20 requests to the cap.
+ {provider:'sambanova',model:'gpt-oss-120b',requestsPerDay:20,tokensPerDay:200000,tokensPerMinute:10000,verified:'2026-12-15',source:'https://docs.sambanova.ai/docs/en/models/rate-limits'},
 ].map(Object.freeze));
 
 export const defaultFreeTierFraction=0.25;
@@ -73,3 +78,4 @@ export function d1ModelBudget(db,{fraction=defaultFreeTierFraction}={}){
   },
  });
 }
+

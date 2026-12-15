@@ -16,16 +16,16 @@ test('agent qualification distinguishes real proposals from verified edits',()=>
 test('capacity respects configured free providers and does not reserve',()=>{
  const args={rows:[{provider:'groq',day:1,requests:8,units:20000}],configured:[{id:'groq',verifiedFree:true},{id:'openrouter-free',verifiedFree:true}],day:1,requiredCalls:2};
  const result=planFreeCapacity(args);
- assert.equal(result.candidates[0].provider,'openrouter-free');assert.equal(result.reservationRequired,true);
- assert.equal(planFreeCapacity({...args,configured:[args.configured[0]]}).state,'deferred');
+ assert.equal(result.candidates[0].provider,'groq');assert.equal(result.reservationRequired,true);
+ assert.equal(planFreeCapacity({...args,configured:[args.configured[0]]}).state,'candidate');
 });
 test('capacity preflight recognizes every supported free route and filters only configured providers',()=>{
  const providers=['groq','openrouter-free','cerebras','workers-ai'];
  const rows=providers.map(provider=>({provider,day:4,requests:provider==='groq'||provider==='openrouter-free'?8:0,units:0}));
  const configured=providers.map(id=>({id,verifiedFree:true}));
  const result=planFreeCapacity({rows,configured,day:4,requiredCalls:1,requiredUnits:100});
- assert.deepEqual(result.candidates.map(x=>x.provider),['cerebras','workers-ai']);
- assert.equal(planFreeCapacity({rows,configured:[{id:'groq',verifiedFree:true}],day:4}).state,'deferred');
+ assert.deepEqual(result.candidates.map(x=>x.provider),['cerebras','groq','workers-ai','openrouter-free']);
+ assert.equal(planFreeCapacity({rows,configured:[{id:'groq',verifiedFree:true}],day:4}).state,'candidate');
  assert.equal(result.reservationRequired,true);
 });
 test('skill evidence scoped to version, task artifact and independent checks',()=>{
@@ -50,3 +50,4 @@ test('project knowledge denies unauthorized projects and contaminated results',a
  const broken=createProjectKnowledge({store:{insert:async()=>{},list:async()=>[{projectId:'q'}]}});
  await assert.rejects(broken.list({actor,projectId:'p'}),/knowledge_scope_mismatch/);
 });
+

@@ -35,10 +35,11 @@ test('baseline evidence is bounded, shared, revision-specific and never authoriz
 
 test('production qualification feeds three distinct coding lanes before duplicate paths',()=>{
  const result=planQualificationWork({proposals,qualified,laneDiversity:true});
- assert.deepEqual(result.work.map(x=>x.gap),['benchmark-version history','benchmark-observability','benchmark-security scan']);
- assert.equal(result.work.find(x=>x.gap==='benchmark-security scan').suite,'task-workspace');
+ assert.deepEqual(result.work.map(x=>x.gap),['benchmark-version history','benchmark-observability','benchmark-mcp']);
+ assert.equal(result.work.find(x=>x.gap==='benchmark-mcp').suite,'agent-protocol');
  assert.equal(new Set(result.work.flatMap(x=>[x.lead,x.reviewer])).size,6);
  assert.ok(result.work.every(x=>x.executionAuthorized===false));
  const next=planQualificationWork({proposals,qualified,laneDiversity:true,previous:result.work.map(x=>({...x,state:'baseline_passed'}))});
  assert.ok(next.work.some(x=>x.gap==='benchmark-visual edits'));
 });
+

@@ -1,5 +1,6 @@
 import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {freeRoutes} from '../src/free-route-rotation.mjs';
+import {beehiveLanes,generatedContractForGap} from '../src/beehive-contracts.mjs';
 
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
@@ -9,14 +10,14 @@ const plans=new Map([
  ['benchmark-observability',{id:'research-observability',title:'Assignment evidence correlation',objective:'Improve read-only correlation of assignment and release evidence in the office state.',allowedPaths:['preview/office-state.mjs'],acceptance:['An assignment exposes its existing run and release evidence consistently.','Missing evidence is explicitly distinguishable from verified delivery.','No access or state mutation is added.'],risk:'low',searchTerms:['buildAssignments','const evidence =','shipped:']}],
  ['benchmark-visual edits',{id:'research-visual-edit-feedback',title:'Bounded edit feedback',objective:'Improve the feedback for bounded preview editing without widening the editor or sandbox permissions.',allowedPaths:['preview/chat-page.mjs'],acceptance:['The edit state is explicit on success and rejection.','The original preview remains unchanged.','Arabic and English labels are present.'],risk:'low',searchTerms:['workspace-edit-form','workspace-edit-status','workspace-edit-send']}]
 ]);
-// Each automated lane owns a disjoint set of registered source files.
-export const researchLanes=Object.freeze({
- ui:Object.freeze(['preview/chat-page.mjs']),
- office:Object.freeze(['preview/office-state.mjs']),
- release:Object.freeze(['preview/task-workspace.mjs'])
-});
+// Each automated lane owns a disjoint set of files (src/beehive-contracts.mjs),
+// so up to twelve lanes can work in parallel without editing the same file.
+export const researchLanes=beehiveLanes;
+export function planForGap(gap,availablePaths){
+ return plans.get(gap)??generatedContractForGap(gap,{availablePaths})?.plan??null;
+}
 export function researchLaneForGap(gap){
- const plan=plans.get(gap);
+ const plan=planForGap(gap);
  return plan?Object.keys(researchLanes).find(lane=>plan.allowedPaths.every(path=>researchLanes[lane].includes(path)))??null:null;
 }
 export function researchLanePaths(lane,availablePaths){
@@ -31,7 +32,7 @@ export function researchShadowPlans({base,findings,availablePaths=[]}={}){
  const eligible=[];
  for(const p of findings.proposals){
   if(p.decision!=='qualification_required'||p.contract)continue;
-  const plan=plans.get(p.gap);
+  const plan=planForGap(p.gap,availablePaths);
   if(!plan||!plan.allowedPaths.every(path=>availablePaths.includes(path)))continue;
   if(!outcomes.some(o=>o.gap===p.gap&&o.base===base&&o.state==='baseline_passed'&&o.executionAuthorized===false&&o.reviewStatus==='required'))continue;
   eligible.push({gap:p.gap,priority:Number.isFinite(p.priority)?p.priority:99,plan:structuredClone(plan)});
@@ -58,7 +59,7 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
   // Reserve shared paths atomically across lanes, including overlapping
   // contracts with different gap IDs. A ready handoff also owns the path
   // on this revision until the release/rebase changes the source.
-  const conflicts=[...plans].filter(([gap,plan])=>gap!==item.gap&&plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap);
+  const conflicts=[...new Set([...[...plans].filter(([gap,plan])=>gap!==item.gap&&plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap),...[...candidates.values()].filter(other=>other.gap!==item.gap&&other.plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(other=>other.gap)])];
   const conflictClause=conflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${conflicts.map(()=>'?').join(',')}) AND (state='done' OR (state='running' AND started_at>unixepoch()-5400)))`:'';
   const result=await statement(`INSERT INTO agent_activity(role_id,run_id,task,phase,state,route,summary)
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
@@ -82,7 +83,7 @@ export async function claimResearchShadow(statement,{base,run,availablePaths,qua
  // Only a known claim can be completed. Keep a short fixed outcome, never model
  // output or secrets; a transient capacity failure may retry after 15 minutes.
 export async function finishResearchShadow(statement,{base,run,gap,outcome}){
- if(!/^[a-f0-9]{40}$/.test(base??'')||!/^\d+$/.test(run??'')||!plans.has(gap)||
+ if(!/^[a-f0-9]{40}$/.test(base??'')||!/^\d+$/.test(run??'')||!planForGap(gap)||
   !['retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
  const state=outcome==='handoff_ready'?'done':'failed';
  const result=await statement(`UPDATE agent_activity SET state=?,summary=?,ended_at=unixepoch()
@@ -96,7 +97,7 @@ export const shadowFailureOutcome=reason=>reason==='free_capacity_exhausted'?'re
 
  // Release handoff is evidence only. It cannot grant repository or deployment access.
 export function createResearchHandoff({base,run,gap,proposal,evidence,review,digest}={}){
- const plan=plans.get(gap);
+ const plan=planForGap(gap);
  if(!plan||!/^\d+$/.test(run??'')||!/^[a-f0-9]{40}$/.test(base??'')||
   typeof digest!=='function'||proposal?.mode!=='shadow'||proposal.base!==base||proposal.published!==false||
   proposal.contract?.id!==plan.id||JSON.stringify(proposal.contract.allowedPaths)!==JSON.stringify(plan.allowedPaths)||
@@ -140,3 +141,4 @@ export function qaFailureOutcome({proposal,evidence,base,digest}={}){
  if(!evidence.suitePassed)return 'retryable_qa_regression';
  return 'held';
 }
+

@@ -42,8 +42,8 @@ export function renderResult({task, kind, advice, metrics}) {
   };
   const attachment = task.attachment_name
     ? '<section><h2>'+html(task.attachment_name)+'</h2><pre>'+html(task.attachment_text)+'</pre></section>' : '';
-  return '<!doctype html><html lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><meta charset="utf-8">'+
-    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+
+  return '<!doctype html><html data-badp-gap="benchmark-custom-domains" lang="'+(ar?'ar':'en')+'" dir="'+(ar?'rtl':'ltr')+'"><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><span class=\"status\">unverified</span>'+
     `<style>
     :root{color-scheme:light dark;--canvas:#f0f5fb;--ink:#10233e;--panel:white;--line:#cbd8e6;--accent:#24476a;--radius:16px}
     @supports(color:light-dark(white,black)){

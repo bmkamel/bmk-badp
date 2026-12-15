@@ -1,6 +1,7 @@
 import {authConfig,configured} from './auth.mjs';
 import {authOrigins, beginOAuth, callbackFor, exchangeIdentity} from './oauth.mjs';
 import {authStore, oauthLifetimeMs} from './auth-state.mjs';
+import {isD1QuotaError} from '../src/d1-read-economy.mjs';
 
 const sessionCookie = '__Host-badp-session';
 const headers = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'};
@@ -28,6 +29,7 @@ const failures = Object.freeze({
   oauth_redirect: 'GitHub rejected the BADP callback address.',
   oauth_exchange_failed: 'BADP could not complete the GitHub sign-in.',
   identity_failed: 'BADP could not verify your GitHub account.',
+  d1_quota_deferred: 'Sign-in is temporarily deferred while the database daily quota resets. Try again later.',
 });
 
 export const authReady = env => configured(env) && Boolean(env.AUTH_DB?.prepare);
@@ -51,8 +53,16 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
   // malformed callbacks must always get 403, never 503 oauth_unavailable,
   // even if bindings or D1 are unavailable.
   const isCallback = url.pathname === '/auth/github/callback' || url.pathname === '/auth/callback';
-  if (isCallback && request.method === 'GET' && !/^[-_a-zA-Z0-9]{43}$/.test(url.searchParams.get('state') ?? '')) {
-    return new Response(`Authentication failed [invalid_oauth_transaction]. ${failures.invalid_oauth_transaction}`, {status: 403, headers});
+  if (isCallback && request.method === 'GET') {
+    const state = url.searchParams.get('state') ?? '';
+    const code = url.searchParams.get('code') ?? '';
+    const browser = read(request, transactionCookie(state)) ?? read(request, '__Host-badp-oauth');
+    // Malformed state/code/browser-cookie are rejected before any D1 access:
+    // consume() must never be the first validator, otherwise a D1 quota
+    // block turns a controlled 403 into 503 oauth_unavailable.
+    if (!/^[-_a-zA-Z0-9]{43}$/.test(state) || !code || code.length > 512 || !/^[a-f0-9]{64}$/.test(browser ?? '')) {
+      return new Response(`Authentication failed [invalid_oauth_transaction]. ${failures.invalid_oauth_transaction}`, {status: 403, headers});
+    }
   }
   if (!authReady(env)) return new Response('Authentication unavailable', {status: 503, headers});
   // A GitHub OAuth app has exactly one callback URL. When AUTH_ORIGIN pins the
@@ -83,10 +93,17 @@ export async function authRoute(request, env, fetcher = (...args) => globalThis.
     }
     return new Response('Not allowed', {status: 405, headers});
   } catch (error) {
-    const reason = Object.hasOwn(failures, error?.message) ? error.message : 'oauth_unavailable';
+    // A D1 rows-read quota block inside consume()/createSession() is a
+    // deferral, not an auth failure: name it distinctly so deploy smoke can
+    // accept only this reason (never generic oauth_unavailable, which could
+    // mask missing secrets or a failed GitHub fetch).
+    const reason = Object.hasOwn(failures, error?.message) ? error.message
+      : isD1QuotaError(error) ? 'd1_quota_deferred' : 'oauth_unavailable';
     const message = failures[reason] ?? 'BADP could not complete sign-in. Try again from the BADP homepage.';
-    return new Response(`Authentication failed [${reason}]. ${message}`, {status: reason === 'oauth_unavailable' ? 503 : 403, headers});
+    return new Response(`Authentication failed [${reason}]. ${message}`, {status: reason === 'oauth_unavailable' || reason === 'd1_quota_deferred' ? 503 : 403, headers});
   }
 }
+
+
 
 

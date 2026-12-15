@@ -116,3 +116,33 @@ test('CLIENT_ID/CLIENT_SECRET aliases work; redirect_uri stays /auth/github/call
     sqlite.close();
   }
 });
+
+
+test('malformed callback rejected before D1; D1 quota in consume is named deferral', async () => {
+  let dbCalls = 0;
+  const env = {
+    GITHUB_CLIENT_ID: 'test', GITHUB_CLIENT_SECRET: 'test',
+    SESSION_SECRET: 'x'.repeat(40), GITHUB_ALLOWED_ID: '123',
+    AUTH_DB: {prepare() { dbCalls++; return {bind() { return {
+      run: async () => { throw Error('D1 429: rows read daily limit quota'); },
+      first: async () => { throw Error('D1 429: rows read daily limit quota'); },
+    }; }}; }},
+  };
+  const state = 's'.repeat(43);
+  const malformed = await authRoute(new Request(
+    'https://badp.bmknexus.com/auth/github/callback?code=test&state=' + state,
+    {headers: {Cookie: `__Host-badp-oauth-${state}=malformed`}}), env);
+  assert.equal(malformed.status, 403);
+  assert.match(await malformed.text(), /invalid_oauth_transaction/);
+  assert.equal(dbCalls, 0);
+  const noCode = await authRoute(new Request(
+    'https://badp.bmknexus.com/auth/github/callback?state=' + state,
+    {headers: {Cookie: `__Host-badp-oauth-${state}=${'a'.repeat(64)}`}}), env);
+  assert.equal(noCode.status, 403);
+  assert.equal(dbCalls, 0);
+  const deferred = await authRoute(new Request(
+    'https://badp.bmknexus.com/auth/github/callback?code=test&state=' + state,
+    {headers: {Cookie: `__Host-badp-oauth-${state}=${'a'.repeat(64)}`}}), env);
+  assert.equal(deferred.status, 503);
+  assert.match(await deferred.text(), /d1_quota_deferred/);
+});

@@ -108,11 +108,24 @@ export async function verifyAuthBoundary({
   const cookie = setCookie.split(';')[0];
   if (check('authorize state and transaction cookie present', Boolean(state && cookie.includes('=')), `state=${state ? 'present' : 'missing'}`)) {
     const callbackUrl = `${canonicalOrigin}/auth/github/callback?${new URLSearchParams({state, code: 'badp_invalid_smoke_code'})}`;
+    // A well-formed state with a malformed browser cookie must be rejected
+    // without touching D1, so this boundary holds even during quota blocks.
+    const malformed = await get(callbackUrl, {headers: {Cookie: `__Host-badp-oauth-${state}=malformed`}});
+    const malformedReason = (await malformed.text()).match(/\[([a-z0-9_]+)\]/)?.[1] ?? 'none';
+    check('canonical callback malformed cookie rejected without DB',
+      malformed.status === 403 && malformedReason === 'invalid_oauth_transaction',
+      `expected=403 [invalid_oauth_transaction] actual=${malformed.status} [${malformedReason}]`);
     for (const expected of ['oauth_code', 'invalid_oauth_transaction']) {
       const response = await get(callbackUrl, {headers: {Cookie: cookie}});
-      const reason = (await response.text()).match(/\[([a-z_]+)\]/)?.[1] ?? 'none';
-      check(`canonical callback smoke (${expected})`, response.status === 403 && reason === expected,
-        `expected=403 [${expected}] actual=${response.status} [${reason}]`);
+      const reason = (await response.text()).match(/\[([a-z0-9_]+)\]/)?.[1] ?? 'none';
+      // consume() reads D1; when the daily rows-read quota is exhausted the
+      // Worker names it d1_quota_deferred. Accept only that explicit reason
+      // as a deferred smoke (retry next deploy) — generic oauth_unavailable
+      // still fails, so missing secrets/GitHub fetch errors cannot hide.
+      const deferred = response.status === 503 && reason === 'd1_quota_deferred';
+      check(`canonical callback smoke (${expected})${deferred ? ' deferred: D1 quota' : ''}`,
+        deferred || (response.status === 403 && reason === expected),
+        `expected=403 [${expected}] or 503 [d1_quota_deferred] actual=${response.status} [${reason}]`);
     }
   }
 
@@ -131,3 +144,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
 }
+
+

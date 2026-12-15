@@ -8,7 +8,7 @@ const STATE = 's'.repeat(43);
 // Simulates the deployed Worker with AUTH_ORIGIN pinned to the canonical
 // domain: preview /auth/github hands off to canonical, canonical starts the
 // GitHub transaction and consumes it exactly once.
-function fakeWorker({canonicalStart} = {}) {
+function fakeWorker({canonicalStart, callbackReason} = {}) {
   let consumed = false;
   return async (url, init = {}) => {
     const {origin, pathname} = new URL(url);
@@ -29,7 +29,8 @@ function fakeWorker({canonicalStart} = {}) {
     }
     if (pathname === '/auth/github/callback') {
       const params = new URL(url).searchParams;
-      if (!params.get('state')) return new Response('Authentication failed [invalid_oauth_transaction].', {status: 403});
+      if (!params.get('state') || (init.headers?.Cookie ?? '').includes('=malformed')) return new Response('Authentication failed [invalid_oauth_transaction].', {status: 403});
+      if (callbackReason) return new Response(`Authentication failed [${callbackReason}].`, {status: 503});
       const reason = consumed ? 'invalid_oauth_transaction' : 'oauth_code';
       consumed = true;
       return new Response(`Authentication failed [${reason}].`, {status: 403});
@@ -68,5 +69,17 @@ test('fails when preview starts OAuth instead of redirecting to canonical', asyn
   await assert.rejects(
     verifyAuthBoundary({fetcher, sha: SHA, attempts: 1, sleep: async () => {}, log: () => {}}),
     /preview \/auth\/github redirects to canonical origin/,
+  );
+});
+
+
+test('accepts explicit D1 quota deferral on callback smoke, rejects generic unavailable', async () => {
+  const lines = [];
+  const ok = await verifyAuthBoundary({fetcher: fakeWorker({callbackReason: 'd1_quota_deferred'}), sha: SHA, attempts: 1, sleep: async () => {}, log: line => lines.push(line)});
+  assert.equal(ok, true);
+  assert.ok(lines.some(line => line.includes('deferred: D1 quota')));
+  await assert.rejects(
+    verifyAuthBoundary({fetcher: fakeWorker({callbackReason: 'oauth_unavailable'}), sha: SHA, attempts: 1, sleep: async () => {}, log: () => {}}),
+    /canonical callback smoke \(oauth_code\).*actual=503 \[oauth_unavailable\]/,
   );
 });

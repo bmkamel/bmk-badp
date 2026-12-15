@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beehiveLanes,beehiveLaneNames,generatedContractForGap,generateBeehiveContracts} from '../src/beehive-contracts.mjs';
+import {beehiveLanes,beehiveLaneNames,generatedContractForGap,generateBeehiveContracts,maintenanceThemes,maintenanceContractForLane,maintenanceContractForGap} from '../src/beehive-contracts.mjs';
 import {isImplementationPath,protectedPaths,validateTestFirstContract} from '../src/test-first-verifier.mjs';
 import {planFreeCapacity,providerFreeCaps} from '../src/provider-capacity.mjs';
 
@@ -60,4 +60,20 @@ test('capacity preflight derives from verified free limits, not 8/day',()=>{
  const spent=planFreeCapacity({rows:[{provider:'groq',day:7,requests:500,units:0}],
   configured:[{id:'groq',verifiedFree:true}],day:7});
  assert.equal(spent.state,'deferred');
+});
+
+test('maintenance contracts cover every lane and theme and reconstruct from the gap alone',()=>{
+ assert.equal(Object.keys(maintenanceThemes).length,8);
+ for(const lane of beehiveLaneNames)for(const theme of Object.keys(maintenanceThemes)){
+  const item=maintenanceContractForLane(lane,theme);
+  assert.deepEqual(item.plan.allowedPaths,beehiveLanes[lane]);
+  assert.equal(validateTestFirstContract(item.plan).id,item.plan.id);
+  assert.deepEqual(maintenanceContractForGap(item.gap),item);
+ }
+ const round2=maintenanceContractForLane('office-chat','empty-state',2);
+ assert.equal(round2.gap,'maintenance-office-chat-empty-state-r2');
+ assert.deepEqual(maintenanceContractForGap(round2.gap),round2);
+ assert.equal(maintenanceContractForGap('maintenance-office-unknown-theme'),null);
+ assert.equal(maintenanceContractForGap('benchmark-mcp'),null);
+ assert.equal(maintenanceContractForLane('unknown','empty-state'),null);
 });

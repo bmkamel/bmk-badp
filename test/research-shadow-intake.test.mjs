@@ -302,3 +302,56 @@ test('a lane that claims nothing reports a reason code for the office record',as
   assert.match(shadow,/activity\.note\(\{role:'company-director',phase:'plan',state:'done',summary:'no_eligible_research_gap:'\+/);
  }finally{db.close();}
 });
+
+test('ancestor research is rebased when targets are unchanged, rejected when they changed, and finished work never reclaims',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  // Research + baseline recorded on ancestor base 'a'*40; lanes now run on 'b'*40.
+  db.prepare("INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)").run('10',base,JSON.stringify(findings));
+  db.prepare("INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,'qualification_required','{}')").run(gap,base,'10');
+  const current='b'.repeat(40);
+  const args={base:current,qualified,availablePaths,lane:'ui'};
+  // Target file changed since the ancestor: no rebase, maintenance fallback instead.
+  const changed=await claimResearchShadow(statement,{...args,run:'20',pathsChangedSince:async()=>['preview/chat-page.mjs']});
+  assert.match(changed.gap,/^maintenance-ui-/,'changed target blocks the stale contract');
+  assert.equal(await finishResearchShadow(statement,{base:current,run:'20',gap:changed.gap,outcome:'held'}),true);
+  db.exec("UPDATE agent_activity SET ended_at=unixepoch()-901 WHERE state='failed'");
+  // Unrelated files changed only: the ancestor contract is claimable now.
+  const claim=await claimResearchShadow(statement,{...args,run:'21',pathsChangedSince:async()=>['docs/unrelated.md']});
+  assert.equal(claim.gap,gap);
+  assert.equal(claim.sourceBase,base);
+  assert.equal(await finishResearchShadow(statement,{base:current,run:'21',gap,outcome:'handoff_ready'}),true);
+  // Global done block: a later revision never redoes the finished gap.
+  const later=await claimResearchShadow(statement,{...args,base:'c'.repeat(40),run:'22',pathsChangedSince:async()=>[]});
+  assert.notEqual(later?.gap,gap);
+ }finally{db.close();}
+});
+
+test('a lane with no eligible research gap claims maintenance work and dedupes it',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  for(const migration of ['0011_engineering_controls','0022_agent_activity','0024_research'])
+   db.exec(readFileSync('db/'+migration+'.sql','utf8'));
+  const statement=async(q,...p)=>({results:db.prepare(q).all(...p)});
+  for(const id of qualified)db.prepare('INSERT INTO agent_roles(role_id,qualified) VALUES (?,1)').run(id);
+  const args={base,qualified,availablePaths:['preview/office-state.mjs'],lane:'office'};
+  const first=await claimResearchShadow(statement,{...args,run:'20'});
+  assert.match(first.gap,/^maintenance-office-/);
+  assert.equal(first.maintenance,true);
+  assert.deepEqual(first.plan.allowedPaths,['preview/office-state.mjs']);
+  // Same file reserved while running: no second claim for the lane.
+  assert.equal(await claimResearchShadow(statement,{...args,run:'21'}),null);
+  assert.equal(await finishResearchShadow(statement,{base,run:'20',gap:first.gap,outcome:'handoff_ready'}),true);
+  // Finished theme is never reclaimed; the lane moves to the next theme.
+  const second=await claimResearchShadow(statement,{...args,run:'22'});
+  assert.match(second.gap,/^maintenance-office-/);
+  assert.notEqual(second.gap,first.gap);
+  // Pause still stops all supply, maintenance included.
+  db.exec('UPDATE engineering_control SET paused=1');
+  assert.equal(await claimResearchShadow(statement,{...args,run:'23'}),null);
+ }finally{db.close();}
+});

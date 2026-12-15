@@ -26,7 +26,10 @@ test('baseline evidence is bounded, shared, revision-specific and never authoriz
  assert.equal(first.outcomes.filter(x=>x.state==='baseline_failed').length,1);
  assert.ok(first.outcomes.every(x=>x.executionAuthorized===false&&x.reviewStatus==='required'));
  const next=await runQualificationWork({...options,previous:first.outcomes});
- assert.ok(next.outcomes.every(x=>!first.outcomes.some(p=>p.gap===x.gap)));
+ // Same-base passes carry forward so lane eligibility persists across cycles;
+ // the failed baseline is not carried and stays deferred for repair.
+ assert.ok(first.outcomes.filter(x=>x.state==='baseline_passed').every(x=>next.outcomes.some(o=>o.gap===x.gap&&o.state==='baseline_passed')));
+ assert.ok(next.outcomes.every(x=>x.base===base&&x.state==='baseline_passed'));
  assert.ok(next.deferred.some(x=>x.reason==='baseline_repair_required'));
  const newBase=await runQualificationWork({...options,base:'b'.repeat(40),previous:first.outcomes});
  assert.equal(newBase.outcomes[0].gap,first.outcomes[0].gap);

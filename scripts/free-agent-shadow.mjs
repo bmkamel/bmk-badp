@@ -101,7 +101,14 @@ if(mode==='propose'){
   const implementationRoutes=shadowImplementationRoutes(configured);
   if(automated&&!implementationRoutes.length)throw Error('independent_reviewer_unavailable');
   let claimReason=null;
-  if(automated)({claim,reason:claimReason}=await claimResearchShadowDetailed(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE}));
+  if(automated)({claim,reason:claimReason}=await claimResearchShadowDetailed(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE,
+   // Rebase ancestor research only across a proven ancestor with a real diff;
+   // anything else (force-push, shallow checkout) returns null and is skipped.
+   pathsChangedSince:async sourceBase=>{
+    try{git(['merge-base','--is-ancestor',sourceBase,base]);}
+    catch{return null;}
+    return git(['diff','--name-only','-z',sourceBase,base]).split('\0').filter(Boolean);
+   }}));
   if(automated&&!claim){
    // Leave a visible office record: an idle lane checked and found nothing
    // eligible, with the reason, instead of exiting silently.

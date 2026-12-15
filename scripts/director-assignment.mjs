@@ -120,7 +120,9 @@ if(stage==='assign'){
  // Same-revision results are retained; neither a baseline nor a practice
  // assignment changes the proposal decision or grants implementation access.
  const qualifiedIds=(await query('SELECT role_id FROM agent_roles WHERE qualified=1')).map(r=>r.role_id);
- const priorQualification=await query("SELECT json_extract(findings,'$.goals.qualificationWork.outcomes') AS outcomes FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.qualificationWork.outcomes')='array' ORDER BY started DESC LIMIT 50",base);
+ // Prior outcomes from any recent revision: same-base passes carry forward,
+ // ancestor passes trigger a suite re-run keyed to the current base.
+ const priorQualification=await query("SELECT json_extract(findings,'$.goals.qualificationWork.outcomes') AS outcomes FROM research_cycles WHERE json_type(findings,'$.goals.qualificationWork.outcomes')='array' ORDER BY started DESC LIMIT 50");
  goals.qualificationWork=await runQualificationWork({base,proposals,activity,laneDiversity:true,
   qualified:admissions().filter(id=>qualifiedIds.includes(id)),
   previous:priorQualification.flatMap(r=>JSON.parse(r.outcomes??'[]'))});

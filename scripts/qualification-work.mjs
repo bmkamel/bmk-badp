@@ -62,6 +62,12 @@ async function executeSuite(suite){
 }
 export async function runQualificationWork({proposals,qualified,previous,base,activity,laneDiversity=false,execute=executeSuite}){
  if(!/^[a-f0-9]{40}$/.test(base)||typeof activity!=='function')throw Error('invalid_qualification_work');
+ // Same-base passed baselines carry forward into this cycle's outcomes, so
+ // lane eligibility survives repeated director cycles on one revision.
+ // Passed baselines from an ancestor base are not carried: planQualificationWork
+ // only sees same-base previous, so those suites re-run here (auto-refresh)
+ // and produce fresh outcomes keyed to the current base.
+ const carried=(previous??[]).filter(p=>p.base===base&&p.state==='baseline_passed');
  const plan=planQualificationWork({proposals,qualified,previous:(previous??[]).filter(p=>p.base===base),laneDiversity});
  const exercised=new Map();
  const outcomes=await Promise.all(plan.work.map(async item=>{
@@ -74,5 +80,6 @@ export async function runQualificationWork({proposals,qualified,previous,base,ac
   await activity(item.lead,'verify',item.gap,(passed?passed+' baseline tests passed':'Baseline failed')+' · '+base.slice(0,8)+' · reviewer required: '+item.reviewer,passed?'done':'failed');
   return {...item,base,state,passed,reviewStatus:'required',executionAuthorized:false};
  }));
- return {limit:qualificationWip,outcomes,deferred:plan.deferred};
+ const refreshed=new Set(outcomes.map(o=>o.gap));
+ return {limit:qualificationWip,outcomes:[...outcomes,...carried.filter(o=>!refreshed.has(o.gap)&&proposals.some(p=>p.gap===o.gap))],deferred:plan.deferred};
 }

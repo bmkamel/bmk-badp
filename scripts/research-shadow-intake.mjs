@@ -1,6 +1,6 @@
 import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {freeRoutes} from '../src/free-route-rotation.mjs';
-import {beehiveLanes,generatedContractForGap} from '../src/beehive-contracts.mjs';
+import {beehiveLanes,beehiveLaneNames,generatedContractForGap,maintenanceThemes,maintenanceContractForLane,maintenanceContractForGap} from '../src/beehive-contracts.mjs';
 
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
@@ -14,7 +14,7 @@ const plans=new Map([
 // so up to twelve lanes can work in parallel without editing the same file.
 export const researchLanes=beehiveLanes;
 export function planForGap(gap,availablePaths){
- return plans.get(gap)??generatedContractForGap(gap,{availablePaths})?.plan??null;
+ return plans.get(gap)??maintenanceContractForGap(gap)?.plan??generatedContractForGap(gap,{availablePaths})?.plan??null;
 }
 export function researchLaneForGap(gap){
  const plan=planForGap(gap);
@@ -25,7 +25,7 @@ export function researchLanePaths(lane,availablePaths){
  if(!Object.hasOwn(researchLanes,lane))throw Error('invalid_research_lane');
  return availablePaths.filter(path=>researchLanes[lane].includes(path));
 }
-export function researchShadowPlans({base,findings,availablePaths=[]}={}){
+export function researchShadowPlans({base,sourceBase=base,findings,availablePaths=[],changedPaths=null}={}){
  if(!/^[a-f0-9]{40}$/.test(base??'')||!findings||!Array.isArray(findings.proposals))return [];
  const outcomes=findings.goals?.qualificationWork?.outcomes;
  if(!Array.isArray(outcomes))return [];
@@ -34,14 +34,21 @@ export function researchShadowPlans({base,findings,availablePaths=[]}={}){
   if(p.decision!=='qualification_required'||p.contract)continue;
   const plan=planForGap(p.gap,availablePaths);
   if(!plan||!plan.allowedPaths.every(path=>availablePaths.includes(path)))continue;
-  if(!outcomes.some(o=>o.gap===p.gap&&o.base===base&&o.state==='baseline_passed'&&o.executionAuthorized===false&&o.reviewStatus==='required'))continue;
-  eligible.push({gap:p.gap,priority:Number.isFinite(p.priority)?p.priority:99,plan:structuredClone(plan)});
+  const outcome=outcomes.find(o=>o.gap===p.gap&&o.base===sourceBase&&o.state==='baseline_passed'&&o.executionAuthorized===false&&o.reviewStatus==='required');
+  if(!outcome)continue;
+  // A contract researched on an ancestor revision is rebased to the current
+  // base only when neither its target files nor its baseline suite changed
+  // since; otherwise the evidence no longer describes this revision.
+  if(sourceBase!==base){
+   if(!Array.isArray(changedPaths))continue;
+   const guarded=[...plan.allowedPaths,...(typeof outcome.suite==='string'?['test/'+outcome.suite+'.test.mjs']:[])];
+   if(guarded.some(path=>changedPaths.includes(path)))continue;
+  }
+  eligible.push({gap:p.gap,priority:Number.isFinite(p.priority)?p.priority:99,plan:structuredClone(plan),sourceBase});
  }
  return eligible.sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap));
 }
-// Detailed variant reports why no candidate was claimed, so a lane that
-// finds nothing still leaves a visible office record instead of silence.
-export async function claimResearchShadowDetailed(statement,{base,run,availablePaths,qualified,lane}){
+export async function claimResearchShadowDetailed(statement,{base,run,availablePaths,qualified,lane,pathsChangedSince=null}){
  if(!/^[a-f0-9]{40}$/.test(base)||!/^\d+$/.test(run??''))throw Error('invalid_shadow_identity');
  availablePaths=researchLanePaths(lane,availablePaths);
  const roles=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
@@ -49,52 +56,90 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
  const active=await statement("SELECT role_id FROM agent_roles WHERE qualified=1");
  const liveQualified=qualified.filter(id=>active.results.some(r=>r.role_id===id));
  if(!roles.every(id=>liveQualified.includes(id)))return {claim:null,reason:'roles_unqualified'};
- // Consider only current-revision completed research, never a stale proposal.
- const rows=await statement("SELECT findings FROM research_cycles WHERE base_sha=? AND outcome IN ('research-only','assigned','implemented','deployed') ORDER BY started DESC LIMIT 20",base);
- const candidates=new Map();
- for(const row of rows.results){
+ // Latest research first, current revision preferred. A cycle from a recent
+ // ancestor revision stays eligible when its contract targets are unchanged
+ // (checked in researchShadowPlans), so a merge no longer idles every lane
+ // until the next director cycle re-researches the new base.
+ const rows=await statement("SELECT base_sha,findings FROM research_cycles WHERE outcome IN ('research-only','assigned','implemented','deployed') AND started>unixepoch()-604800 ORDER BY started DESC LIMIT 20");
+ const ordered=[...rows.results].sort((a,b)=>(b.base_sha===base)-(a.base_sha===base));
+ const candidates=new Map(),changedCache=new Map();
+ for(const row of ordered){
   let findings;try{findings=JSON.parse(row.findings);}catch{continue;}
-  for(const p of researchShadowPlans({base,findings,availablePaths}))if(!candidates.has(p.gap))candidates.set(p.gap,p);
- }
- if(!candidates.size){
-  if(!rows.results.length){
-   const latest=await statement("SELECT base_sha FROM research_cycles ORDER BY started DESC LIMIT 1");
-   if(latest.results[0]&&latest.results[0].base_sha!==base)return {claim:null,reason:'stale_base'};
+  let changedPaths=null;
+  if(row.base_sha!==base){
+   if(typeof pathsChangedSince!=='function')continue;
+   if(!changedCache.has(row.base_sha)){
+    try{changedCache.set(row.base_sha,await pathsChangedSince(row.base_sha));}
+    catch{changedCache.set(row.base_sha,null);}
+   }
+   changedPaths=changedCache.get(row.base_sha);
+   if(!Array.isArray(changedPaths))continue;
   }
-  return {claim:null,reason:'no_baseline'};
+  for(const p of researchShadowPlans({base,sourceBase:row.base_sha,findings,availablePaths,changedPaths}))
+   if(!candidates.has(p.gap))candidates.set(p.gap,p);
  }
- for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
-  const route='shadow-'+base;
-  // Reserve shared paths atomically across lanes, including overlapping
-  // contracts with different gap IDs. A ready handoff also owns the path
-  // on this revision until the release/rebase changes the source.
-  const conflicts=[...new Set([...[...plans].filter(([gap,plan])=>gap!==item.gap&&plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap),...[...candidates.values()].filter(other=>other.gap!==item.gap&&other.plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(other=>other.gap)])];
+ const route='shadow-'+base;
+ // Atomic reservation shared by research and maintenance claims: pause gate,
+ // per-revision attempt cap, cooldown, path conflicts, and a global done
+ // block so rebasing or a new round never redoes finished work.
+ async function tryClaim(item,{proposalBases=null,conflicts=[],runningConflicts=[]}={}){
   const conflictClause=conflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${conflicts.map(()=>'?').join(',')}) AND (state='done' OR (state='running' AND started_at>unixepoch()-5400)))`:'';
+  const runningClause=runningConflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${runningConflicts.map(()=>'?').join(',')}) AND state='running' AND started_at>unixepoch()-5400)`:'';
+  const proposalClause=proposalBases?`AND EXISTS(SELECT 1 FROM research_proposals WHERE gap=? AND base_sha IN (${proposalBases.map(()=>'?').join(',')}) AND decision='qualification_required')`:'';
   const result=await statement(`INSERT INTO agent_activity(role_id,run_id,task,phase,state,route,summary)
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
-   AND EXISTS(SELECT 1 FROM research_proposals WHERE gap=? AND base_sha=? AND decision='qualification_required')
+   ${proposalClause}
    AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<3
+   AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND task=? AND state IN ('done','needs_owner'))
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
      OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression') OR COALESCE(ended_at,started_at)>unixepoch()-900))))
-   ${conflictClause}
-   RETURNING id`,run,item.gap,route,item.gap,base,route,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]));
-  if(result.results.length===1){
-   const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
-   return {claim:{...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)},reason:null};
+   ${conflictClause}${runningClause}
+   RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
+  if(result.results.length!==1)return null;
+  const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
+  return {...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)};
+ }
+ for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
+  // Reserve shared paths atomically across lanes, including overlapping
+  // contracts with different gap IDs.
+  const conflicts=[...new Set([...[...plans].filter(([gap,plan])=>gap!==item.gap&&plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap),...[...candidates.values()].filter(other=>other.gap!==item.gap&&other.plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(other=>other.gap)])];
+  const claim=await tryClaim(item,{proposalBases:[...new Set([item.sourceBase,base])],conflicts});
+  if(claim)return {claim,reason:null};
+ }
+ // No-idle fallback: a lane with no eligible research gap takes the next
+ // unclaimed maintenance theme for its own file instead of exiting empty.
+ // Themes rotate by UTC day for variety; the global done block in tryClaim
+ // makes each lane+theme+round single-use, and a new round opens only after
+ // every theme for the lane has finished once.
+ const lanes=lane?[lane]:[]; // automated lanes always name their lane; unlaned callers keep research-only semantics
+ const themes=Object.keys(maintenanceThemes);
+ const rotation=Math.floor(Date.now()/86400000)%themes.length;
+ const rotated=[...themes.slice(rotation),...themes.slice(0,rotation)];
+ for(const laneName of lanes){
+  if(!researchLanes[laneName].every(path=>availablePaths.includes(path)))continue;
+  const done=await statement("SELECT count(*) AS n FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND state='done' AND task LIKE ?",'maintenance-'+laneName+'-%');
+  const round=Math.floor((done.results[0]?.n??0)/themes.length)+1;
+  for(const theme of rotated){
+   const item=maintenanceContractForLane(laneName,theme,round);
+   if(!item)continue;
+   const conflicts=[...new Set([...[...plans].filter(([,plan])=>plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(([gap])=>gap),...[...candidates.values()].filter(other=>other.plan.allowedPaths.some(path=>item.plan.allowedPaths.includes(path))).map(other=>other.gap)])];
+   const runningConflicts=rotated.filter(t=>t!==theme).map(t=>maintenanceContractForLane(laneName,t,round).gap);
+   const claim=await tryClaim({gap:item.gap,priority:99,plan:item.plan,sourceBase:base,maintenance:true},{conflicts,runningConflicts});
+   if(claim)return {claim,reason:null};
   }
  }
+ if(!candidates.size)return {claim:null,reason:rows.results.length&&!rows.results.some(r=>r.base_sha===base)?'stale_base':'no_baseline'};
  const gaps=[...candidates.keys()];
- const attempts=await statement(`SELECT task,count(*) AS n,sum(state='done') AS done FROM agent_activity WHERE role_id='company-director' AND route=? AND task IN (${gaps.map(()=>'?').join(',')}) GROUP BY task`,'shadow-'+base,...gaps);
+ const attempts=await statement(`SELECT task,count(*) AS n,sum(state='done') AS done FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND task IN (${gaps.map(()=>'?').join(',')}) GROUP BY task`,...gaps);
  const exhausted=attempts.results.some(r=>Number(r.n)>=3||Number(r.done)>0);
  return {claim:null,reason:exhausted?'attempts_exhausted':'conflict'};
 }
 export async function claimResearchShadow(statement,input){
  return (await claimResearchShadowDetailed(statement,input)).claim;
 }
-
  // Only a known claim can be completed. Keep a short fixed outcome, never model
  // output or secrets; a transient capacity failure may retry after 15 minutes.
 export async function finishResearchShadow(statement,{base,run,gap,outcome}){

@@ -121,3 +121,18 @@ test('the workspace offers the edit control in Arabic and English and shows vers
   assert.match(chatScript, /editOf/);
   assert.match(chatScript, /versionOf/);
 });
+
+test('the bounded editor also changes the lead paragraph and leaves the title intact', async () => {
+  const {env, close} = fixture();
+  try {
+    const call = await signedIn(env);
+    const original = crypto.randomUUID();
+    await call('/api/chat', {method: 'POST', body: {id: original, prompt: 'Design a page'}});
+    const before = await (await call('/api/chat/' + original + '/preview/inline')).text();
+    const version = crypto.randomUUID();
+    assert.equal((await call('/api/chat', {method: 'POST', body: {id: version, prompt: 'Change the description to "Hi"', editOf: original}})).status, 202);
+    const after = await (await call('/api/chat/' + version + '/preview/inline')).text();
+    assert.match(after, /<p dir="auto">Hi<\/p>/);
+    assert.equal(heading(after), heading(before));
+  } finally { close(); }
+});

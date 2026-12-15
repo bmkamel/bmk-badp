@@ -1,4 +1,4 @@
-import {assertPilotContent} from '../src/pilot-policy.mjs';
+import {assertPilotContent,ownerConfirmedFree} from '../src/pilot-policy.mjs';
 import {openHybridRuntime} from '../src/hybrid-runtime.mjs';
 import {validateSourceProposal} from '../src/source-proposal.mjs';
 import {createSourceVerification} from '../src/source-verification.mjs';
@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-if(process.env.BADP_FREE_CONFIRMED!=='true'||process.env.BADP_GROQ_FREE_VERIFIED!=='true')throw Error('not_authorized');
+if(!ownerConfirmedFree(process.env.BADP_FREE_CONFIRMED)||!ownerConfirmedFree(process.env.BADP_GROQ_FREE_VERIFIED))throw Error('not_authorized');
 const image=process.env.BADP_SMOKE_IMAGE;
 if(!/^(docker\.io\/library\/)?node@sha256:[a-f0-9]{64}$/.test(image??''))throw Error('immutable_image_required');
 const path='src/pilot-format.mjs',old=readFileSync(path,'utf8'),baseCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();

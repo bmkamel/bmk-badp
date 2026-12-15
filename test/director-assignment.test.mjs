@@ -152,24 +152,28 @@ test('routine assignment can proceed without the general technical director, but
  assert.equal(planAssignment({opportunities,charter,base,id,technicalCapacity:{qualified:[]}}),null);
 });
 
-test('director defers exhausted providers before claiming, but preserves reviewed transforms and candidate QA',async()=>{
+test('director preserves deterministic reviewed transforms when provider quotas are exhausted',async()=>{
  const {directorCapacityAvailable}=await import('../src/director-assignment.mjs');
  const kind='dashboard-director-evidence-query';
+ const providerKind='dashboard-mobile-send-affordance';
  const providers=['cerebras','openrouter-free','groq','workers-ai'];
  const now=86400*20801+100;
  const budgets=providers.map(provider=>({provider,requests:8}));
- assert.equal(directorCapacityAvailable(kind,{budgets,now}),false);
- assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now}),true);
- assert.equal(directorCapacityAvailable(kind,{budgets,now:now+86400}),false,'supplied budgets always represent the current database day');
- assert.equal(directorCapacityAvailable(kind,{budgets:[],now:now+86400}),true);
- assert.equal(directorCapacityAvailable(kind,{budgets:[],now,configured:[]}),false);
- assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now,configured:['groq']}),false);
- assert.equal(directorCapacityAvailable(kind,{budgets:budgets.slice(1),now,configured:['cerebras']}),true);
+ assert.equal(directorCapacityAvailable(kind,{budgets,now}),true,'the registered exact transform requires no provider quota');
+ assert.equal(directorCapacityAvailable(kind,{budgets:[],now,configured:[]}),true);
+ assert.equal(directorCapacityAvailable('dashboard-office-release-evidence',{budgets,now,configured:[]}),true);
+ assert.equal(directorCapacityAvailable(providerKind,{budgets,now}),false,'model-generated work respects exhausted provider caps');
+ assert.equal(directorCapacityAvailable(providerKind,{budgets:budgets.slice(1),now}),true);
+ assert.equal(directorCapacityAvailable(providerKind,{budgets,now:now+86400}),false,'supplied budgets always represent the current database day');
+ assert.equal(directorCapacityAvailable(providerKind,{budgets:[],now:now+86400}),true);
+ assert.equal(directorCapacityAvailable(providerKind,{budgets:[],now,configured:[]}),false);
+ assert.equal(directorCapacityAvailable(providerKind,{budgets:budgets.slice(1),now,configured:['groq']}),false);
+ assert.equal(directorCapacityAvailable(providerKind,{budgets:budgets.slice(1),now,configured:['cerebras']}),true);
  const history=providers.map(provider=>({provider,recorded:now,outcome:'rate_limited'}));
- assert.equal(directorCapacityAvailable(kind,{history,now}),false);
- assert.equal(directorCapacityAvailable(kind,{history,now:now+901}),true);
- assert.equal(directorCapacityAvailable(kind,{history:providers.map(provider=>({provider,recorded:now,cost:0.01})),now}),false);
- assert.equal(directorCapacityAvailable('dashboard-office-release-evidence',{budgets,now}),true);
+ assert.equal(directorCapacityAvailable(providerKind,{history,now}),false);
+ assert.equal(directorCapacityAvailable(providerKind,{history,now:now+901}),true);
+ assert.equal(directorCapacityAvailable(providerKind,{history:providers.map(provider=>({provider,recorded:now,cost:0.01})),now}),false);
+ assert.equal(directorCapacityAvailable('dashboard-mobile-send-affordance',{budgets,now,configured:[]}),false,'model generated tasks still stop without an approved provider');
  const script=read('scripts/director-assignment.mjs');
  const gate=script.indexOf('if(!directorCapacityAvailable(plan.kind,await dashboardRouting()))');
  assert.ok(gate>script.indexOf('await persist(query,{proposals,sources,goals,base,run})')&&gate<script.indexOf("await outcome('assigned',plan.id)"));
@@ -177,8 +181,6 @@ test('director defers exhausted providers before claiming, but preserves reviewe
  assert.match(job('qa'),/run: node scripts\/check-dashboard-sandbox\.mjs/);
  assert.match(job('qa'),/run: npm test/);
 });
-
-
 test('local proposal is isolated from provider and publishing credentials',()=>{
  assert.deepEqual(secrets(job('local-proposal')),[]);
  assert.doesNotMatch(job('local-proposal'),/: write/);

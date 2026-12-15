@@ -339,22 +339,36 @@ const contextAnchors=Object.freeze({
 export function compactDashboardContext(kind,sources){
  const contract=dashboardTaskContract(kind),anchors=contextAnchors[kind];
  if(!contract||!anchors||!sources)return null;
- const result={};
+ const locations={};
  for(const path of contract.files){
-  const source=sources[path];
-  if(typeof source!=='string')return null;
-  const lines=source.split('\n');
-  const positions=[];
-  for(const anchor of anchors[path]){
+  const source=sources[path],needles=anchors[path];
+  if(typeof source!=='string'||!Array.isArray(needles)||!needles.length)return null;
+  const lines=source.split('\n'),positions=[];
+  for(const anchor of needles){
+   if(typeof anchor!=='string'||!anchor)return null;
    const matches=lines.flatMap((line,i)=>line.includes(anchor)?[i]:[]);
    if(matches.length!==1)return null;
    positions.push(matches[0]);
   }
-  const start=Math.max(0,Math.min(...positions)-5),end=Math.min(lines.length,Math.max(...positions)+9);
-  result[path]=lines.slice(start,end).join('\n');
-  if(Buffer.byteLength(result[path])>6000)return null;
+  locations[path]={lines,positions,needles};
  }
- return Object.freeze(result);
+ // Shrink surrounding context before abandoning a route. The final fallback
+ // contains only repository-defined, uniquely matched source anchors. Candidate
+ // validation still applies edits to the full original files and is unchanged.
+ for(const [before,after] of [[5,9],[2,3],[0,0]]){
+  const result={};let fits=true;
+  for(const path of contract.files){
+   const {lines,positions}=locations[path];
+   const start=Math.max(0,Math.min(...positions)-before);
+   const end=Math.min(lines.length,Math.max(...positions)+after+1);
+   result[path]=lines.slice(start,end).join('\n');
+   if(Buffer.byteLength(result[path])>6000){fits=false;break;}
+  }
+  if(fits)return Object.freeze(result);
+ }
+ const anchorsOnly=Object.fromEntries(contract.files.map(path=>[path,locations[path].needles.join('\n')]));
+ if(contract.files.every(path=>Buffer.byteLength(anchorsOnly[path])<=6000))return Object.freeze(anchorsOnly);
+ return null;
 }
 
 // Single-file tasks whose answer is one media rule after an exact anchor. They

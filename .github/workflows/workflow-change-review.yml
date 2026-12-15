@@ -1,0 +1,52 @@
+name: BADP Workflow Change Review
+# Independent gate for PRs that change GitHub Actions workflows.
+# pull_request_target runs this file and the checker from main, so a PR cannot
+# change the gate that judges it. The PR head is fetched as data only and never
+# executed. No secrets, read-only token, no write, deploy or publish step.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/**']
+permissions:
+  contents: read
+concurrency:
+  group: badp-workflow-change-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  pinned-actions-only:
+    if: github.repository == 'bmkamel/bmk-badp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trusted gate code from main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact PR head, as data only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch trusted base into the candidate object store
+        env:
+          BASE: ${{ github.sha }}
+        run: git -C candidate fetch --no-tags --quiet "$GITHUB_WORKSPACE/trusted" "$BASE" || git -C candidate cat-file -e "$BASE^{commit}"
+      - name: Approve only allowlisted immutable action pins
+        env:
+          BASE: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node trusted/scripts/workflow-change-gate.mjs --candidate candidate --base "$BASE" --head "$HEAD_SHA" --out "$RUNNER_TEMP/workflow-change-review.json"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: workflow-change-review-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-change-review.json
+          retention-days: 30
+          if-no-files-found: ignore

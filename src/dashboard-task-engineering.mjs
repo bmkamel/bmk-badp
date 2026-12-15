@@ -1,4 +1,4 @@
-import {directorEvidenceKind,directorEvidencePath,directorEvidenceAnchor,directorEvidenceContract,applyDirectorEvidencePatch} from './director-evidence-contract.mjs';
+import {directorEvidenceKind,directorEvidencePath,directorEvidenceAnchor,directorEvidenceContract,applyDirectorEvidencePatch,directorEvidenceProposal} from './director-evidence-contract.mjs';
 import {officeEvidenceKind,officeEvidencePath,officeEvidenceContract,officeEvidenceProposal} from './office-evidence-contract.mjs';
 import {rankRoutes} from '../preview/route-ranking.mjs';
 import {controls,controlContracts} from './research-controls.mjs';
@@ -261,6 +261,7 @@ export function materializeDashboardCandidate(kind,sources,proposal){
  // No provider calls, no credentials, no changes outside the existing verifier.
 export function deterministicDashboardCandidate(kind,sources){
  if(kind===officeEvidenceKind){const proposal=officeEvidenceProposal(sources?.[officeEvidencePath]);return proposal?{proposal,provider:'BADP-reviewed-transform',result:materializeDashboardCandidate(kind,sources,proposal)}:null;}
+ if(kind===directorEvidenceKind){const proposal=directorEvidenceProposal(sources?.[directorEvidencePath]);return proposal?{proposal,provider:'BADP-reviewed-transform',result:materializeDashboardCandidate(kind,sources,proposal)}:null;}
  const apiPath='preview/engineering.mjs',uiPath='preview/chat-page.mjs';
  const api=sources?.[apiPath],ui=sources?.[uiPath];
  const contract=dashboardTaskContract(kind);
@@ -344,8 +345,8 @@ export async function generateDashboardCandidate({kind,sources,opportunity,db,ap
  if(!contract||!sources||typeof record!=='function')return {reason:'provider_unconfigured'};
  // The exact reviewed transformation is cheaper and safer than asking a model
  // to copy known code. Record it honestly as deterministic execution.
- if(kind===officeEvidenceKind){
-  const proposal=officeEvidenceProposal(sources[officeEvidencePath]);
+ if(kind===officeEvidenceKind||kind===directorEvidenceKind){
+  const proposal=kind===officeEvidenceKind?officeEvidenceProposal(sources[officeEvidencePath]):directorEvidenceProposal(sources[directorEvidencePath]);
   if(!proposal)return {reason:'invalid_dashboard_context'};
   const result=materializeDashboardCandidate(kind,sources,proposal);
   return {provider:'BADP-reviewed-transform',proposal,result,attempts:[{provider:'BADP-reviewed-transform',outcome:'accepted'}]};

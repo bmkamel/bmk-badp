@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {preparePreviewReview,previewFeaturePaths,previewReleasePaths,reviewWorkspacePreview} from '../src/workspace-preview-release.mjs';
+import {quotaBase} from './fixtures/quota-transparency-base.mjs';
+import {deterministicDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 const base='a'.repeat(40),head='b'.repeat(40);
 const context={pullRequest:189,base,head,qaHead:head,run:'176000',attempt:'1',changedPaths:[...previewFeaturePaths],
  patch:'feature diff',snippets:['sandbox frame','authorized preview route','worker authentication']};
@@ -104,18 +106,34 @@ test('the gate job runs the reviewer from the base revision with model keys only
  assert.ok(!/\$\{\{ github\.event\.pull_request\.body \}\}[^\n]*\n[^\n]*run:/.test(job)&&/REVIEW_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/.test(job),'the body only reaches the script as an environment value');
 });
 
-test('exact quota evidence rejects drift and additional paths without changing gate permissions',async()=>{
- const {exactQuotaCandidate}=await import('../src/workspace-preview-release.mjs');
- const {quotaBase}=await import('./fixtures/quota-transparency-base.mjs');
- const {deterministicDashboardCandidate}=await import('../src/dashboard-task-engineering.mjs');
- const changedPaths=['preview/chat-page.mjs','preview/engineering.mjs'];
- const baseSources=Object.fromEntries(changedPaths.map(p=>[p,quotaBase[p]]));
+
+test('exact quota transform has an independent review, never a metadata-only exemption',async()=>{
+ const {implementerOf,independentReviewers,reviewerRoutes,badpEngineeringBot,reviewedTransform,quotaReviewPaths}=await import('../src/workspace-preview-release.mjs');
+ const branch='badp/engineering-11111111-1111-1111-1111-111111111111';
+ const body='- Implementation: frontend-engineer via reviewed deterministic transform BADP-reviewed-transform; attempts: BADP-reviewed-transform:accepted.';
+ const implementer=implementerOf({author:badpEngineeringBot,branch,body});
+ assert.equal(implementer,reviewedTransform);
+ assert.throws(()=>implementerOf({author:'someone',branch,body}),/implementer_unknown/);
+ assert.throws(()=>implementerOf({author:badpEngineeringBot,branch,body:body+'\n'+body}),/implementer_unknown/);
+ assert.throws(()=>implementerOf({author:badpEngineeringBot,branch,body:body.replace('accepted','failed')}),/implementer_unknown/);
+ const baseSources=Object.fromEntries(quotaReviewPaths.map(path=>[path,quotaBase[path]]));
  const headSources=deterministicDashboardCandidate('dashboard-quota-transparency',baseSources).result;
- const evidence={changedPaths,baseSources,headSources};
- assert.equal(exactQuotaCandidate(evidence),true);
- for(const change of [{changedPaths:[...changedPaths,'preview/worker.mjs']},{headSources:baseSources},
-  {baseSources:headSources},{headSources:null},{headSources:{...headSources,[changedPaths[0]]:headSources[changedPaths[0]]+'\n// extra'}},
-  {headSources:{...headSources,'preview/worker.mjs':''}}])
-  assert.equal(exactQuotaCandidate({...evidence,...change}),false);
- await assert.rejects(reviewWorkspacePreview({...context,changedPaths,infer:async()=>assert.fail('existing scope must remain closed')}),/review_scope/);
+ const reviewer=reviewerRoutes[0];
+ assert.ok(independentReviewers(implementer).includes(reviewer));
+ const input={...context,changedPaths:quotaReviewPaths,patch:'complete two-file diff',implementer,baseSources,headSources,reviewer};
+ let called=0;
+ const approval=await reviewWorkspacePreview({...input,infer:async({messages})=>{
+  called++;assert.match(messages[0].content,/aggregate observed reservations/);
+  assert.equal(JSON.parse(messages[1].content).change,input.patch);
+  return '{"verdict":"approve"}';
+ }});
+ assert.equal(called,1);assert.equal(approval.contract,'dashboard-quota-transparency');assert.equal(approval.implementer,reviewedTransform);
+ for(const changed of [
+  {changedPaths:[...quotaReviewPaths,'preview/auth-state.mjs']},
+  {changedPaths:['preview/chat-page.mjs']},
+  {headSources:{...headSources,'preview/engineering.mjs':headSources['preview/engineering.mjs']+'\n// unrelated change'}},
+  {headSources:baseSources},{baseSources:headSources},{baseSources:undefined},{qaHead:base},
+  {implementer:null},{reviewer:undefined},
+ ])await assert.rejects(reviewWorkspacePreview({...input,...changed,infer:async()=>assert.fail('unverified scope reached reviewer')}),/review_scope|reviewer_required/);
+ await assert.rejects(reviewWorkspacePreview({...input,infer:async()=> '{"verdict":"reject"}'}),/director_rejected/);
 });

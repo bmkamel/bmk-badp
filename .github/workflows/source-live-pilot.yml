@@ -36,8 +36,8 @@ jobs:
       - name: Generate and verify proposal
         id: generate
         env:
-          BADP_FREE_CONFIRMED: 'true'
-          BADP_GROQ_FREE_VERIFIED: 'true'
+          BADP_FREE_CONFIRMED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
+          BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           BADP_PILOT_OUTPUT: ${{ runner.temp }}/source-review.json
         run: |

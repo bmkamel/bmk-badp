@@ -190,6 +190,23 @@ test('Groq fallback respects its context boundary without sending oversized sour
  }finally{sql.close();}
 });
 
+test('context compaction falls back to unique trusted anchors when source lines exceed provider limits',()=>{
+ const api='return reply({tasks:results,intake:intake.results,usage:usage.results,paused:control?.paused!==0,inspection,discovery});';
+ const ui='const {tasks,intake=[],usage=[],paused,inspection,discovery}=await engineering();';
+ const status="const status=$('engineering-inspection');";
+ const huge='x'.repeat(7000);
+ const files={
+  'preview/engineering.mjs':huge+api+huge,
+  'preview/chat-page.mjs':huge+ui+huge+'\n'+huge+status+huge
+ };
+ const compact=compactDashboardContext('dashboard-data-freshness',files);
+ assert.deepEqual(compact,{
+  'preview/engineering.mjs':api,
+  'preview/chat-page.mjs':ui+'\n'+status
+ });
+ for(const excerpt of Object.values(compact))assert.ok(Buffer.byteLength(excerpt)<=6000);
+});
+
 test('pre-repair dashboard fixture fits Groq using trusted exact excerpts',async()=>{
  const kind='dashboard-data-freshness';
  const files=preRepairSources;

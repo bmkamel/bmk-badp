@@ -67,6 +67,9 @@ test('cooldown and UTC renewal preserve provider identity and cost constraints',
  const history=[{provider:'a',outcome:'daily_quota',recorded:100,elapsed_ms:200},{provider:'c',cost:1}];
  assert.deepEqual(rankRoutes(routes,{history,now:200}),[['b']]);
  assert.deepEqual(rankRoutes(routes,{history,now:86401}),[['b'],['a']]);
+ const outage=[{provider:'a',outcome:'outage',recorded:100,elapsed_ms:200,cost:0}];
+ assert.ok(!rankRoutes(routes,{history:outage,now:200}).some(([id])=>id==='a'),'a recent provider outage is cooled down across process restarts');
+ assert.ok(rankRoutes(routes,{history:outage,now:221}).some(([id])=>id==='a'),'the outage circuit breaker recovers after its bounded cooldown');
  const rejected=[{provider:'a',outcome:'auth_rejected',recorded:100,elapsed_ms:20}];
  assert.deepEqual(rankRoutes(routes,{history:rejected,now:200}).map(([id])=>id).includes('a'),false,'a rejected credential is not retried again that UTC day');
  assert.deepEqual(rankRoutes(routes,{history:rejected,now:86401}).some(([id])=>id==='a'),true,'retry once after the UTC day boundary');

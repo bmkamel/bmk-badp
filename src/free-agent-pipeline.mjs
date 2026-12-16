@@ -4,6 +4,7 @@ import {freeRoutes} from './free-route-rotation.mjs';
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
 import {validateAdvice} from './role-activation.mjs';
 import {applyCandidatePatches,sha256,verifyTestFirstCandidate,preflightLockedTest,validateTestFirstContract,checkLockedTestSource} from './test-first-verifier.mjs';
+import {PROFESSIONAL_STANDARD,buildTaskContract,contractFromTestFirstPlan,gatePrompt,scorePrompt} from './prompt-contracts.mjs';
 
 // Shadow pipeline: research -> plan -> locked test -> implementation, then an
 // offline verification job, then an independent review. It produces evidence
@@ -11,7 +12,28 @@ import {applyCandidatePatches,sha256,verifyTestFirstCandidate,preflightLockedTes
 const sha=/^[a-f0-9]{40}$/u;
 // Free routes use JSON mode without server-side schema enforcement, so the exact
 // output schema travels with every request and is enforced again on return.
-export const message=(agent,user)=>[{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...user,requiredOutputSchema:agent.schema})}];
+// Prompt quality gate at the single prompt-generation point. An explicit
+// structured promptContract must score >= threshold (repaired once if the
+// gaps are structural) or generation throws before any quota is spent.
+// Legacy test-first contracts are scored and embedded as promptQuality, and
+// fatal defects (paid route, scope conflict) still block; tightening legacy
+// contracts to the full threshold is a follow-up once planners emit context.
+export function gatedUserPayload(agent,user){
+ if(user?.promptContract){
+  const gate=gatePrompt(buildTaskContract({role:agent.role,...user.promptContract}));
+  if(gate.decision==='reject')throw Error('prompt_contract_rejected:'+gate.score+':'+gate.issues.map(i=>i.code).join(','));
+  return {...user,promptContract:gate.contract,promptQuality:{score:gate.score,decision:gate.decision,threshold:gate.threshold}};
+ }
+ if(user?.contract?.objective){
+  const contract=contractFromTestFirstPlan(user.contract,{role:agent.role,
+   context:'Locked test-first contract '+(user.contract.id??'')+'; repository excerpts and the exact output schema are supplied in this payload. Acceptance criteria in the contract are the definition of done.'});
+  const quality=scorePrompt(contract);
+  if(quality.fatal)throw Error('prompt_contract_rejected:'+quality.score+':'+quality.issues.filter(i=>i.severity==='fatal').map(i=>i.code).join(','));
+  return {...user,promptQuality:{score:quality.score,issues:quality.issues.map(i=>i.code)}};
+ }
+ return user;
+}
+export const message=(agent,user)=>[{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+' '+PROFESSIONAL_STANDARD+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...gatedUserPayload(agent,user),requiredOutputSchema:agent.schema})}];
 
 // One bounded repair turn: when a reply fails parsing or validation, the model
 // sees its own reply and the exact error once. A second failure is final.

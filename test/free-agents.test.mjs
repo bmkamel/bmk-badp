@@ -10,7 +10,7 @@ import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {autonomyMetrics} from '../src/autonomy-metrics.mjs';
 
 const base='b'.repeat(40);
-const plan={id:'greeting-label',title:'Arabic greeting',objective:'Return an Arabic greeting for ar.',allowedPaths:['preview/greeting.mjs'],acceptance:['greet("ar") returns مرحبا'],risk:'low',searchTerms:['Hello']};
+const plan={id:'greeting-label',title:'Arabic greeting',objective:'Return an Arabic greeting for ar.',allowedPaths:['preview/greeting.mjs'],acceptance:['greet("ar") returns مرحبا','greet("en") still returns Hello','locked test passes with zero failures'],risk:'low',searchTerms:['Hello']};
 const lockedTest={path:'test/agent-greeting-label.test.mjs',content:"import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {greet} from '../preview/greeting.mjs';\ntest('arabic',()=>assert.equal(greet('ar'),'مرحبا'));\n"};
 const impl={patches:[{path:'preview/greeting.mjs',find:"return 'Hello';",replace:"return lang==='ar'?'مرحبا':'Hello';"}],rationale:'Branch on the language code.'};
 const research={findings:[{sourceId:'wcag-target-size',claim:'Targets need at least 24 by 24 CSS pixels.'}],suggestion:'Enlarge small dashboard links.'};
@@ -131,6 +131,7 @@ test('autonomy metrics count only BADP-published PRs',()=>{
  ],{now:new Date('2026-12-14T00:00:00Z')});
  assert.deepEqual(m,{total:5,merged:4,autonomousMerged:2,autonomousSharePercent:50,lastSevenDays:{merged:3,autonomousMerged:1},humanAssistedMerged:2});
 });
+
 
 
 

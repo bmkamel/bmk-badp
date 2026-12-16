@@ -37,7 +37,7 @@ export function gatedUserPayload(agent,user){
 export const message=(agent,user)=>{
  // Advisory role skill pack (compact, bounded for the free per-request budget);
  // governance footer inside the section outranks the pack. See docs/role-skills.md.
- const skillSection=buildSkillPromptSection({role:agent.role,task:[user?.task,user?.contract?.title,user?.contract?.objective].filter(Boolean).join(' '),paths:user?.contract?.allowedPaths??[]},{limit:1,maxChars:1600,compact:true});
+ const skillSection=buildSkillPromptSection({role:agent.role,task:[user?.task,user?.contract?.title,user?.contract?.objective].filter(Boolean).join(' '),paths:user?.contract?.allowedPaths??[]},{limit:1,maxChars:700,compact:true});
  return [{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+(skillSection?'\n'+skillSection:'')+' '+PROFESSIONAL_STANDARD+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...gatedUserPayload(agent,user),requiredOutputSchema:agent.schema})}];
 };
 
@@ -192,7 +192,14 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
   if(!route||!allowed.includes(route.id))throw Error('independent_reviewer_mismatch');
   return reply;
  }:infer;
- const reviewUser={contract:proposal.contract,lockedTest:proposal.test.content,patches:proposal.patches,
+ // Compact review payload: the local Qwen fallback has an 8192-token context,
+ // so an uncompacted contract+test+patches+schema prompt could never be
+ // reviewed locally when cloud capacity ran out. Evidence checks and patch
+ // substance stay; only bulk is trimmed.
+ const slim=(v,n)=>typeof v==='string'&&v.length>n?v.slice(0,n)+'...[trimmed]':v;
+ const reviewUser={contract:{id:proposal.contract.id,title:proposal.contract.title,objective:slim(proposal.contract.objective,600),allowedPaths:proposal.contract.allowedPaths,acceptance:proposal.contract.acceptance},
+  lockedTest:slim(proposal.test.content,4000),
+  patches:proposal.patches.map(p=>({path:p.path,find:slim(p.find,1200),replace:slim(p.replace,1800)})),
   checks:{baseFailed:evidence.baseFailed,candidatePassed:evidence.candidatePassed,suitePassed:evidence.suitePassed}};
  let r=await ask(reviewInfer,'reviewer',reviewUser,validateReview);
  // Repair loop for reviewer rejects: a candidate that already passed locked
@@ -219,5 +226,6 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
  // Shadow mode records eligibility only; publication stays with the native queue.
  return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})});
 }
+
 
 

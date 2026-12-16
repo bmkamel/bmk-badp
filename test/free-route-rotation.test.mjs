@@ -61,8 +61,10 @@ test('a quota denial blocks that route until the next UTC day; other models keep
  const fetcher=async(url,init)=>ok('{"m":"'+JSON.parse(init.body).model+'"}');
  try{
   const r=createRotatingInfer({db,keys:{groq:'gsk-x'},groqFreeVerified:true,fraction:0.002,fetcher,now:()=>clock});
-  // 0.2% of 200K tokens = 400 tokens per model per day; each call needs 2,048+ so admission denies at once.
-  await assert.rejects(()=>r.infer({agent,messages:msgs}),/free_capacity_exhausted/);
+  // 0.2% of 200K tokens = 400 tokens per model per day; realistic estimate
+  // (~768 typical completion) still exceeds it, so keyed admission denies at
+  // once and the always-available keyless rescue route answers instead.
+  assert.equal((await r.infer({agent,messages:msgs})).route,'ovh-gpt-oss-120b');
   assert.equal(r.status()['groq-120b'],'cooling');
   clock=Date.parse('2026-12-15T00:00:01Z');
   assert.equal(r.status()['groq-120b'],'ready','quota block lifts at the UTC day boundary');
@@ -195,6 +197,7 @@ test('independent route allowlist prevents fallback to the implementer even unde
   assert.equal(calls.length,1);
  }finally{sql.close();}
 });
+
 
 
 

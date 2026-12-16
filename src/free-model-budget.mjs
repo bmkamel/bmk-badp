@@ -82,9 +82,31 @@ export function freeModelCaps(fraction=defaultFreeTierFraction){
  })));
 }
 
-// Conservative token estimate: about three UTF-8 bytes per token for mixed code
-// and prose, rounded up, plus the full completion allowance. Never refunded.
-export const estimateTokens=(inputBytes,maxCompletionTokens)=>Math.ceil(inputBytes/3)+maxCompletionTokens;
+// Realistic token estimate: about four UTF-8 bytes per token for mixed code
+// and prose, plus a typical (not maximum) completion. The old bytes/3 + full
+// 2048 completion, never refunded, charged ~8K tokens for a call that really
+// used ~3K, so admission declared routes exhausted while providers still had
+// quota. Admission stays inside the governed fraction of the verified limit;
+// after the call, reconcile() settles the reservation to the provider's
+// reported usage (refund or extra charge), so the daily counter tracks real
+// tokens. The 0.8 maximum fraction leaves headroom above the estimate.
+export const estimateTokens=(inputBytes,maxCompletionTokens)=>Math.ceil(inputBytes/4)+Math.min(maxCompletionTokens,768);
+export const actualTokens=usage=>{
+ const total=usage?.total_tokens??usage?.totalTokens;
+ if(Number.isSafeInteger(total)&&total>0)return total;
+ const prompt=usage?.prompt_tokens??usage?.promptTokens??usage?.input_tokens;
+ const completion=usage?.completion_tokens??usage?.completionTokens??usage?.output_tokens;
+ return Number.isSafeInteger(prompt)&&Number.isSafeInteger(completion)&&prompt+completion>0?prompt+completion:null;
+};
+// Adaptive lane count: when the day's free capacity is mostly spent, run
+// fewer lanes well instead of 12 lanes starving review/publish.
+export function adaptiveLaneCount(spentRatio,maxLanes=12){
+ if(!Number.isFinite(spentRatio)||spentRatio<0)return maxLanes;
+ if(spentRatio>=0.9)return 2;
+ if(spentRatio>=0.75)return 4;
+ if(spentRatio>=0.5)return 8;
+ return maxLanes;
+}
 
 // Capacity pacing: standard work (propose/research/advice/test-author) may
 // only spend a growing slice of each route's daily cap, so the evening still
@@ -115,8 +137,23 @@ export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.
     return {allowed:result?.meta?.changes===1,tokens};
    }catch{return {allowed:false};}
   },
+  // Settle a reservation to provider-reported usage. Refunds overestimates
+  // (the common case) and charges underestimates; never below zero, and a
+  // missing usage report leaves the estimate standing.
+  async reconcile({providerId,model,reservedTokens,usage}={}){
+   const actual=actualTokens(usage);
+   if(actual===null||!Number.isSafeInteger(reservedTokens)||reservedTokens<1)return {settled:false};
+   const delta=actual-reservedTokens;
+   if(delta===0)return {settled:true,delta};
+   try{
+    const result=await db.prepare("UPDATE ai_model_daily_budget SET tokens=MAX(0,tokens+?) WHERE provider=? AND model=? AND day=CAST(unixepoch()/86400 AS INTEGER)")
+     .bind(delta,providerId,model).run();
+    return {settled:result?.meta?.changes===1,delta};
+   }catch{return {settled:false};}
+  },
  });
 }
+
 
 
 

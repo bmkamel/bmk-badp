@@ -68,7 +68,7 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
   let r;
   try{
    r=await fetcher('http://127.0.0.1:'+port+'/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
-    headers:{'content-type':'application/json'},body:JSON.stringify({model:alias,messages,temperature:0,max_tokens:1536,stream:false,response_format:{type:'json_object'}})});
+    headers:{'content-type':'application/json'},body:JSON.stringify({model:alias,messages,temperature:0,max_tokens:1024,stream:false,response_format:{type:'json_object'}})});
   }catch(error){throw Error(error?.name==='TimeoutError'?'local_model_timeout':'local_model_unavailable');}
   if(!r.ok)throw Error('local_model_unavailable');
   const text=await r.text();
@@ -80,13 +80,23 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
  };
 }
 
+// Critical stages (implement/review) must not die behind exhausted keyed
+// cloud routes: keyless routes and the local model move up right after the
+// first few cloud routes, so a verified candidate can still be reviewed and
+// published tonight without any paid route.
+export function orderForCritical(routes){
+ const head=routes.slice(0,3);
+ const rest=routes.slice(3);
+ const rescue=rest.filter(r=>r.keyless||r.provider==='local');
+ return [...head,...rescue,...rest.filter(r=>!rescue.includes(r))];
+}
 export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),feedback,onAttempt}={}){
  for(const value of Object.values(keys))if(value!==undefined&&typeof value!=='string')throw Error('one_key_per_provider');
  const admission0=d1ModelBudget(db,{fraction}); const admission=admission0;
  const present=v=>typeof v==='string'&&v.trim().length>0;
  const blockedUntil=new Map();
  const local=Number.isSafeInteger(localPort)?createLocalTransport({port:localPort,fetcher}):null;
- const build=(route,priority='standard')=>{const admission={caps:admission0.caps,reserve:args=>admission0.reserve({...args,priority})};
+ const build=(route,priority='standard')=>{const admission={caps:admission0.caps,reserve:async args=>{const permit=await admission0.reserve({...args,priority});if(permit.allowed)route.reservedTokens=permit.tokens;return permit;}};
   if(route.provider==='groq')return groqFreeVerified===true&&present(keys.groq)?
    createGroqTransport({apiKey:keys.groq,model:route.model,admission,freePlanVerified:true,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='openrouter-free')return present(keys.openrouter)?
@@ -112,7 +122,8 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   // A configured route may be excluded by cooldown or persisted budget history.
   // That is temporary capacity exhaustion, not missing configuration.
   const configured=routes.some(route=>!!build({...route}));
-  const ordered=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
+  const ranked=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
+  const ordered=priority==='critical'?orderForCritical(ranked):ranked;
   for(const route of ordered){
    if(!routes.some(r=>r.id===route.id))continue;
    if((blockedUntil.get(route.id)??0)>now())continue;
@@ -122,6 +133,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    const start=now();
    try{
     const content=await call({messages,jsonOutput:true});
+    await admission0.reconcile?.({providerId:route.provider,model:route.model,reservedTokens:holder.reservedTokens,usage:holder.usage});
     const elapsed=now()-start;
     const result={content,provider:route.provider,model:route.model,route:route.id};
     if(schema){
@@ -140,6 +152,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
     }
     return result;
    }catch(error){
+    await admission0.reconcile?.({providerId:route.provider,model:route.model,reservedTokens:holder.reservedTokens,usage:holder.usage});
     const kind=classifyRouteError(error.message);
     onAttempt?.({agent:agent.id,route:route.id,outcome:kind,error:error.message});
     await feedback?.record(route.id,agent.id,kind==='rate'?'rate_limited':kind==='quota'?'daily_quota':kind==='auth'?'auth_rejected':kind,now()-start,holder.usage?.cost);
@@ -184,6 +197,7 @@ export function teamFeedback(statement,run){
   }
  };
 }
+
 
 
 

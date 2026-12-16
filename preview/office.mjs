@@ -4,35 +4,35 @@ import {freeModelCaps} from '../src/free-model-budget.mjs';
 
 // Read-only data for the virtual office. GET only; it never writes or calls a model.
 // A missing table (before migration 0022) reads as empty rather than failing.
-let officeCache=null;const dbIds=new WeakMap();let dbSeq=0; // {key,at,data} 60s TTL: D1 rows-read economy
+let officeCache=null;const dbIds=new WeakMap();let dbSeq=0; // {key,at,data} 300s TTL: D1 rows-read economy
 export async function officeRoute(request, env, headers) {
  const reply = (data, status = 200) => Response.json(data, {headers, status});
  if (request.method !== 'GET') return reply({error: 'method_not_allowed'}, 405);
  const db = env.ENGINE_DB, owner = env.GITHUB_ALLOWED_ID;
  if(db&&!dbIds.has(db))dbIds.set(db,++dbSeq);
  const cacheKey=env.SOURCE_SHA?owner+'|'+env.SOURCE_SHA+'|'+dbIds.get(db):null;
- if(cacheKey&&!new URL(request.url).searchParams.has('fresh')&&officeCache&&officeCache.key===cacheKey&&Date.now()-officeCache.at<60000)return reply({...officeCache.data,cached:true,cacheAgeSeconds:Math.floor((Date.now()-officeCache.at)/1000)});
+ if(cacheKey&&!new URL(request.url).searchParams.has('fresh')&&officeCache&&officeCache.key===cacheKey&&Date.now()-officeCache.at<300000)return reply({...officeCache.data,cached:true,cacheAgeSeconds:Math.floor((Date.now()-officeCache.at)/1000)});
  if (!db) return reply({error: 'storage_unavailable'}, 503);
  const all = async (sql, ...params) => { try { return (await db.prepare(sql).bind(...params).all()).results ?? []; } catch { return []; } };
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
  const [qualifiedRows, activity, control, intake, tasks, budget, cycles, proposals, direct, proof, requests, staffing, publications] = await Promise.all([
   all('SELECT role_id,qualified FROM agent_roles'),
-  all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 200'),
+  all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 80'),
   first('SELECT paused FROM engineering_control WHERE id=1'),
   // Every open item is included so owner-action counts stay exact; closed history is capped.
   all(`SELECT id,command,status,run_id,requested_at FROM engineering_intake WHERE owner=? AND (status<>'inspected' OR id IN
-   (SELECT id FROM engineering_intake WHERE owner=? AND status='inspected' ORDER BY requested_at DESC LIMIT 10)) ORDER BY requested_at DESC LIMIT 200`, owner, owner),
+   (SELECT id FROM engineering_intake WHERE owner=? AND status='inspected' ORDER BY requested_at DESC LIMIT 10)) ORDER BY requested_at DESC LIMIT 50`, owner, owner),
   all(`SELECT * FROM (SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,NULL AS reason FROM engineering_queue WHERE owner=?
    UNION ALL SELECT id,kind,status,run_id,pr,merge_sha,evidence,requested_at,reason FROM engineering_model_tasks WHERE owner=?) AS t
    WHERE status<>'verified' OR id IN (SELECT id FROM (SELECT id,requested_at FROM engineering_queue WHERE owner=? AND status='verified'
     UNION ALL SELECT id,requested_at FROM engineering_model_tasks WHERE owner=? AND status='verified') ORDER BY requested_at DESC LIMIT 20)
-   ORDER BY requested_at DESC LIMIT 300`, owner, owner, owner, owner),
+   ORDER BY requested_at DESC LIMIT 80`, owner, owner, owner, owner),
   all('SELECT provider,model,requests,tokens FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)'),
   all('SELECT run_id,base_sha,outcome,assignment_id,started FROM research_cycles ORDER BY started DESC LIMIT 20'),
   all(`SELECT gap,run_id,decision,last_seen,json_extract(evidence,'$.origin') origin,
    json_extract(evidence,'$.owner') lead,json_extract(evidence,'$.acceptance') metric,
    json_extract(evidence,'$.acceptanceAr') metric_ar FROM research_proposals
-   ORDER BY json_extract(evidence,'$.priority'),last_seen DESC LIMIT 50`),
+   ORDER BY json_extract(evidence,'$.priority'),last_seen DESC LIMIT 30`),
   all(`SELECT id,kind,run_id,pr,merge_sha,evidence,reason,stage_owner,created_at AS requested_at,updated_at,
    1 AS director_assignment,
    CASE WHEN status='deployed' AND merge_sha=json_extract(evidence,'$.deployment.sourceSha') THEN 'verified'
@@ -46,17 +46,17 @@ export async function officeRoute(request, env, headers) {
     WHEN status='blocked' THEN 'blocked' ELSE 'running' END AS status
    FROM director_assignments WHERE status<>'deployed' OR id IN
     (SELECT id FROM director_assignments WHERE status='deployed' ORDER BY updated_at DESC LIMIT 20)
-   ORDER BY created_at DESC LIMIT 100`),
+   ORDER BY created_at DESC LIMIT 50`),
   officeProof(db,env.SOURCE_SHA),
   all(`SELECT t.intake_id,t.role_id,COALESCE(d.status,t.state) state,t.review_run,d.run_id,d.pr,d.merge_sha,
    d.id AS assignment_id,d.stage_owner,
    CASE WHEN d.status='deployed' AND d.merge_sha=json_extract(d.evidence,'$.deployment.sourceSha') THEN 1 ELSE 0 END AS release_verified
    FROM team_requests t JOIN engineering_intake i ON i.id=t.intake_id LEFT JOIN director_assignments d ON d.id=t.assignment_id
-   WHERE i.owner=? ORDER BY t.updated_at DESC LIMIT 200`,owner),
+   WHERE i.owner=? ORDER BY t.updated_at DESC LIMIT 50`,owner),
   first("SELECT run_id,json_extract(findings,'$.goals.staffing') report FROM research_cycles WHERE base_sha=? AND json_type(findings,'$.goals.staffing')='object' ORDER BY started DESC LIMIT 1",env.SOURCE_SHA??''),
   // Bot research publications ship outside queue/director tables.
   all(`SELECT gap,run_id,last_seen,json_extract(evidence,'$.pr') pr,json_extract(evidence,'$.mergeSha') merge_sha
-   FROM research_proposals WHERE decision='deployed' ORDER BY last_seen DESC LIMIT 100`),
+   FROM research_proposals WHERE decision='deployed' ORDER BY last_seen DESC LIMIT 50`),
  ]);
  const checks=new Map();
  for(const a of activity){
@@ -71,4 +71,5 @@ export async function officeRoute(request, env, headers) {
  if(cacheKey)officeCache={key:cacheKey,at:Date.now(),data};
  return reply(data);
 }
+
 

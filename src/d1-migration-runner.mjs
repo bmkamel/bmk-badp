@@ -20,6 +20,7 @@ export const MIGRATIONS=[
  // read-economy indexes have not been applied yet. All statements are
  // CREATE INDEX IF NOT EXISTS, safe to re-run every deploy.
  {file:'db/0026_d1_read_indexes.sql'},
+ {file:'db/0027_reliability.sql'},
  {file:'db/0028_d1_final_economy.sql'},
 ];
 const bodyText=body=>typeof body==='string'?body:JSON.stringify(body??{});

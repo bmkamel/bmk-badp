@@ -149,8 +149,13 @@ for(let i=0;i<60&&!live;i++){
  if(health?.sourceSha===merged)live=health;
 }
 assert.ok(live,'deployed revision not verified');
-await query("UPDATE research_proposals SET decision='deployed' WHERE gap=? AND base_sha=? AND decision='qualification_required'",gap,base)
+await query("UPDATE research_proposals SET decision='deployed',last_seen=unixepoch(),evidence=json_set(evidence,'$.pr',?,'$.mergeSha',?) WHERE gap=? AND base_sha=? AND decision='qualification_required'",pr.number,merged,gap,base)
  .catch(error=>summary('Research publish: deployed, but proposal record update failed ('+String(error?.message??error).slice(0,80)+').'));
+// Office truth: a shipped bot publication must appear in agent_activity too,
+// otherwise the control room shipped count never moves for research lanes.
+await query("INSERT INTO agent_activity(role_id,run_id,task,phase,state,summary,ended_at) VALUES ('release-verifier',?,?,'publish','done',?,unixepoch())",
+ run,gap,'Shipped PR #'+pr.number+' as '+merged.slice(0,8)+'; deployment verified')
+ .catch(error=>summary('Research publish: deployed, but office activity record failed ('+String(error?.message??error).slice(0,80)+').'));
 summary('Research publish: deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified.');
 // Start the next cycle immediately; schedule and workflow_run triggers are
 // the backstop, and every gate re-checks pause, quota and base.
@@ -160,3 +165,4 @@ try{
 }catch(error){
  summary('Next cycle not dispatched ('+String(error?.message??error).slice(0,120)+'); the schedule will start it.');
 }
+

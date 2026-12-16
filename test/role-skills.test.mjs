@@ -98,7 +98,7 @@ test("compact section fits the free per-request prompt budget", () => {
 test("pipeline message() injects the role skill pack within budget", async () => {
   const { message } = await import("../src/free-agent-pipeline.mjs");
   const agent = { role: "frontend-engineer", system: "You are an agent.", schema: { type: "object" } };
-  const user = { contract: { title: "Dashboard page", objective: "Improve the ui layout", allowedPaths: ["public/app.js"] } };
+  const user = { contract: { title: "Dashboard page", objective: "Improve the ui layout", allowedPaths: ["public/app.js"],      acceptance: [        "Dashboard must render at 390px with zero horizontal overflow in tests",        "All dashboard tests must pass with zero failures",      ] } };
   const [system, userMsg] = message(agent, user);
   assert.ok(system.content.includes(SKILL_SECTION_MARKER));
   assert.match(system.content, /Frontend Engineering/);

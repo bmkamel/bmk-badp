@@ -31,8 +31,11 @@ function b64url(bytes) {
 // GitHub App keys are PKCS#1 ("BEGIN RSA PRIVATE KEY"); WebCrypto imports
 // PKCS#8 only, so wrap the PKCS#1 DER in a PKCS#8 envelope when needed.
 export function pemToPkcs8(pem) {
-  const label = /-----BEGIN ([^-]+)-----/.exec(pem)?.[1]?.trim();
-  const body = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  // Secrets pasted through some UIs arrive with literal "\n" escapes instead
+  // of real newlines; normalize before stripping the PEM armour.
+  const normalized = String(pem).replace(/\\n/g, '\n');
+  const label = /-----BEGIN ([^-]+)-----/.exec(normalized)?.[1]?.trim();
+  const body = normalized.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
   const der = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
   if (label !== 'RSA PRIVATE KEY') return der;
   const algId = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
@@ -59,6 +62,10 @@ async function gh(fetchImpl, token, path, init = {}) {
     ...init,
     headers: {
       accept: 'application/vnd.github+json',
+      // GitHub API rejects requests without a User-Agent (403); Workers
+      // fetch does not add one automatically, so every cron tick failed
+      // silently before reaching the dispatch decision.
+      'user-agent': 'badp-self-wake',
       authorization: `Bearer ${token}`,
       'x-github-api-version': '2022-11-28',
       ...(init.body ? {'content-type': 'application/json'} : {}),

@@ -22,3 +22,7 @@ test('red, missing, draft, fork, paused never merge',()=>{
 test('behind branch updates first',()=>{
  const d=autoMergeDecision({pr:pr({mergeable_state:'behind'}),files:[],checks:green});
  assert.equal(d.updateBranchFirst,true);});
+
+test('pending checks are pendingOnly, behindBy updates first',()=>{
+ const d=autoMergeDecision({pr:pr(),files:[],checks:[{name:'policy-tests',status:'in_progress'}],behindBy:2});
+ assert.equal(d.merge,false);assert.equal(d.pendingOnly,true);assert.equal(d.updateBranchFirst,true);});

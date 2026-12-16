@@ -34,11 +34,11 @@ test('missing qualification data is shown as not verified, never as qualified',(
 });
 
 test('unqualified roles get a specific qualification task, qualified idle roles stay available',()=>{
- const s=officeState({qualifiedRows:[...all.filter(r=>r.role_id!=='data-architect'),{role_id:'data-architect',qualified:0}],caps,now});
- const d=by(s,'data-architect');
+ const s=officeState({qualifiedRows:[...all.filter(r=>r.role_id!=='backend-engineer'),{role_id:'backend-engineer',qualified:0}],caps,now});
+ const d=by(s,'backend-engineer');
  assert.equal(d.status,'needs_qualification');
- assert.match(d.qualificationTask.en,/qualify-wave 3/u);
- assert.equal(by(s,'tool-evaluator').status,'available');
+ assert.match(d.qualificationTask.en,/qualify-wave 4/u);
+ assert.equal(by(s,'public-researcher').status,'available');
  assert.ok(controlStatuses.includes('available'));
 });
 
@@ -56,14 +56,14 @@ test('running only from a fresh activity row, linked to its task and run; stale 
 });
 
 test('completed roles link to their evidence; waiting roles name what they wait for',()=>{
- const s=officeState({qualifiedRows:all.map(r=>r.role_id==='technical-writer'?{...r,qualified:0}:r),caps,now,activity:[
+ const s=officeState({qualifiedRows:all.map(r=>r.role_id==='frontend-engineer'?{...r,qualified:0}:r),caps,now,activity:[
   {id:3,role_id:'company-director',run_id:'222',phase:'review',state:'done',summary:'Approved in shadow',started_at:now-300,ended_at:now-290},
-  {id:2,role_id:'technical-writer',run_id:'8',phase:'qualify',state:'needs_owner',summary:'Passed qualification',started_at:now-400,ended_at:now-400},
+  {id:2,role_id:'frontend-engineer',run_id:'8',phase:'qualify',state:'needs_owner',summary:'Passed qualification',started_at:now-400,ended_at:now-400},
  ]});
  const d=by(s,'company-director');
  assert.equal(d.status,'completed');
  assert.equal(d.evidence.url,'https://github.com/bmkamel/bmk-badp/actions/runs/222');
- assert.equal(by(s,'technical-writer').status,'waiting');
+ assert.equal(by(s,'frontend-engineer').status,'waiting');
 });
 
 test('fresh completed work outranks a standing assignment in the office',()=>{
@@ -137,7 +137,7 @@ test('review fixes: ownership beats missing qualification, old rows expire, paus
  const old=officeState({qualifiedRows:all,caps,now,activity:[{id:1,role_id:'public-researcher',run_id:'9',phase:'research',state:'running',started_at:now-3*24*3600}]});
  assert.equal(by(old,'public-researcher').status,'available','a run stale for days is history, not a blocker');
  const admitted=officeState({qualifiedRows:all,caps,now,activity:[{id:1,role_id:'tool-evaluator',run_id:'8',phase:'qualify',state:'needs_owner',started_at:now-60,ended_at:now-60}]});
- assert.equal(by(admitted,'tool-evaluator').status,'available','an admitted role no longer waits on you');
+ assert.equal(by(admitted,'public-researcher').status,'available','an admitted role no longer waits on you');
  const paused=officeState({qualifiedRows:all,caps,now,tasks,paused:true});
  assert.equal(paused.assignments.find(a=>a.id==='b').owner,'you');
  const inspected=officeState({qualifiedRows:all,caps,now,intake:[{id:'i',command:'x',status:'inspected',requested_at:now}]});
@@ -260,4 +260,23 @@ test('a later receipt-backed delivery clears the matching old blocker from the l
   }
   assert.equal(pending.shipped.length,1);
  }finally{sql.close();}
+});
+
+
+test('office shows the 16 essential roles, research publications as shipped, and activity freshness',()=>{
+ const s=officeState({qualifiedRows:all,caps,now,
+  activity:[{id:9,role_id:'tool-evaluator',run_id:'77',phase:'research',state:'done',summary:'lane done',started_at:now-600,ended_at:now-540}],
+  publications:[{gap:'research-maintenance-roles-keyboard-focus',run_id:'76',last_seen:now-3600,pr:325,merge_sha:'2a423326aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}]});
+ assert.equal(s.colleagues.length,16);
+ assert.equal(s.stats.roles,16);
+ assert.equal(s.stats.qualified,16);
+ assert.equal(by(s,'public-researcher').status,'completed','retired lane activity attributes to its essential owner');
+ assert.equal(s.shipped.length,1);
+ assert.equal(s.stats.shipped,1);
+ assert.equal(s.shipped[0].evidence[0].url,'https://github.com/bmkamel/bmk-badp/pull/325');
+ assert.equal(s.activityStale,false);
+ assert.equal(s.stats.recentActivity,1);
+ const stale=officeState({caps,now});
+ assert.equal(stale.activityStale,true);
+ assert.equal(stale.lastActivityAt,null);
 });

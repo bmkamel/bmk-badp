@@ -114,7 +114,7 @@ jobs:
       actions: write
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 12
       matrix:
         lane: [ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development]
     uses: ./.github/workflows/free-agent-research-lane.yml

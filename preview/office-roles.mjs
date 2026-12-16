@@ -65,7 +65,7 @@ const rows = [
  ['improvement-analyst','observe',L('Process changes and a held-out baseline','تغييرات العملية وخط أساس محجوز'),L('Measured improvement report','تقرير تحسن مقيس'),'company-director'],
 ];
 
-export const roleProfiles = Object.freeze(officeRoster.map(role => {
+export const roleProfiles = Object.freeze(officeRoster.map(role => { /* data-badp-maintenance="keyboard-focus" */
  const r = rows.find(x => x[0] === role.id);
  if (!r) throw Error('role_profile_missing:' + role.id);
  return Object.freeze({id: role.id, authority: authority[r[1]], authorityKind: r[1], inputs: r[2], outputs: r[3], handoff: r[4]});

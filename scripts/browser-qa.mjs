@@ -23,8 +23,8 @@ function exercise(){
  const wait=async fn=>{for(let i=0;i<120;i++){if(fn())return;await new Promise(r=>setTimeout(r,40));}throw Error('timeout '+fn);};
  const find=s=>document.querySelector(s);
  (async()=>{
-  await wait(()=>find('.row[data-id="browser-qa"]'));
-  find('.row[data-id="browser-qa"]').click();
+  await wait(()=>find('.row[data-id="quality-lead"]'));
+  find('.row[data-id="quality-lead"]').click();
   find('.role-talk').click();
   const send=text=>{find('#role-chat-input').value=text;find('#role-chat-form').requestSubmit();};
   send('/files');
@@ -151,5 +151,5 @@ try{
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
  }
- assert.equal(sql.prepare("SELECT count(*) n FROM engineering_intake WHERE command LIKE '%(@browser-qa)'").get().n,2);
+ assert.equal(sql.prepare("SELECT count(*) n FROM engineering_intake WHERE command LIKE '%(@quality-lead)'").get().n,2);
 }finally{server.close();}

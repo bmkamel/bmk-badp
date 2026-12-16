@@ -25,7 +25,7 @@ export function teamDispatchDecision({
   now,                    // unix seconds
   paused = false,         // BADP_ENGINEERING_PAUSED / engineering_control.paused
   recentTeamRuns = [],    // [{status, at}] newest first or any order
-  cooldownSec = 1200,     // do not dispatch team more often than this
+  cooldownSec = 300,     // do not dispatch team more often than this
 } = {}) {
   const no = reason => ({ dispatch: false, reason });
   if (!Number.isInteger(now) || now <= 0) return no('invalid_clock');
@@ -42,7 +42,7 @@ export function selfWakeDecision({
   paused = false,
   lastDirectorRun = null, // {status, at} or null
   lastTeamRun = null,     // {status, at} or null
-  staleSec = 1800,        // 30 min without activity on a side = stale
+  staleSec = 900,         // 15 min without activity on a side = stale
 } = {}) {
   const none = reason => ({ dispatchDirector: false, dispatchTeam: false, reason });
   if (!Number.isInteger(now) || now <= 0) return none('invalid_clock');

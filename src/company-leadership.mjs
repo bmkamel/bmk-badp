@@ -11,7 +11,7 @@ const department=(id,en,ar,boss,action,skill,arabic,technical=false)=>mandate(id
  [action,'coordinate-specialists','approve-department-work','report-department-progress','escalate-blocker',...(technical?['set-technical-contract','hold-out-of-scope-work']:[])],
  L('Coordinate '+skill+'. Assign qualified staff and escalate blockers within the approved scope.',
  'إدارة '+arabic+' وتوزيع العمل على المختصين المعتمدين وتصعيد العوائق ضمن النطاق المسموح.'));
-export const leadership=Object.freeze({
+const leadershipBase={
  'competitive-analyst':department('competitive-analyst','Research Manager','مدير البحث والتحليل','company-director','rank-gaps','competitive analysis','تحليل المنافسين'),
  'product-owner':department('product-owner','Product Manager','مدير المنتج','company-director','prioritize-intake','product acceptance','متطلبات المنتج ومعايير القبول'),
  'design-systems-specialist':department('design-systems-specialist','Technical Director — UI & Design','مدير تقني للواجهات والتصميم','product-owner','plan-design','component consistency','اتساق المكونات',true),
@@ -40,6 +40,60 @@ export const leadership=Object.freeze({
   L('Staff isolated work with independently qualified specialists. Define new role charters, skills, experience and qualification requirements; never self-qualify or grant infrastructure access.',
     'يوزّع المختصين المؤهلين باستقلال على العمل المعزول، ويضع مهام الدور الجديد ومهاراته وخبراته وشروط تأهيله. لا يعتمد تأهيله بنفسه ولا يمنح وصولاً للبنية التحتية.')),
 });
+
+// Essential-roster mandates (16 active roles): every essential colleague in
+// the office carries a scoped mandate. Implementers/test authors propose
+// only — no approval, merge, deploy, secrets, budget or access actions.
+const scoped=(id,en,ar,boss,skills,actions,scopeEn,scopeAr)=>mandate(id,L(en,ar),boss,
+ skills.map(([s,a])=>L(s,a)),actions,L(scopeEn,scopeAr));
+const essentialMandates={
+ 'public-researcher':scoped('public-researcher','Research Lead','قائد البحث','company-director',
+  [['Primary-source research','البحث من المصادر الأولية'],['Evidence and citation','الأدلة والاستشهاد'],['Gap ranking','ترتيب الفجوات']],
+  ['rank-gaps','propose-research','report-department-progress','escalate-blocker'],
+  'Discover and rank cited improvement gaps. Propose only; never implement or approve.',
+  'اكتشاف وترتيب فجوات تحسين موثقة بالمصادر. اقتراح فقط؛ لا تنفيذ ولا اعتماد.'),
+ 'unit-test-specialist':scoped('unit-test-specialist','Test Design Lead','قائد تصميم الاختبارات','quality-lead',
+  [['Locked test design','تصميم الاختبارات المقفلة'],['Failure-first verification','التحقق بالفشل أولاً'],['Acceptance criteria','معايير القبول']],
+  ['write-locked-test','report-department-progress','escalate-blocker'],
+  'Author locked tests that fail on base and pass on candidate. Never implement or approve own tests.',
+  'كتابة اختبارات مقفلة تفشل على الأساس وتنجح على المرشح. لا تنفيذ ولا اعتماد لاختباراته.'),
+ 'frontend-engineer':scoped('frontend-engineer','Frontend Engineer','مهندس الواجهات','implementation-lead',
+  [['Frontend implementation','تنفيذ الواجهات'],['Accessibility','إمكانية الوصول'],['Localization','التعريب']],
+  ['propose-patch','report-department-progress','escalate-blocker'],
+  'Propose low-risk UI patches inside allowed paths. Never approve own work.',
+  'اقتراح تعديلات واجهة منخفضة المخاطر داخل المسارات المسموحة. لا اعتماد لعمله.'),
+ 'backend-engineer':scoped('backend-engineer','Backend Engineer','مهندس الخدمات','implementation-lead',
+  [['Backend implementation','تنفيذ الخدمات'],['Integration','التكامل'],['Data handling','معالجة البيانات']],
+  ['propose-patch','report-department-progress','escalate-blocker'],
+  'Propose service patches preserving access controls. Never approve own work.',
+  'اقتراح تعديلات خدمات تحفظ ضوابط الوصول. لا اعتماد لعمله.'),
+ 'maintenance-engineer':scoped('maintenance-engineer','Maintenance Engineer','مهندس الصيانة','implementation-lead',
+  [['Focused repair','الإصلاح المركز'],['Reliability','الاعتمادية'],['Regression checks','فحوص الانحدار']],
+  ['propose-patch','report-department-progress','escalate-blocker'],
+  'Propose focused repairs with regression checks. Never approve own work.',
+  'اقتراح إصلاحات مركزة مع فحوص انحدار. لا اعتماد لعمله.'),
+ 'scope-reviewer':scoped('scope-reviewer','Scope Reviewer','مراجع النطاق','quality-lead',
+  [['Scope verification','التحقق من النطاق'],['Policy boundaries','حدود السياسات'],['Acceptance','القبول']],
+  ['verify-scope','approve-department-work','report-department-progress','escalate-blocker'],
+  'Verify allowed paths and exact policy boundary; approve or hold as quorum member.',
+  'التحقق من المسارات المسموحة وحدود السياسة؛ اعتماد أو إيقاف كعضو نصاب.'),
+ 'skills-assessor':scoped('skills-assessor','Skills Assessor','مقيّم المهارات','staffing-scout',
+  [['Qualification evidence','أدلة التأهيل'],['Tool evaluation','تقييم الأدوات'],['Competency assessment','تقييم الكفاءات']],
+  ['qualify-role','report-department-progress','escalate-blocker'],
+  'Verify qualification evidence before eligibility. Qualify only; no approval authority.',
+  'التحقق من أدلة التأهيل قبل الأهلية. تأهيل فقط؛ لا سلطة اعتماد.'),
+ 'release-verifier':scoped('release-verifier','Release Verifier','متحقق الإصدارات','company-director',
+  [['Release verification','التحقق من الإصدار'],['Provenance','المصدر والتتبع'],['Acceptance','القبول']],
+  ['coordinate-release-checks','publish-approved','report-department-progress','escalate-blocker'],
+  'Publish quorum-approved work and verify the exact deployed revision.',
+  'نشر العمل المعتمد بالنصاب والتحقق من النسخة المنشورة بالضبط.'),
+ 'release-observer':scoped('release-observer','Release Observer','مراقب الإصدارات','company-director',
+  [['Live health observation','مراقبة الصحة الحية'],['Release verification','التحقق من الإصدار'],['Observability','القابلية للملاحظة']],
+  ['observe-live-health','publish-approved','report-department-progress','escalate-blocker'],
+  'Compare live health with release evidence; publish approved work as pool backup.',
+  'مقارنة الصحة الحية بأدلة الإصدار؛ نشر العمل المعتمد كاحتياطي.'),
+};
+export const leadership=Object.freeze({...leadershipBase,...essentialMandates});
 
 export function requireLeadershipDecision(actor,action) {
  if(typeof actor!=='string'||!Object.hasOwn(leadership,actor)||!leadership[actor].actions.includes(action))throw Error('leadership_decision_not_delegated');

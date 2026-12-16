@@ -77,7 +77,7 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
- assert.match(workflow,/max-parallel: 10/);
+ assert.match(workflow,/max-parallel: 12/);
  assert.doesNotMatch(workflow,/BADP_SHADOW_AUTO_ENABLED/,'bounded research lanes run automatically after qualifying triggers');
  assert.match(workflow,/github.event_name == 'schedule' \|\|/,'scheduled activation is enabled');
  assert.match(workflow,/vars\.BADP_ENGINEERING_PAUSED != 'true'/,'the owner pause remains an emergency stop');

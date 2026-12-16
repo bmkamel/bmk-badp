@@ -93,7 +93,7 @@ export function generateBeehiveContracts({proposals,availablePaths,limit=12}={})
 // No-idle maintenance supply: when no research gap is eligible, a lane still
 // has bounded, meaningful work on its own file. Themes are a fixed trusted
 // catalog (never research/model text); each lane+theme is claimable once per
-// round, so dedup is structural and the backlog is 12 lanes x 8 themes
+// round, so dedup is structural and the backlog is 12 lanes x 12 themes
 // before a new round opens. Same low-risk, test-first, read-only bounds as
 // generated research contracts.
 export const maintenanceThemes=Object.freeze({
@@ -105,6 +105,10 @@ export const maintenanceThemes=Object.freeze({
  'bilingual-labels':'complete Arabic and English labels for its user-visible text',
  'status-evidence':'a clear distinction between recorded evidence and unverified claims',
  'responsive-layout':'a usable narrow-screen layout without horizontal overflow',
+ 'aria-live':'aria-live announcements for status changes it renders',
+ 'touch-target':'touch targets of at least 44px for its interactive controls',
+ 'contrast':'text contrast that stays readable in light and dark themes',
+ 'print-layout':'a print layout that keeps its evidence readable on paper',
 });
 export function maintenanceContractForLane(lane,theme,round=1){
  if(!Object.hasOwn(beehiveLanes,lane)||!Object.hasOwn(maintenanceThemes,theme)||

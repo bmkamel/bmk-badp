@@ -171,6 +171,7 @@ if(mode==='propose'){
     nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()),
     ovh:true,llm7:true,pollinations:true,
     gemini:false,
+   local:Boolean(process.env.BADP_LOCAL_MODEL_PORT)
    })[r.provider]).map(r=>r.id);
    const allowedRouteIds=shadowImplementationRoutes(configured);
    if(!allowedRouteIds.length)throw Error('independent_reviewer_unavailable');
@@ -250,7 +251,7 @@ if(mode==='propose'){
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
    if(proposed.researchGap){
-    const completed=await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:handoff?'handoff_ready':qaFailureOutcome({proposal:proposed.proposal,evidence:verified.evidence,base,digest:sha256})});
+    const completed=await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,outcome:handoff?'handoff_ready':(verified.evidence?.accepted===true?'retryable_qa_candidate':qaFailureOutcome({proposal:proposed.proposal,evidence:verified.evidence,base,digest:sha256}))});
     if(!completed)throw Error('shadow_claim_missing');
    }
    save({status:'reviewed',contract:contract.id,evidence:verified.evidence,review,handoff,usage:[...proposed.usage,...usage]});
@@ -263,11 +264,13 @@ if(mode==='propose'){
 }
 const report=JSON.parse(readFileSync(out,'utf8'));
 console.log('BADP_FREE_AGENT_SHADOW '+mode+' '+report.status);
+console.log('BADP_FUNNEL '+JSON.stringify({lane:process.env.BADP_RESEARCH_LANE??null,stage:mode,status:report.status,reason:report.reason??report.detail??null,contract:report.contract??report.proposal?.contract?.id??null,accepted:report.evidence?.accepted??null,verdict:report.review?.verdict??null,handoff:report.handoff?.status??null}));
 // Public, non-secret outcome in the job log so it can be audited without artifact access.
 if(mode==='qualify')console.log('BADP_ROLE_QUALIFICATION '+JSON.stringify({wave:report.wave,planned:report.planned,qualified:report.qualified,modelRequests:report.modelRequests,
  results:report.results.map(r=>({role:r.role,execution:r.execution,passed:r.passed,error:r.error??null,routes:r.routes??[]})),usage:report.usage}));
 if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,handoff:report.handoff?.status??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
 if(mode==='propose'||mode==='verify')console.log('BADP_SHADOW_'+mode.toUpperCase()+' '+JSON.stringify({status:report.status,reason:report.reason??null,contract:report.proposal?.contract?.id??report.evidence?.contract??null,accepted:report.evidence?.accepted??null,checks:report.evidence?Object.fromEntries(['baseFailed','candidatePassed','suitePassed','testUnchanged'].map(k=>[k,report.evidence[k]===true])):null,stages:report.proposal?.stages??null}));
+
 
 
 

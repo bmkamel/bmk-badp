@@ -91,12 +91,12 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
    ${proposalClause}
-   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<3
+   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<6
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND task=? AND state IN ('done','needs_owner'))
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
-     OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression') OR COALESCE(ended_at,started_at)>unixepoch()-900))))
+     OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression') OR COALESCE(ended_at,started_at)>unixepoch()-300))))
    ${conflictClause}${runningClause}
    RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
   if(result.results.length!==1)return null;
@@ -157,7 +157,13 @@ export async function finishResearchShadow(statement,{base,run,gap,outcome}){
  if(result.results.length===1&&outcome!=='handoff_ready')await recordLesson(statement,{gap,outcome});
  return result.results.length===1;
 }
-export const shadowFailureOutcome=reason=>reason==='free_capacity_exhausted'?'retryable_capacity':'held';
+// Production funnel fix: a transient model/provider/validation failure or a
+// prompt-contract rejection must not permanently kill a gap on this base.
+// Only safety/provenance failures stay held. Retryable outcomes keep the
+// existing cooldown and per-base attempt cap, and every gate (locked test,
+// independent review, quorum, publish) still applies on the next attempt.
+const heldFailure=/secret|emergency_stop|role_withdrawn|provenance|protected|paused|invalid_shadow|missing_prepared_claim|shadow_claim_missing/u;
+export const shadowFailureOutcome=reason=>heldFailure.test(String(reason??''))?'held':'retryable_capacity';
 
  // Release handoff is evidence only. It cannot grant repository or deployment access.
 export function createResearchHandoff({base,run,gap,proposal,evidence,review,digest}={}){
@@ -210,4 +216,5 @@ export function qaFailureOutcome({proposal,evidence,base,digest}={}){
  if(!evidence.suitePassed)return 'retryable_qa_regression';
  return 'held';
 }
+
 

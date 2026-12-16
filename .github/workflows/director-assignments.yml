@@ -77,7 +77,7 @@ jobs:
           path: ${{ runner.temp }}/assignment.json
           retention-days: 7
           if-no-files-found: error
-    dispatch-team:
+  dispatch-team:
     needs: assign
     if: needs.assign.result == 'success'
     runs-on: ubuntu-latest

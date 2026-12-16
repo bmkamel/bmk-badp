@@ -197,7 +197,7 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
  // reviewed locally when cloud capacity ran out. Evidence checks and patch
  // substance stay; only bulk is trimmed.
  const slim=(v,n)=>typeof v==='string'&&v.length>n?v.slice(0,n)+'...[trimmed]':v;
- const reviewUser={contract:{id:proposal.contract.id,title:proposal.contract.title,objective:slim(proposal.contract.objective,600),allowedPaths:proposal.contract.allowedPaths,acceptanceCriteria:proposal.contract.acceptanceCriteria},
+ const reviewUser={contract:{id:proposal.contract.id,title:proposal.contract.title,objective:slim(proposal.contract.objective,600),allowedPaths:proposal.contract.allowedPaths,acceptance:proposal.contract.acceptance},
   lockedTest:slim(proposal.test.content,4000),
   patches:proposal.patches.map(p=>({path:p.path,find:slim(p.find,1200),replace:slim(p.replace,1800)})),
   checks:{baseFailed:evidence.baseFailed,candidatePassed:evidence.candidatePassed,suitePassed:evidence.suitePassed}};

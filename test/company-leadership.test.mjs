@@ -24,11 +24,14 @@ test('technical director locks allowed paths, even when the assignment is modifi
  assert.throws(()=>technicalMandate({kind,roles:{technical:'solution-architect'},allowedFiles:[...allowedFiles,'.github/workflows/injected.yml']}),/technical_scope_mismatch/);
 });
 
-test('owner office lists fifteen scoped mandates without inventing qualification',()=>{
+test('owner office lists sixteen essential scoped mandates without inventing qualification',()=>{
  const state=officeState();
+ assert.equal(state.colleagues.length,16);
  const leaders=state.colleagues.filter(role=>role.mandate);
- assert.equal(leaders.length,15);
- assert.deepEqual(leaders.map(role=>role.qualification),Array(15).fill('not_verified'));
+ assert.equal(leaders.length,16);
+ assert.deepEqual(leaders.map(role=>role.qualification),Array(16).fill('not_verified'));
+ for(const id of ['frontend-engineer','backend-engineer','maintenance-engineer','unit-test-specialist'])
+  assert.ok(!leaders.find(role=>role.id===id).mandate.actions.some(a=>/approve|merge|deploy/u.test(a)),id);
  assert.equal(leaders.find(role=>role.id==='solution-architect').titleAr,'المدير التقني');
  assert.equal(leaders.find(role=>role.id==='staffing-scout').mandate.reportsTo,'company-director');
 });

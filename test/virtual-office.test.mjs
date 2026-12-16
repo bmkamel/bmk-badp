@@ -75,14 +75,17 @@ test('office API reads D1 end to end and is read-only',async()=>{
  const r=await officeRoute(new Request('https://x/api/office'),env,{});
  assert.equal(r.status,200);
  const body=await r.json();
- assert.equal(body.stats.qualified,22);
+ assert.equal(body.stats.roles,16);
+ assert.equal(body.stats.qualified,body.colleagues.filter(c=>c.wave<=2).length);
+ assert.equal(body.stats.qualified,12);
  assert.equal(by(body,'company-director').status,'running');
  assert.equal(body.quota.length,caps.length);
  assert.equal((await officeRoute(new Request('https://x/api/office',{method:'POST'}),env,{})).status,405);
  const empty=await officeRoute(new Request('https://x/api/office'),{ENGINE_DB:sqliteD1([]).db},{});
  assert.equal(empty.status,200,'missing tables read as empty');
  const e=await empty.json();
- assert.equal(e.stats.roles,44);
+ assert.equal(e.stats.roles,16);
+ assert.equal(e.colleagues.length,16);
  assert.equal(e.stats.qualificationVerified,false);
 });
 

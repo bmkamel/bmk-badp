@@ -1,0 +1,49 @@
+name: BADP Self-Wake Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "self-wake/**"
+      - ".github/workflows/self-wake-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: badp-self-wake-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test self-wake decision logic
+        run: node --test test/self-wake.test.mjs
+      - name: Deploy self-wake Worker and set secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BADP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
+          BADP_GITHUB_APP_CLIENT_ID: ${{ vars.BADP_GITHUB_APP_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$BADP_GITHUB_APP_PRIVATE_KEY"
+          test -n "$BADP_GITHUB_APP_CLIENT_ID"
+          cd self-wake
+          printf '%s' "$BADP_GITHUB_APP_PRIVATE_KEY" | npx --yes wrangler@4 secret put BADP_GITHUB_APP_PRIVATE_KEY --config wrangler.toml
+          printf '%s' "$BADP_GITHUB_APP_CLIENT_ID" | npx --yes wrangler@4 secret put BADP_GITHUB_APP_CLIENT_ID --config wrangler.toml
+          npx --yes wrangler@4 deploy --config wrangler.toml
+      - name: Verify cron schedule registered
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/8c4da07d2a8f8b31ba4aaf5dc4f9d3e7/workers/scripts/badp-self-wake/schedules" | tee /tmp/schedules.json
+          grep -q '"cron": "\*/10 \* \* \* \*"' /tmp/schedules.json

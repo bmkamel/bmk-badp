@@ -156,6 +156,10 @@ await query("UPDATE research_proposals SET decision='deployed',last_seen=unixepo
 await query("INSERT INTO agent_activity(role_id,run_id,task,phase,state,summary,ended_at) VALUES ('release-verifier',?,?,'publish','done',?,unixepoch())",
  run,gap,'Shipped PR #'+pr.number+' as '+merged.slice(0,8)+'; deployment verified')
  .catch(error=>summary('Research publish: deployed, but office activity record failed ('+String(error?.message??error).slice(0,80)+').'));
+await query(`INSERT INTO bot_publications(pr,merge_sha,gap,contract,title,run_id,merged_at,deployed_at)
+ VALUES (?,?,?,?,?,?,unixepoch(),unixepoch()) ON CONFLICT(pr) DO UPDATE SET merge_sha=excluded.merge_sha,deployed_at=excluded.deployed_at`,
+ pr.number,merged,gap,contract.id,'BADP research: '+contract.id,run)
+ .catch(error=>summary('Research publish: changelog record failed ('+String(error?.message??error).slice(0,80)+'); seed/office evidence still applies.'));
 summary('Research publish: deployed '+merged+' from PR #'+pr.number+'; live sourceSha verified.');
 // Start the next cycle immediately; schedule and workflow_run triggers are
 // the backstop, and every gate re-checks pause, quota and base.

@@ -1,6 +1,7 @@
 import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {freeRoutes} from '../src/free-route-rotation.mjs';
 import {beehiveLanes,beehiveLaneNames,generatedContractForGap,maintenanceThemes,maintenanceContractForLane,maintenanceContractForGap} from '../src/beehive-contracts.mjs';
+import {recallStoredLessons,recordLesson,lessonPromptBlock} from '../src/reliability.mjs';
 
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
@@ -100,7 +101,9 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
    RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
   if(result.results.length!==1)return null;
   const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
-  return {...item,qualified:liveQualified,repairFeedback:qaRepairFeedback(previous.results[0]?.summary)};
+  const lessons=await recallStoredLessons(statement,{gap:item.gap,limit:3});
+  const feedback=[qaRepairFeedback(previous.results[0]?.summary),lessonPromptBlock(lessons)].filter(Boolean).join('\n');
+  return {...item,qualified:liveQualified,repairFeedback:feedback||null,lessons};
  }
  for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
   // Reserve shared paths atomically across lanes, including overlapping
@@ -151,6 +154,7 @@ export async function finishResearchShadow(statement,{base,run,gap,outcome}){
   AND NOT EXISTS(SELECT 1 FROM agent_activity newer WHERE newer.role_id='company-director'
    AND newer.phase='plan' AND newer.route=agent_activity.route AND newer.task=agent_activity.task AND newer.id>agent_activity.id)
   RETURNING id`,state,outcome,'shadow-'+base,gap,run);
+ if(result.results.length===1&&outcome!=='handoff_ready')await recordLesson(statement,{gap,outcome});
  return result.results.length===1;
 }
 export const shadowFailureOutcome=reason=>reason==='free_capacity_exhausted'?'retryable_capacity':'held';

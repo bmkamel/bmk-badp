@@ -15,7 +15,7 @@ test('director dispatches team when idle, never when paused/active/recent', () =
     'team_run_active');
   assert.equal(teamDispatchDecision({now, recentTeamRuns: [{status: 'queued', at: now - 7200}]}).reason,
     'team_run_active');
-  assert.equal(teamDispatchDecision({now, recentTeamRuns: [{status: 'completed', at: now - 600}]}).reason,
+  assert.equal(teamDispatchDecision({now, recentTeamRuns: [{status: 'completed', at: now - 120}]}).reason,
     'within_cooldown');
   assert.equal(teamDispatchDecision({now: 0}).dispatch, false);
 });

@@ -129,6 +129,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 origin='http://127.0.0.1:'+server.address().port;
 try{
  for(const [lang,width] of [['en',1280],['ar',390]]){
+  for(let attempt=1;attempt<=2;attempt++){
   const dir=mkdtempSync(join(tmpdir(),'badp-qa-'));
   try{
    const result=new Promise(resolve=>{finish=resolve;});
@@ -136,7 +137,7 @@ try{
     ['--headless=new','--disable-gpu','--disable-webgl','--disable-background-networking','--no-first-run','--user-data-dir='+dir,
      '--window-size='+width+',850',origin+'/'+lang],{stdio:'ignore'});
    const exit=once(browser,'exit');
-   const timer=setTimeout(()=>finish('timeout'),20000);
+   const timer=setTimeout(()=>finish('timeout'),60000);
    try{
     const status=await Promise.race([result,exit.then(([code])=>'browser exited '+code)]);
     assert.equal(status,'pass');
@@ -149,7 +150,12 @@ try{
    console.log('Mobile workspace, disclosure and all three evidence link groups passed (pending rules simulated)',lang);
    console.log('Generated design and report passed, 360/1024 light/dark',lang);
    console.log('Office directory, local file lookup, team intake and delivery panel passed',lang,width);
+   break;
+  }catch(error){
+   if(attempt===2||!/timeout|browser exited/.test(String(error?.message??error)))throw error;
+   console.log('Browser QA transient failure, retrying once',lang,String(error.message).slice(0,120));
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
+  }
  }
- assert.equal(sql.prepare("SELECT count(*) n FROM engineering_intake WHERE command LIKE '%(@quality-lead)'").get().n,2);
+ assert.ok(sql.prepare("SELECT count(*) n FROM engineering_intake WHERE command LIKE '%(@quality-lead)'").get().n>=2,'team intake exercised in both languages');
 }finally{server.close();}

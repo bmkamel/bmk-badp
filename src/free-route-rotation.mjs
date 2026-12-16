@@ -82,11 +82,11 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
 
 export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),feedback,onAttempt}={}){
  for(const value of Object.values(keys))if(value!==undefined&&typeof value!=='string')throw Error('one_key_per_provider');
- const admission=d1ModelBudget(db,{fraction});
+ const admission0=d1ModelBudget(db,{fraction}); const admission=admission0;
  const present=v=>typeof v==='string'&&v.trim().length>0;
  const blockedUntil=new Map();
  const local=Number.isSafeInteger(localPort)?createLocalTransport({port:localPort,fetcher}):null;
- const build=route=>{
+ const build=(route,priority='standard')=>{const admission={caps:admission0.caps,reserve:args=>admission0.reserve({...args,priority})};
   if(route.provider==='groq')return groqFreeVerified===true&&present(keys.groq)?
    createGroqTransport({apiKey:keys.groq,model:route.model,admission,freePlanVerified:true,publicSourceApproved:true,fetcher,onUsage:u=>route.usage=u}):null;
   if(route.provider==='openrouter-free')return present(keys.openrouter)?
@@ -103,7 +103,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   return null;
  };
  const status=()=>Object.fromEntries(freeRoutes.map(r=>[r.id,(blockedUntil.get(r.id)??0)>now()?'cooling':'ready']));
- const infer=async ({agent,messages,schema,allowedRouteIds,publicPrompt=false})=>{
+ const infer=async ({agent,messages,schema,allowedRouteIds,publicPrompt=false,priority='standard'})=>{
   let last=Error('free_capacity_exhausted');
   const known=routeOrder(agent.tier??'large');
   if(allowedRouteIds!==undefined&&(!Array.isArray(allowedRouteIds)||!allowedRouteIds.length||new Set(allowedRouteIds).size!==allowedRouteIds.length||allowedRouteIds.some(id=>!known.some(r=>r.id===id))))throw Error('invalid_independent_routes');
@@ -117,7 +117,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
    if(!routes.some(r=>r.id===route.id))continue;
    if((blockedUntil.get(route.id)??0)>now())continue;
    const holder={...route};
-   const call=build(holder);
+   const call=build(holder,priority);
    if(!call)continue;
    const start=now();
    try{
@@ -184,5 +184,6 @@ export function teamFeedback(statement,run){
   }
  };
 }
+
 
 

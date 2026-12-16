@@ -86,12 +86,23 @@ export function freeModelCaps(fraction=defaultFreeTierFraction){
 // and prose, rounded up, plus the full completion allowance. Never refunded.
 export const estimateTokens=(inputBytes,maxCompletionTokens)=>Math.ceil(inputBytes/3)+maxCompletionTokens;
 
-export function d1ModelBudget(db,{fraction=defaultFreeTierFraction}={}){
+// Capacity pacing: standard work (propose/research/advice/test-author) may
+// only spend a growing slice of each route's daily cap, so the evening still
+// has capacity left. Critical work (implement/review, the stages that turn an
+// accepted candidate into a publication) may use the full cap, including the
+// reserve standard work cannot touch. Without this, 72 lanes burn every
+// route by evening and publish starves (free_capacity_exhausted, publish 0).
+export function capacityCeiling(priority,nowMs=Date.now()){
+ if(priority!=='standard')return 1;
+ const hour=new Date(nowMs).getUTCHours();
+ return Math.min(0.6,0.25+0.35*(hour/23));
+}
+export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.now()}={}){
  if(!db?.prepare)throw Error('budget_storage_required');
  const caps=freeModelCaps(fraction);
  return Object.freeze({
   caps,
-  async reserve({providerId,model,inputBytes,maxCompletionTokens}={}){
+  async reserve({providerId,model,inputBytes,maxCompletionTokens,priority}={}){
    const resolved=model??(providerId==='openrouter-free'?'openrouter/free':undefined);
    const cap=caps.find(c=>c.provider===providerId&&c.model===resolved);
    if(!cap||!Number.isSafeInteger(inputBytes)||inputBytes<1||!Number.isSafeInteger(maxCompletionTokens)||
@@ -100,11 +111,12 @@ export function d1ModelBudget(db,{fraction=defaultFreeTierFraction}={}){
    if(tokens>cap.perRequestTokens||tokens>cap.tokens)return {allowed:false};
    try{
     const result=await db.prepare("INSERT INTO ai_model_daily_budget(provider,model,day,requests,tokens) VALUES (?,?,CAST(unixepoch()/86400 AS INTEGER),1,?) ON CONFLICT(provider,model,day) DO UPDATE SET requests=requests+1,tokens=tokens+excluded.tokens WHERE requests<? AND tokens+excluded.tokens<=?")
-     .bind(cap.provider,cap.model,tokens,cap.requests,cap.tokens).run();
+     .bind(cap.provider,cap.model,tokens,Math.max(1,Math.floor(cap.requests*capacityCeiling(priority,now()))),Math.floor(cap.tokens*capacityCeiling(priority,now()))).run();
     return {allowed:result?.meta?.changes===1,tokens};
    }catch{return {allowed:false};}
   },
  });
 }
+
 
 

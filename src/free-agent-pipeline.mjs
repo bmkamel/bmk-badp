@@ -47,7 +47,7 @@ export async function askAgent(infer,agent,user,validate){
  let messages=message(agent,user);
  let lastError;
  for(let attempt=0;attempt<2;attempt++){
-  const reply=await infer({agent,messages,schema:agent.schema});
+  const reply=await infer({agent,messages,schema:agent.schema,priority:['reviewer','implementer','frontend-engineer','backend-engineer','maintenance-engineer'].includes(agent.role)?'critical':'standard'});
   if(!reply||typeof reply.content!=='string')throw Error('agent_no_output');
   let value;
   try{value=validate(parseAgentJSON(reply.content));}
@@ -192,9 +192,32 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
   if(!route||!allowed.includes(route.id))throw Error('independent_reviewer_mismatch');
   return reply;
  }:infer;
- const r=await ask(reviewInfer,'reviewer',{contract:proposal.contract,lockedTest:proposal.test.content,patches:proposal.patches,
-  checks:{baseFailed:evidence.baseFailed,candidatePassed:evidence.candidatePassed,suitePassed:evidence.suitePassed}},validateReview);
+ const reviewUser={contract:proposal.contract,lockedTest:proposal.test.content,patches:proposal.patches,
+  checks:{baseFailed:evidence.baseFailed,candidatePassed:evidence.candidatePassed,suitePassed:evidence.suitePassed}};
+ let r=await ask(reviewInfer,'reviewer',reviewUser,validateReview);
+ // Repair loop for reviewer rejects: a candidate that already passed locked
+ // test-first verification (red on base, green on candidate, suite green) is
+ // not killed by one free model's reject. A second independent reviewer from
+ // a different route/family re-judges with the first reasons as data; only its
+ // approve (plus the existing quorum/publisher gate) can publish, and a
+ // second reject is final for this attempt (retryable with lessons).
+ if(r.value.verdict!=='approve'&&requireIndependent){
+  const secondAllowed=allowed.filter(id=>id!==r.route);
+  if(secondAllowed.length){
+   try{
+    const secondInfer=async request=>{
+     const reply=await infer({...request,allowedRouteIds:secondAllowed});
+     const route=freeRoutes.find(x=>x.id===reply?.route&&x.provider===reply?.provider&&x.model===reply?.model);
+     if(!route||!secondAllowed.includes(route.id))throw Error('independent_reviewer_mismatch');
+     return reply;
+    };
+    const second=await ask(secondInfer,'reviewer',{...reviewUser,firstReview:{verdict:r.value.verdict,reasons:r.value.reasons??[]}},validateReview);
+    r={...second,value:{...second.value,reasons:[...(second.value.reasons??[]),...(second.value.verdict==='approve'?['second independent reviewer approved after first reject']:[])]}};
+   }catch{/* capacity/outage on second review: keep first reject, retryable */}
+  }
+ }
  // Shadow mode records eligibility only; publication stays with the native queue.
  return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})});
 }
+
 

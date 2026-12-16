@@ -1,6 +1,6 @@
 # BADP current state — single source of truth
 
-**Last updated: 2026-12-15 (evening, Asia/Dubai).** If any other doc contradicts
+**Last updated: 2026-12-16 (night, Asia/Dubai).** If any other doc contradicts
 this file, this file wins and the other doc is stale. External reviewers and AI
 agents (ChatGPT Codex, Claude, etc.): read this first, then the code. Do not
 rework, revert, or "fix" the state described here without evidence it is wrong.
@@ -23,6 +23,16 @@ Owner priorities, in order: (1) platform actually develops/grows autonomously
 and visibly; (2) free/near-free, quotas must never stall development;
 (3) 10+ parallel tasks like a beehive; (4) nobody idle 24h; (5) virtual office
 is NOT important — measure published tasks and merged improvements, not counters.
+
+## Honest production status (owner ruling, 2026-12-16)
+**Production = 0% until sustained.** Clean proof completed 2026-12-16
+(bot PRs #324/#325 merged/deployed, next cycle self-started), but no
+bot-authored PR has merged since #325 (11:16 Dubai) despite many cycles:
+free capacity was burned by propose lanes and review starved
+(`free_capacity_exhausted`, publish 0). Infrastructure percentages are not
+production. Judge only by bot publications merged per day. Production-first
+fix: critical reserve from day start, propose capped, keyless/local rescue
+in review, daily funnel report.
 
 ## Proven vs not yet proven (be precise)
 

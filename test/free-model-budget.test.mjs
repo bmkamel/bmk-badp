@@ -33,14 +33,15 @@ test('admission is durable per model, counts tokens and denies unknown routes',a
  try{
   const budget=d1ModelBudget(db,{fraction:0.02});
   const req={providerId:'groq',model:'openai/gpt-oss-20b',inputBytes:300,maxCompletionTokens:1000};
-  const results=await Promise.all(Array.from({length:4},()=>budget.reserve(req)));
-  assert.deepEqual(results.map(r=>r.allowed),[true,true,true,false],'4,000-token daily cap at 1,100 tokens each');
+  const results=await Promise.all(Array.from({length:5},()=>budget.reserve(req)));
+  assert.deepEqual(results.map(r=>r.allowed),[true,true,true,true,false],'4,000-token daily cap at 843 realistic tokens each (75 input + 768 typical completion)');
   assert.equal((await budget.reserve({...req,model:'openai/gpt-oss-120b'})).allowed,true,'other model keeps its own cap');
   assert.equal((await budget.reserve({...req,model:'paid/model'})).allowed,false);
   assert.equal((await budget.reserve({providerId:'openrouter-free',inputBytes:100,maxCompletionTokens:2048})).allowed,true);
   assert.equal((await budget.reserve({...req,model:'openai/gpt-oss-120b',inputBytes:30000})).allowed,false,'per-request token limit');
   assert.equal((await budget.reserve({...req,maxCompletionTokens:4096})).allowed,false);
-  assert.equal(sql.prepare('SELECT tokens FROM ai_model_daily_budget WHERE model=?').get('openai/gpt-oss-20b').tokens,3300);
+  assert.equal(sql.prepare('SELECT tokens FROM ai_model_daily_budget WHERE model=?').get('openai/gpt-oss-20b').tokens,3372);
   assert.equal((await d1ModelBudget({prepare(){throw Error('offline');}}).reserve(req)).allowed,false);
  }finally{sql.close();}
 });
+

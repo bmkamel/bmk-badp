@@ -65,7 +65,7 @@ export const assignmentStatuses=Object.freeze(['assigned','implemented','qa_pass
 // An assignment that is neither finished nor older than this holds the director.
 export const activeAssignmentSeconds=3*3600;
 // Verified releases per hour that may start the next cycle directly.
-export const nextCycleHourlyCap=3;
+export const nextCycleHourlyCap=6;
 // At the cap, the wait is until the cap-th newest release leaves the hour.
 export function nextCyclePlan({deployedAt=[],now,cap=nextCycleHourlyCap}={}){
  const recent=deployedAt.filter(t=>Number.isFinite(t)&&t>now-3600).sort((a,b)=>b-a);

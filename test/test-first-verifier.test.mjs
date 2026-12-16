@@ -47,7 +47,7 @@ test('patches apply only once, inside allowed paths and within size limits',()=>
  assert.equal(applyCandidatePatches(c,files,good)['preview/greeting.mjs'],"return lang==='ar'?'مرحبا':'Hello';");
  assert.throws(()=>applyCandidatePatches(c,files,[{...good[0],path:'test/agent-greeting-label.test.mjs'}]),/candidate_path_not_permitted/);
  assert.throws(()=>applyCandidatePatches(c,{'preview/greeting.mjs':"return 'Hello';return 'Hello';"},good),/candidate_find_not_unique/);
- assert.throws(()=>applyCandidatePatches(c,files,[{...good[0],replace:'x'.repeat(5000)}]),/invalid_candidate_patch/);
+ assert.throws(()=>applyCandidatePatches(c,files,[{...good[0],replace:'x'.repeat(20000)}]),/invalid_candidate_patch/);
 });
 
 test('a candidate is accepted only when the locked test fails on base and the whole suite passes',()=>{

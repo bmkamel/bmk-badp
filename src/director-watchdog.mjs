@@ -37,12 +37,14 @@ export function watchdogDecision({
   // loop is already working; never pile a second dispatch on top of it.
   if (lastRun.status && !TERMINAL.has(lastRun.status)) return no('run_in_progress');
 
-  // Pacing guard first: whatever the state, do not relaunch inside the cooldown.
-  if (sinceLast < minRelaunchIntervalSec) return no('within_cooldown');
-
-  // The previous run failed and the cooldown has passed: recover now.
+  // A failed run recovers immediately: the cooldown must never leave the
+  // loop idle after a failure (Director #113 browser-qa timeout, then no
+  // relaunch). The watchdog cron cadence itself bounds dispatch frequency.
   if (lastRun.status === 'failure' || lastRun.status === 'timed_out' || lastRun.status === 'startup_failure')
     return { relaunch: true, reason: 'recover_failed_run' };
+
+  // Pacing guard for non-failure states: do not relaunch inside cooldown.
+  if (sinceLast < minRelaunchIntervalSec) return no('within_cooldown');
 
   // Work is still moving through the board; let it finish without piling on.
   if (inFlight > 0) return no('work_in_flight');

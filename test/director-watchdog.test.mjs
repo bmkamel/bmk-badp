@@ -24,10 +24,12 @@ test('does not pile on a run that is still in progress', () => {
   }
 });
 
-test('honours the cooldown even after a failure (quota guard)', () => {
-  const d = watchdogDecision({now: T, lastRun: {status: 'failure', at: T - 100}, minRelaunchIntervalSec: 600});
-  assert.equal(d.relaunch, false);
-  assert.equal(d.reason, 'within_cooldown');
+test('relaunches immediately after a failure, never cooldown-blocked', () => {
+  for (const status of ['failure', 'timed_out', 'startup_failure']) {
+    const d = watchdogDecision({now: T, lastRun: {status, at: T - 100}, minRelaunchIntervalSec: 600});
+    assert.equal(d.relaunch, true, status);
+    assert.equal(d.reason, 'recover_failed_run', status);
+  }
 });
 
 test('recovers a failed run once the cooldown has passed', () => {

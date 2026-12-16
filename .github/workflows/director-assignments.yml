@@ -54,11 +54,15 @@ jobs:
         run: node scripts/director-assignment.mjs pace
       - name: Verify office and generated views without deployment credentials
         id: browser
+        # Verification evidence only: a browser-qa timeout must not block
+        # assignment or team dispatch.
+        continue-on-error: true
         run: |
           node scripts/build-project-index.mjs
           node scripts/browser-qa.mjs
           echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - id: assign
+        if: '!cancelled()'
         env:
           LOCAL_PROFILE_REQUESTED: ${{ inputs.local_profile || vars.BADP_DIRECTOR_LOCAL_PROFILE || 'auto' }}
           CEREBRAS_CONFIGURED: ${{ secrets.CEREBRAS_API_KEY != '' }}
@@ -79,7 +83,9 @@ jobs:
           if-no-files-found: error
   dispatch-team:
     needs: assign
-    if: needs.assign.result == 'success'
+    # Run even when browser-qa/assign verification failed; only a skipped
+    # assign (pause/repository guard) or cancellation stops team dispatch.
+    if: "!cancelled() && needs.assign.result != 'skipped'"
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

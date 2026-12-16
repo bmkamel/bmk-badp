@@ -1,6 +1,7 @@
 import {skillFor} from './team-skills.mjs';
 import {routineRequest} from './office-disposition.mjs';
-import {officeRoster} from './office-roster.mjs';
+import {officeRoster,activeOfficeRoster} from './office-roster.mjs';
+import {resolveRole} from '../src/roster-restructure.mjs';
 import {leadership,reportsTo} from '../src/company-leadership.mjs';
 import {roleProfiles} from './office-roles.mjs';
 
@@ -135,10 +136,12 @@ export function cloudQuota(budgetRows, caps) {
  });
 }
 
-export function officeState({qualifiedRows = [], activity = [], paused = false, tasks = [], intake = [], budget = [], caps = [], now = Math.floor(Date.now() / 1000)} = {}) {
+export function officeState({qualifiedRows = [], activity = [], paused = false, tasks = [], intake = [], budget = [], caps = [], publications = [], now = Math.floor(Date.now() / 1000)} = {}) {
  const known = new Set(officeRoster.map(r => r.id));
+ // Lane activity may carry retired-merged role ids; attribute it to the
+ // essential owner so live work is visible on the 16-role roster.
  const feed = (Array.isArray(activity) ? activity : []).filter(a => known.has(a?.role_id)).map(a => ({
-  id: int(a.id), role_id: a.role_id, run_id: text(a.run_id, 40), task: text(a.task, 120), phase: text(a.phase, 20), state: text(a.state, 20),
+  id: int(a.id), role_id: resolveRole(a.role_id) ?? a.role_id, run_id: text(a.run_id, 40), task: text(a.task, 120), phase: text(a.phase, 20), state: text(a.state, 20),
   summary: text(a.summary, 280), route: text(a.route, 60), tokens: a.tokens == null ? null : int(a.tokens), started_at: int(a.started_at),
   ended_at: a.ended_at == null ? null : int(a.ended_at), url: runLink(a.run_id)?.url ?? null,
  })).sort((a, b) => b.started_at - a.started_at || b.id - a.id);
@@ -146,7 +149,7 @@ export function officeState({qualifiedRows = [], activity = [], paused = false, 
  const verified = qualification.size > 0;
 const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.freeze({...a, ownerQualified: a.owner === 'you' || qualification.get(a.owner) === 'qualified', ...(a.progress ? {progress:Object.freeze({...a.progress,qualified:Boolean(a.progress.role&&qualification.get(a.progress.role)==='qualified')})} : {})}));
  const open = assignments.filter(a => !['verified', 'inspected', 'historical', 'transferred'].includes(a.status));
- const colleagues = officeRoster.map(role => {
+ const colleagues = activeOfficeRoster.map(role => {
   const profile = roleProfiles.find(p => p.id === role.id);
   const last = feed.find(a => a.role_id === role.id) ?? null;
   const lastExecution = feed.find(a => a.role_id === role.id && a.phase && a.phase !== 'qualify') ?? null;
@@ -180,14 +183,28 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
    assignments: mine.map(a => a.id), last});
  });
  const count = s => colleagues.filter(c => c.status === s).length;
- const shipped = assignments.filter(a => a.shipped);
+ // Research publications ship outside the queue/director tables; their
+ // deployed proposals are shipped work too, deduplicated by gap/PR/commit.
+ const shippedKeys = new Set();
+ const shipped = [...assignments.filter(a => a.shipped),
+  ...(Array.isArray(publications) ? publications : []).filter(p => text(p?.gap, 120)).map(p => Object.freeze({
+   id: 'research:' + text(p.gap, 120), source: 'research', title: text(p.gap, 120), status: 'verified',
+   owner: 'release-verifier', next: L('Shipped by the research lanes; deployment verified', 'شحنته مسارات البحث وتم التحقق من النشر'),
+   reason: null, evidence: unique([prLink(p.pr), commitLink(p.merge_sha), runLink(p.run_id)]),
+   requestedAt: int(p.last_seen), shipped: true }))]
+  .filter(a => { const k = a.evidence.find(e => e.kind !== 'run')?.url ?? a.id; if (shippedKeys.has(k)) return false; shippedKeys.add(k); return true; })
+  .sort((a, b) => b.requestedAt - a.requestedAt);
+ const lastActivityAt = feed.reduce((m, a) => Math.max(m, a.ended_at ?? a.started_at), 0) || null;
+ const recentActivity = feed.filter(a => a.phase !== 'qualify' && now - (a.ended_at ?? a.started_at) < 3600).length;
  const quota = cloudQuota(budget, caps);
  return Object.freeze({
-  generatedAt: new Date(now * 1000).toISOString(), paused: Boolean(paused), colleagues, assignments, shipped,
+  generatedAt: new Date(now * 1000).toISOString(), lastActivityAt: lastActivityAt ? new Date(lastActivityAt * 1000).toISOString() : null,
+  activityStale: !lastActivityAt || now - lastActivityAt > 3600, paused: Boolean(paused), colleagues, assignments, shipped,
   stats: Object.freeze({running: count('running'), waiting: count('waiting'), blocked: count('blocked'), assigned: count('assigned'),
    waitingOnYou: assignments.filter(a => a.owner === 'you').length + count('waiting'),
    qualified: colleagues.filter(c => c.qualification === 'qualified').length, roles: colleagues.length, qualificationVerified: verified,
-   shipped: shipped.length, openTasks: open.length, tokensToday: quota.reduce((n, q) => n + q.tokens, 0), cloudExhausted: quota.length > 0 && quota.every(q => q.exhausted)}),
+   shipped: shipped.length, recentActivity, openTasks: open.length, tokensToday: quota.reduce((n, q) => n + q.tokens, 0), cloudExhausted: quota.length > 0 && quota.every(q => q.exhausted)}),
   quota, feed: feed.slice(0, 30),
  });
 }
+

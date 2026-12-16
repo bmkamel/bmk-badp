@@ -1,0 +1,4 @@
+Apply on branch codex/throughput-rocket.
+1) .github/workflows/free-agent-team.yml: max-parallel: 10 -> 12 (all lanes at once).
+2) self-wake/wrangler.toml (once #335 lands): STALE_MINUTES "30" -> "15".
+No permissions, secrets, or triggers change.

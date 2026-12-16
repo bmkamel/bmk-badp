@@ -1,0 +1,17 @@
+# BADP self-wake Worker — deployed by .github/workflows/self-wake-deploy.yml
+# Secrets are set by that workflow via `wrangler secret put`
+# (BADP_GITHUB_APP_PRIVATE_KEY, BADP_GITHUB_APP_CLIENT_ID).
+# Never put secret values in this file.
+name = "badp-self-wake"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+account_id = "bae249433042911808956a8d6f145ba2"
+workers_dev = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+GITHUB_OWNER = "bmkamel"
+GITHUB_REPO = "bmk-badp"
+STALE_MINUTES = "30"

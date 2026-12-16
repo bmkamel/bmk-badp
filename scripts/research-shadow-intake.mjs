@@ -91,7 +91,7 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
    ${proposalClause}
-   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<6
+   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<3
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND task=? AND state IN ('done','needs_owner'))
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'

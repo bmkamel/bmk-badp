@@ -1,0 +1,4 @@
+Apply to .github/workflows/auto-merge.yml:
+- Add trigger: workflow_run types [completed] for BADP CI, BADP Cloud Development Fixture, BADP Workspace Preview Release.
+- Pass HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.check_suite.head_sha || github.event.workflow_run.head_sha }}
+- PR_NUMBER may be empty; script resolves open PR by HEAD_SHA.

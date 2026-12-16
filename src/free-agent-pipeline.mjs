@@ -1,5 +1,6 @@
 import {exactIndentationRepair} from './upstream-edit-refinement.mjs';
 import {skillFor} from '../preview/team-skills.mjs';
+import {buildSkillPromptSection} from './role-skills.mjs';
 import {freeRoutes} from './free-route-rotation.mjs';
 import {freeAgents,assertIndependentAgents,parseAgentJSON,validateResearch,validatePlan,validateTestProposal,validateImplementation,validateReview,excerptContext} from './free-agents.mjs';
 import {validateAdvice} from './role-activation.mjs';
@@ -33,7 +34,12 @@ export function gatedUserPayload(agent,user){
  }
  return user;
 }
-export const message=(agent,user)=>[{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+' '+PROFESSIONAL_STANDARD+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...gatedUserPayload(agent,user),requiredOutputSchema:agent.schema})}];
+export const message=(agent,user)=>{
+ // Advisory role skill pack (compact, bounded for the free per-request budget);
+ // governance footer inside the section outranks the pack. See docs/role-skills.md.
+ const skillSection=buildSkillPromptSection({role:agent.role,task:[user?.task,user?.contract?.title,user?.contract?.objective].filter(Boolean).join(' '),paths:user?.contract?.allowedPaths??[]},{limit:1,maxChars:1600,compact:true});
+ return [{role:'system',content:agent.system+' '+(skillFor(agent.role)?.en??'')+(skillSection?'\n'+skillSection:'')+' '+PROFESSIONAL_STANDARD+' Reply with one JSON object that matches requiredOutputSchema exactly: no extra keys, and respect every maxLength and maxItems.'},{role:'user',content:JSON.stringify({...gatedUserPayload(agent,user),requiredOutputSchema:agent.schema})}];
+};
 
 // One bounded repair turn: when a reply fails parsing or validation, the model
 // sees its own reply and the exact error once. A second failure is final.

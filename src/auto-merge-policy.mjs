@@ -11,7 +11,7 @@ export const requiredCheckPatterns=Object.freeze([
   /policy-tests/i, /(cloud.*fixture|fixture)/i]);
 const botAuthors=new Set(['bmk-badp-engineering[bot]','github-actions[bot]']);
 export function isWorkflowPath(p){return p.startsWith('.github/workflows/');}
-export function autoMergeDecision({pr,files=[],checks=[],paused=false}={}){
+export function autoMergeDecision({pr,files=[],checks=[],paused=false,behindBy=0}={}){
   const reasons=[];
   if(paused)reasons.push('paused');
   if(!pr||pr.state!=='open')reasons.push('not_open');
@@ -34,7 +34,9 @@ export function autoMergeDecision({pr,files=[],checks=[],paused=false}={}){
   const failed=checks.filter(c=>c.status==='completed'&&['failure','cancelled','timed_out','action_required'].includes(c.conclusion)
     &&!/workflow change review/i.test(c.name||''));
   if(failed.length)reasons.push(`failing_checks:${failed.map(c=>c.name).join(',')}`);
-  return Object.freeze({merge:reasons.length===0,reasons:Object.freeze(reasons),
+  const pending=reasons.length>0&&reasons.every(r=>r.startsWith('required_check_not_green')||r.startsWith('missing_required_check'));
+  return Object.freeze({merge:reasons.length===0,pendingOnly:pending,reasons:Object.freeze(reasons),
     method:'merge', // repo convention: merge commits (#307-#376)
-    updateBranchFirst:pr?.mergeable_state==='behind'});
+    updateBranchFirst:pr?.mergeable_state==='behind'||behindBy>0});
 }
+

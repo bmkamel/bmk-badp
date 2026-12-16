@@ -77,6 +77,25 @@ jobs:
           path: ${{ runner.temp }}/assignment.json
           retention-days: 7
           if-no-files-found: error
+  dispatch-team:
+    needs: assign
+    if: needs.assign.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BADP_ENGINEERING_PAUSED: ${{ vars.BADP_ENGINEERING_PAUSED }}
+        run: node scripts/dispatch-team.mjs
   research:
     # Role: public-researcher. Re-derives the owner-policy permit; no provider or GitHub write access.
     needs: assign

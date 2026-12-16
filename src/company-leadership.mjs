@@ -39,7 +39,7 @@ const leadershipBase={
   ['staff-qualified-sandbox-role','open-specialist-candidate','appoint-qualified-specialist','release-surplus-assignment','coordinate-specialists','approve-department-work','report-department-progress','escalate-blocker'],
   L('Staff isolated work with independently qualified specialists. Define new role charters, skills, experience and qualification requirements; never self-qualify or grant infrastructure access.',
     'يوزّع المختصين المؤهلين باستقلال على العمل المعزول، ويضع مهام الدور الجديد ومهاراته وخبراته وشروط تأهيله. لا يعتمد تأهيله بنفسه ولا يمنح وصولاً للبنية التحتية.')),
-});
+};
 
 // Essential-roster mandates (16 active roles): every essential colleague in
 // the office carries a scoped mandate. Implementers/test authors propose

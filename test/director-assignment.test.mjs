@@ -124,9 +124,10 @@ test('release pacing preserves research and independent checks without admitting
  const {nextCyclePlan,nextCycleHourlyCap}=await import('../src/director-assignment.mjs');
  const now=100000;
  assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200],now}),{dispatch:true,waitSeconds:0,recent:2});
- assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200,now-3000],now}),{dispatch:false,waitSeconds:605,recent:3},'waits until the cap-th newest release leaves the hour');
+ assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200,now-3000],now}),{dispatch:true,waitSeconds:0,recent:3},'three releases no longer close the window');
+ assert.deepEqual(nextCyclePlan({deployedAt:[now-100,now-200,now-300,now-400,now-500,now-3000],now}),{dispatch:false,waitSeconds:605,recent:6},'waits until the cap-th newest release leaves the hour');
  assert.equal(nextCyclePlan({deployedAt:[now-4000,now-5000,now-6000],now}).waitSeconds,0,'old releases do not count');
- assert.equal(nextCycleHourlyCap,3);
+ assert.equal(nextCycleHourlyCap,6);
  const assign=workflow.slice(workflow.indexOf('  assign:'),workflow.indexOf('  research:'));
  const pace=assign.indexOf('run: node scripts/director-assignment.mjs pace');
  assert.ok(pace>0&&pace<assign.indexOf('scripts/browser-qa.mjs')&&pace<assign.indexOf('director-assignment.mjs assign'),'pace runs first');

@@ -63,7 +63,7 @@ test('capacity preflight derives from verified free limits, not 8/day',()=>{
 });
 
 test('maintenance contracts cover every lane and theme and reconstruct from the gap alone',()=>{
- assert.equal(Object.keys(maintenanceThemes).length,8);
+ assert.equal(Object.keys(maintenanceThemes).length,12);
  for(const lane of beehiveLaneNames)for(const theme of Object.keys(maintenanceThemes)){
   const item=maintenanceContractForLane(lane,theme);
   assert.deepEqual(item.plan.allowedPaths,beehiveLanes[lane]);

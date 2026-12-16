@@ -13,7 +13,7 @@ export const lowRiskRoots=Object.freeze(['preview/','public/','docs/']);
 // (blueprint section 7) and require explicit owner approval outside this lane.
 export const protectedPaths=Object.freeze(['preview/auth.mjs','preview/auth-routes.mjs','preview/auth-state.mjs','preview/oauth.mjs','preview/worker.mjs',
  'docs/MASTER_BLUEPRINT.md','docs/operating-charter.md','docs/threat-model.md']);
-export const testFirstLimits=Object.freeze({files:3,patches:6,findBytes:2000,replaceBytes:4000,changedBytes:6000,testBytes:8000,timeoutMs:60000});
+export const testFirstLimits=Object.freeze({files:3,patches:8,findBytes:2000,replaceBytes:6000,changedBytes:9000,testBytes:8000,timeoutMs:60000});
 const testPathPattern=/^test\/agent-[a-z0-9][a-z0-9-]{2,60}\.test\.mjs$/u;
 const segmentPattern=/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/u;
 const allowedTestImports=new Set(['node:test','node:assert','node:assert/strict','node:fs']);

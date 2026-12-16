@@ -14,4 +14,4 @@ crons = ["*/10 * * * *"]
 [vars]
 GITHUB_OWNER = "bmkamel"
 GITHUB_REPO = "bmk-badp"
-STALE_MINUTES = "30"
+STALE_MINUTES = "15"

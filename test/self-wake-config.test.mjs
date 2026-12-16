@@ -11,7 +11,7 @@ test('self-wake wrangler.toml matches the deploy workflow', () => {
   assert.match(toml, /crons = \["\*\/10 \* \* \* \*"\]/);
   assert.match(toml, /^GITHUB_OWNER = "bmkamel"$/m);
   assert.match(toml, /^GITHUB_REPO = "bmk-badp"$/m);
-  assert.match(toml, /^STALE_MINUTES = "30"$/m);
+  assert.match(toml, /^STALE_MINUTES = "15"$/m);
   // Secrets are injected by the workflow, never committed here.
   assert.doesNotMatch(toml, /BADP_GITHUB_APP_PRIVATE_KEY\s*=/);
   assert.doesNotMatch(toml, /BEGIN [A-Z ]*PRIVATE KEY/);

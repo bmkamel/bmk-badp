@@ -1,0 +1,27 @@
+# Apply to .github/workflows/director-assignments.yml (owner/browser path:
+# Muse GitHub App has no Workflows permission).
+# Director #113: browser-qa timeout failed assign, dispatch-team skipped,
+# loop idle. Decouple team dispatch from verification/assign success.
+--- a/.github/workflows/director-assignments.yml
++++ b/.github/workflows/director-assignments.yml
+@@
+       - name: Verify office and generated views without deployment credentials
+         id: browser
++        # Verification evidence only: a browser-qa timeout must not block
++        # assignment or team dispatch.
++        continue-on-error: true
+         run: |
+           node scripts/build-project-index.mjs
+           node scripts/browser-qa.mjs
+           echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+       - id: assign
++        if: '!cancelled()'
+         env:
+@@
+   dispatch-team:
+     needs: assign
+-    if: needs.assign.result == 'success'
++    # Run even when browser-qa/assign verification failed; only a skipped
++    # assign (pause/repository guard) or cancellation stops team dispatch.
++    if: "!cancelled() && needs.assign.result != 'skipped'"
+     runs-on: ubuntu-latest

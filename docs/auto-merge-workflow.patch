@@ -1,0 +1,30 @@
+Add new file .github/workflows/auto-merge.yml:
+name: BADP Auto-Merge Green
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+  check_suite:
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: badp-auto-merge-${{ github.event.pull_request.number || github.event.check_suite.head_sha }}
+  cancel-in-progress: false
+jobs:
+  auto-merge:
+    if: github.repository == 'bmkamel/bmk-badp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BADP_ENGINEERING_PAUSED: ${{ vars.BADP_ENGINEERING_PAUSED }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.check_suite.pull_requests[0].number }}
+        run: |
+          if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "null" ]; then echo 'no PR for event'; exit 0; fi
+          node scripts/auto-merge-green.mjs

@@ -60,7 +60,9 @@ async function d1Infer(){
   assert.ok(data.success&&data.result[0]?.success);
   return data.result[0];
  };
- const cached=cachedStatement(statement);
+ // Reference data (roles/control/budget) cached 10 min per lane process:
+ // guardedInfer re-checks it per model call and 12 lanes run in parallel.
+ const cached=cachedStatement(statement,{ttlMs:600000});
  const db={prepare:sql=>({bind:(...params)=>({run:()=>cached(sql,...params)})})};
  const usage=[];
  const infer=createFreeAgentInfer({db,feedback:teamFeedback(statement,process.env.GITHUB_RUN_ID),groqApiKey:process.env.GROQ_API_KEY,groqFreeVerified:groqFreePlanVerified(process.env.BADP_GROQ_FREE_VERIFIED),
@@ -266,5 +268,6 @@ if(mode==='qualify')console.log('BADP_ROLE_QUALIFICATION '+JSON.stringify({wave:
  results:report.results.map(r=>({role:r.role,execution:r.execution,passed:r.passed,error:r.error??null,routes:r.routes??[]})),usage:report.usage}));
 if(mode==='review')console.log('BADP_SHADOW_REVIEW '+JSON.stringify({status:report.status,contract:report.contract??null,verdict:report.review?.verdict??null,handoff:report.handoff?.status??null,reasons:report.review?.reasons??report.reason??null,usage:report.usage??[]}));
 if(mode==='propose'||mode==='verify')console.log('BADP_SHADOW_'+mode.toUpperCase()+' '+JSON.stringify({status:report.status,reason:report.reason??null,contract:report.proposal?.contract?.id??report.evidence?.contract??null,accepted:report.evidence?.accepted??null,checks:report.evidence?Object.fromEntries(['baseFailed','candidatePassed','suitePassed','testUnchanged'].map(k=>[k,report.evidence[k]===true])):null,stages:report.proposal?.stages??null}));
+
 
 

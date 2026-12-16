@@ -1,0 +1,11 @@
+# Apply in .github/workflows/free-agent-team.yml (owner/browser path):
+# Scheduled and director-dispatched runs have empty inputs, so
+# `if: inputs.local_fallback` never starts the local Qwen rescue on those
+# runs and review dies with free_capacity_exhausted. Change every
+#   if: inputs.local_fallback
+# to
+#   if: inputs.local_fallback != false
+# and every
+#   BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+# to
+#   BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback != false && '18739' || '' }}

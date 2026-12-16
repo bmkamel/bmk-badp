@@ -115,9 +115,21 @@ export function adaptiveLaneCount(spentRatio,maxLanes=12){
 // reserve standard work cannot touch. Without this, 72 lanes burn every
 // route by evening and publish starves (free_capacity_exhausted, publish 0).
 export function capacityCeiling(priority,nowMs=Date.now()){
- if(priority!=='standard')return 1;
+ // Production-first: implement/review/publish (critical) own the reserve
+ // from day start. Propose/research may only spend a small growing slice;
+ // standard work a larger but still capped slice. Neither can starve the
+ // stages that turn a verified candidate into a merged publication.
+ if(!priority||priority==='critical')return 1;
  const hour=new Date(nowMs).getUTCHours();
- return Math.min(0.6,0.25+0.35*(hour/23));
+ if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));
+ return Math.min(0.45,0.15+0.3*(hour/23));
+}
+// Stop wasting cycles: when the day is mostly spent, propose lanes shrink
+// to zero and only critical completion of verified candidates runs.
+export function productionGate(spentRatio,maxLanes=12){
+ const lanes=adaptiveLaneCount(spentRatio,maxLanes);
+ return Object.freeze({lanes,propose:spentRatio<0.85,criticalOnly:spentRatio>=0.85,
+  reason:spentRatio>=0.85?'capacity_reserved_for_publish':spentRatio>=0.5?'capacity_tight':'capacity_healthy'});
 }
 export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.now()}={}){
  if(!db?.prepare)throw Error('budget_storage_required');

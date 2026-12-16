@@ -67,7 +67,7 @@ jobs:
         with:
           node-version: '22'
       - name: Start the local open-weight fallback route
-        if: inputs.local_fallback
+        if: inputs.local_fallback != false
         run: bash scripts/local-model-server.sh
       - name: Qualify every role in the wave on public synthetic fixtures
         env:
@@ -85,7 +85,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BADP_GROQ_FREE_VERIFIED: ${{ vars.BADP_GROQ_FREE_VERIFIED }}
           BADP_FREE_TIER_FRACTION: ${{ vars.BADP_FREE_TIER_FRACTION }}
-          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback != false && '18739' || '' }}
           WAVE: ${{ inputs.wave }}
         run: |
           node scripts/free-agent-shadow.mjs qualify "$RUNNER_TEMP/role-qualification.json" "$WAVE"
@@ -152,13 +152,13 @@ jobs:
       - id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Start the local open-weight fallback route
-        if: inputs.local_fallback
+        if: inputs.local_fallback != false
         run: bash scripts/local-model-server.sh
       - name: Research, plan, write a locked test and propose a patch on free routes
         id: proposal
         env:
           BADP_RESEARCH_SHADOW: 'false'
-          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback != false && '18739' || '' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
@@ -237,11 +237,11 @@ jobs:
           path: ${{ runner.temp }}/in
           merge-multiple: true
       - name: Start the local open-weight fallback route
-        if: inputs.local_fallback
+        if: inputs.local_fallback != false
         run: bash scripts/local-model-server.sh
       - name: Independent director review of verified evidence only
         env:
-          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback && '18739' || '' }}
+          BADP_LOCAL_MODEL_PORT: ${{ inputs.local_fallback != false && '18739' || '' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}

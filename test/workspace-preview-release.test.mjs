@@ -137,3 +137,21 @@ test('exact quota transform has an independent review, never a metadata-only exe
  ])await assert.rejects(reviewWorkspacePreview({...input,...changed,infer:async()=>assert.fail('unverified scope reached reviewer')}),/review_scope|reviewer_required/);
  await assert.rejects(reviewWorkspacePreview({...input,infer:async()=> '{"verdict":"reject"}'}),/director_rejected/);
 });
+
+
+test('authenticated dashboard additions qualify; protected paths never do',async()=>{
+ const {isAuthenticatedDashboardAddition}=await import('../src/workspace-preview-release.mjs');
+ const paths=['db/0027_reliability.sql','docs/reliability.md','preview/progress.mjs','preview/worker.mjs',
+  'scripts/reliability-report.mjs','scripts/research-publish.mjs','src/progress-data.mjs','src/reliability.mjs','test/reliability.test.mjs'];
+ const patch="+if(u.pathname==='/api/progress'){if(!await authenticated(request,env))return deny;return progressRoute(request,env,headers);}\n"+'x'.repeat(6000);
+ assert.equal(isAuthenticatedDashboardAddition(paths,patch),true);
+ const approve=async()=> '{"verdict":"approve"}';
+ const reviewer=(await import('../src/workspace-preview-release.mjs')).reviewerRoutes[0];
+ const result=await reviewWorkspacePreview({...context,changedPaths:paths,patch,infer:approve,reviewer,implementer:null});
+ assert.equal(result.scope,'authenticated-dashboard');assert.equal(result.decision,'approve');
+ for(const bad of [[...paths,'preview/auth-routes.mjs'],[...paths,'.github/workflows/ci.yml'],
+  [...paths,'src/company-release-manager.mjs'],paths.filter(p=>!p.startsWith('test/')),
+  paths.filter(p=>p==='preview/worker.mjs'||p.startsWith('test/'))])
+  assert.equal(isAuthenticatedDashboardAddition(bad,patch),false,bad.join());
+ assert.equal(isAuthenticatedDashboardAddition(paths,"+if(u.pathname==='/api/progress')return progressRoute(request,env,headers);\n"),false,'unauthenticated route held');
+});

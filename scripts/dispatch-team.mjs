@@ -1,7 +1,7 @@
 // Director -> Free Agent Team explicit dispatch.
 //
-// Run as its own director-workflow job (actions: write only, no provider
-// keys, no contents write) after the assign job succeeds. It dispatches the
+// Run as its own director-workflow job (contents: read for checkout +
+// actions: write, no provider keys, no contents write) after the assign job succeeds. It dispatches the
 // team with task=research-task unless paused, a team run is already
 // queued/running, or one started inside the cooldown. It runs regardless of
 // the director's hourly release window: the pacing cap limits director

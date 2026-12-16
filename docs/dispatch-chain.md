@@ -12,7 +12,7 @@ external self-wake (stale > 30 min) ──dispatch──▶ director and/or team
 ```
 
 - `scripts/dispatch-team.mjs` runs as its own director-workflow job
-  (`actions: write` only; no provider keys, no contents write) after the
+  (`contents: read` for checkout + `actions: write`; no provider keys, no contents write) after the
   assign job succeeds. Decision: `src/dispatch-chain.mjs`
   `teamDispatchDecision` — skipped when paused, when a team run is
   queued/running, or within a 20-minute cooldown; workflow concurrency
@@ -22,17 +22,13 @@ external self-wake (stale > 30 min) ──dispatch──▶ director and/or team
 - `scripts/self-wake.mjs` + `selfWakeDecision`: dispatch whichever side
   (director/team) has been stale over 30 minutes, respecting pause.
 
-## Remaining wiring (owner/browser, workflow files)
+## Wiring status
 
-1. Apply `badp-dispatch-chain-workflows.patch`: adds the `dispatch-team`
-   job to `director-assignments.yml`.
-2. Self-wake scheduler: create a **separate, minimal** Cloudflare Worker
-   (not the public preview Worker — it must never hold the GitHub App
-   private key) with a cron trigger `*/10 * * * *`, secrets
-   `BADP_GITHUB_APP_CLIENT_ID` + `BADP_GITHUB_APP_PRIVATE_KEY`, minting an
-   installation token scoped to `actions: write` on `bmkamel/bmk-badp`
-   only, then performing the `selfWakeDecision` checks/dispatches in
-   `scripts/self-wake.mjs`. Until that Worker exists, GitHub cron +
-   watchdog remain the (unreliable) backstop for a fully stalled loop;
-   the explicit director↔team chain no longer needs them while either
-   side is alive.
+- The `dispatch-team` job is in `director-assignments.yml` (this PR).
+- The separate minimal Cloudflare self-wake Worker landed in #329
+  (`self-wake/worker.mjs`, `docs/self-wake.md`); its deploy workflow patch
+  (`docs/self-wake-deploy-workflow.patch`) still needs the owner/BADP App
+  workflow-file route. Until that deploy runs, GitHub cron + watchdog remain
+  the backstop for a fully stalled loop; the explicit director<->team chain
+  no longer needs them while either side is alive. `scripts/self-wake.mjs`
+  remains the runnable form of the same decision for an external scheduler.

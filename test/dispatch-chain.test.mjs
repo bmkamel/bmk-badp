@@ -44,3 +44,16 @@ test('dispatch scripts use explicit workflow_dispatch with research-task', () =>
   assert.match(wake, /director-assignments\.yml\/dispatches/);
   assert.match(wake, /free-agent-team\.yml\/dispatches/);
 });
+
+test('dispatch-team is a top-level job with least-privilege permissions', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/director-assignments.yml', import.meta.url), 'utf8');
+  const start = workflow.indexOf('\n  dispatch-team:\n');
+  assert.ok(start > 0, 'dispatch-team job at 2-space indent under jobs:');
+  const rest = workflow.slice(start + 1);
+  const next = rest.slice(3).search(/\n  [a-z-]+:\n/);
+  const job = next < 0 ? rest : rest.slice(0, next + 3);
+  assert.match(job, /\n    needs: assign\n/);
+  assert.match(job, /\n    permissions:\n      contents: read\n      actions: write\n/);
+  assert.ok(!/secrets\./.test(job), 'dispatch-team gets no secrets');
+  assert.match(job, /run: node scripts\/dispatch-team\.mjs/);
+});

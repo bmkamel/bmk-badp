@@ -119,7 +119,7 @@ export function capacityCeiling(priority,nowMs=Date.now()){
  // from day start. Propose/research may only spend a small growing slice;
  // standard work a larger but still capped slice. Neither can starve the
  // stages that turn a verified candidate into a merged publication.
- if(priority==='critical')return 1;
+ if(!priority||priority==='critical')return 1;
  const hour=new Date(nowMs).getUTCHours();
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));
  return Math.min(0.45,0.15+0.3*(hour/23));

@@ -748,7 +748,11 @@ function client() {
   function render() {
     initView();
     renderStats(); renderTeam(); renderAssignments(); renderShipped(); if (chat.hidden || !detailHasFocus()) renderDetail();
-    $('updated').textContent = t('Updated ','آخر تحديث ') + new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-US', {timeStyle:'medium'}).format(new Date(state.generatedAt));
+    const fmtTime = v => v ? new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-US', {timeStyle:'medium'}).format(new Date(v)) : '—';
+    $('updated').textContent = t('Updated ','آخر تحديث ') + fmtTime(state.generatedAt)
+      + t(' · last team activity ',' · آخر نشاط للفريق ') + fmtTime(state.lastActivityAt)
+      + (state.activityStale ? t(' · stale',' · بيانات قديمة') : '')
+      + (state.stale ? t(' · serving cached data',' · بيانات مخزنة مؤقتاً') : state.cached ? t(' · cached ',' · مخزن مؤقتاً ') + fmt(state.cacheAgeSeconds ?? 0) + 's' : '');
   }
   async function load() {
     try {
@@ -985,3 +989,4 @@ export function motionOf(c, colleagues, at) {
 }
 
 export const officeScript = [floorSlots, coordination, motionOf, personLook, layout3d, route3d, walkAt, office3d].map(f => f.toString()).join(';') + ';(' + client.toString() + ')();';
+

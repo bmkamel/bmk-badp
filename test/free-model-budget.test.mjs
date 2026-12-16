@@ -45,3 +45,14 @@ test('admission is durable per model, counts tokens and denies unknown routes',a
  }finally{sql.close();}
 });
 
+
+test('first paced reservation respects its token ceiling and preserves critical capacity',async()=>{
+ const {sql,db}=memory();
+ try{
+  const budget=d1ModelBudget(db,{fraction:0.02,now:()=>Date.UTC(2026,0,1)});
+  const req={providerId:'groq',model:'openai/gpt-oss-20b',inputBytes:400,maxCompletionTokens:768};
+  assert.equal((await budget.reserve({...req,priority:'propose'})).allowed,false);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ai_model_daily_budget').get().n,0);
+  assert.equal((await budget.reserve({...req,priority:'critical'})).allowed,true);
+ }finally{sql.close();}
+});

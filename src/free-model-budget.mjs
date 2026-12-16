@@ -142,10 +142,15 @@ export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.
    if(!cap||!Number.isSafeInteger(inputBytes)||inputBytes<1||!Number.isSafeInteger(maxCompletionTokens)||
       maxCompletionTokens<1||maxCompletionTokens>maximumCompletion)return {allowed:false};
    const tokens=estimateTokens(inputBytes,maxCompletionTokens);
-   if(tokens>cap.perRequestTokens||tokens>cap.tokens)return {allowed:false};
+   const ceiling=capacityCeiling(priority,now());
+   const requestCeiling=Math.max(1,Math.floor(cap.requests*ceiling));
+   const tokenCeiling=Math.floor(cap.tokens*ceiling);
+   // The UPSERT's WHERE applies only to updates; reject an oversized first
+   // reservation too, before it can insert a row above the paced ceiling.
+   if(tokens>cap.perRequestTokens||tokens>tokenCeiling)return {allowed:false};
    try{
     const result=await db.prepare("INSERT INTO ai_model_daily_budget(provider,model,day,requests,tokens) VALUES (?,?,CAST(unixepoch()/86400 AS INTEGER),1,?) ON CONFLICT(provider,model,day) DO UPDATE SET requests=requests+1,tokens=tokens+excluded.tokens WHERE requests<? AND tokens+excluded.tokens<=?")
-     .bind(cap.provider,cap.model,tokens,Math.max(1,Math.floor(cap.requests*capacityCeiling(priority,now()))),Math.floor(cap.tokens*capacityCeiling(priority,now()))).run();
+     .bind(cap.provider,cap.model,tokens,requestCeiling,tokenCeiling).run();
     return {allowed:result?.meta?.changes===1,tokens};
    }catch{return {allowed:false};}
   },

@@ -1,0 +1,55 @@
+Add new file .github/workflows/self-wake-deploy.yml with exactly this content.
+Uses existing CLOUDFLARE_API_TOKEN secret and BADP_GITHUB_APP_* secret/variable.
+No other steps, secrets, or triggers change.
+
+name: BADP Self-Wake Deploy
+# Uploads the minimal self-wake Worker (self-wake/worker.mjs) and sets its
+# */10 cron. Separate from the public preview Worker; no public route.
+on:
+  push:
+    branches: [main]
+    paths: ['self-wake/**', '.github/workflows/self-wake-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: badp-self-wake-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Upload self-wake Worker and set cron
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BADP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
+          BADP_GITHUB_APP_CLIENT_ID: ${{ vars.BADP_GITHUB_APP_CLIENT_ID }}
+        run: |
+          set -eu
+          base='https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/workers/scripts/badp-self-wake'
+          metadata="$RUNNER_TEMP/self-wake-metadata.json"
+          jq -n --arg key "$BADP_GITHUB_APP_PRIVATE_KEY" --arg client "$BADP_GITHUB_APP_CLIENT_ID" '{
+            main_module: "worker.mjs",
+            compatibility_date: "2026-12-01",
+            bindings: [
+              {type: "secret_text", name: "BADP_GITHUB_APP_PRIVATE_KEY", text: $key},
+              {type: "plain_text", name: "BADP_GITHUB_APP_CLIENT_ID", text: $client},
+              {type: "plain_text", name: "GITHUB_OWNER", text: "bmkamel"},
+              {type: "plain_text", name: "GITHUB_REPO", text: "bmk-badp"},
+              {type: "plain_text", name: "STALE_MINUTES", text: "30"}
+            ]}' > "$metadata"
+          curl --fail --silent --show-error --max-time 30 -X PUT \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            -F "metadata=@$metadata;type=application/json" \
+            -F "worker.mjs=@self-wake/worker.mjs;type=application/javascript+module" \
+            "$base" | jq -e '.success == true' >/dev/null
+          curl --fail --silent --show-error --max-time 30 -X PUT \
+            -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' \
+            --data '[{"cron":"*/10 * * * *"}]' "$base/schedules" \
+            | jq -e '.success == true' >/dev/null
+          echo 'badp-self-wake deployed with */10 cron'

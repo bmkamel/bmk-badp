@@ -77,12 +77,12 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  const workflow=readFileSync('.github/workflows/free-agent-team.yml','utf8');
  assert.match(workflow,/cron: '17,47 \* \* \* \*'/);
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
- assert.match(workflow,/max-parallel: 12/);
+ assert.match(workflow,/max-parallel: 3\b/);
  assert.doesNotMatch(workflow,/BADP_SHADOW_AUTO_ENABLED/,'bounded research lanes run automatically after qualifying triggers');
  assert.match(workflow,/github.event_name == 'schedule'\)/,'scheduled activation is enabled');
  assert.match(workflow,/vars\.BADP_ENGINEERING_PAUSED != 'true'/,'the owner pause remains an emergency stop');
  assert.match(workflow,/needs.guard.outputs.admit == 'true'/,'workflow completion must match the current main revision');
- assert.match(workflow,/lane: \[ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development\]/);
+ assert.match(workflow,/lane: \$\{\{ fromJSON\(needs\.guard\.outputs\.lanes\) \}\}/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);
  assert.match(lane,/BADP_RESEARCH_LANE: \$\{\{ inputs.lane \}\}/);

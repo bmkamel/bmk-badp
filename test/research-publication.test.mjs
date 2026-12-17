@@ -58,8 +58,13 @@ test('stale base, pause and duplicates are graceful holds',()=>{
  assert.throws(()=>planResearchPublication({...input,paused:true}),/engineering_paused/);
  const branch=researchBranchName(input.evidence.proposalDigest);
  assert.throws(()=>planResearchPublication({...input,existingBranches:[branch]}),/duplicate_candidate_branch/);
- assert.throws(()=>planResearchPublication({...input,openPullRequests:[{title:'BADP research: research-fixture',head:{ref:'other'}}]}),/duplicate_candidate_pull_request/);
+ assert.throws(()=>planResearchPublication({...input,openPullRequests:[{state:'open',user:{login:'bmk-badp-engineering[bot]',type:'Bot'},title:'BADP research: research-fixture',head:{ref:'other'}}]}),/duplicate_candidate_pull_request/);
  assert.throws(()=>planResearchPublication({...input,openPullRequests:[{title:'other',head:{ref:branch}}]}),/duplicate_candidate_pull_request/);
+ // False positives must not hold publication: unrelated open human PR,
+ // human PR sharing the title, and a closed bot PR for the same contract.
+ assert.ok(planResearchPublication({...input,openPullRequests:[{state:'open',user:{login:'bmkamel',type:'User'},title:'Actions free operation guardrails',head:{ref:'codex/actions-free'}}]}));
+ assert.ok(planResearchPublication({...input,openPullRequests:[{state:'open',user:{login:'bmkamel',type:'User'},title:'BADP research: research-fixture',head:{ref:'codex/manual'}}]}));
+ assert.ok(planResearchPublication({...input,openPullRequests:[{state:'closed',user:{login:'bmk-badp-engineering[bot]',type:'Bot'},title:'BADP research: research-fixture',head:{ref:'other'}}]}));
 });
 
 test('provider or reviewer failure never publishes',()=>{

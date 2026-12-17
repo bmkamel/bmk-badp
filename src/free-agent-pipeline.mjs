@@ -218,7 +218,7 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
      if(!route||!secondAllowed.includes(route.id))throw Error('independent_reviewer_mismatch');
      return reply;
     };
-    const second=await ask(secondInfer,'reviewer',{...reviewUser,firstReview:{verdict:r.value.verdict,reasons:r.value.reasons??[]}},validateReview);
+    const second=await ask(secondInfer,'reviewer',{...reviewUser,firstReview:{verdict:r.value.verdict,reasons:r.value.reasons??[]},secondReviewInstruction:'This candidate already passed locked test-first verification (red on base, green on candidate, suite green). Check each first-review reason against the patches and checks: approve unless a reason names a concrete in-scope defect visible in the patches; do not reject for style, speculation, or missing evidence the checks already supply.'},validateReview);
     r={...second,value:{...second.value,reasons:[...(second.value.reasons??[]),...(second.value.verdict==='approve'?['second independent reviewer approved after first reject']:[])]}};
    }catch{/* capacity/outage on second review: keep first reject, retryable */}
   }
@@ -226,6 +226,7 @@ export async function reviewProposal({proposal,evidence,infer,requireIndependent
  // Shadow mode records eligibility only; publication stays with the native queue.
  return Object.freeze({...r.value,provider:r.provider,model:r.model,modelReviewed:true,eligibleForPublication:r.value.verdict==='approve',published:false,...(requireIndependent?{independent:true,route:r.route}:{})});
 }
+
 
 
 

@@ -96,7 +96,7 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
-     OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression') OR COALESCE(ended_at,started_at)>unixepoch()-300))))
+     OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','retryable_review_reject') OR COALESCE(ended_at,started_at)>unixepoch()-300))))
    ${conflictClause}${runningClause}
    RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
   if(result.results.length!==1)return null;
@@ -147,7 +147,7 @@ export async function claimResearchShadow(statement,input){
  // output or secrets; a transient capacity failure may retry after 15 minutes.
 export async function finishResearchShadow(statement,{base,run,gap,outcome}){
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^\d+$/.test(run??'')||!planForGap(gap)||
-  !['retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
+  !['retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','retryable_review_reject','held','handoff_ready'].includes(outcome))throw Error('invalid_shadow_outcome');
  const state=outcome==='handoff_ready'?'done':'failed';
  const result=await statement(`UPDATE agent_activity SET state=?,summary=?,ended_at=unixepoch()
   WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND run_id=? AND state='running'
@@ -200,7 +200,8 @@ export function createResearchHandoff({base,run,gap,proposal,evidence,review,dig
 const repairMessages=Object.freeze({
  retryable_qa_baseline:'The previous locked acceptance test did not fail on the unmodified base. Write a meaningful independent acceptance test for the unchanged contract.',
  retryable_qa_candidate:'The previous candidate did not pass its independently written acceptance test. Address the full unchanged contract and check the patch against its locked test.',
- retryable_qa_regression:'The previous candidate passed the acceptance test but failed the repository suite. Preserve existing behavior and compatibility.'
+ retryable_qa_regression:'The previous candidate passed the acceptance test but failed the repository suite. Preserve existing behavior and compatibility.',
+ retryable_review_reject:'The previous candidate passed independent verification but the independent reviewer rejected it. Keep the verified behavior, address every acceptance criterion explicitly in the smallest in-scope change, and do not widen scope, weaken accessibility, Arabic RTL or security.'
 });
 export function qaRepairFeedback(outcome){
  return Object.hasOwn(repairMessages,outcome)?repairMessages[outcome]:null;
@@ -218,3 +219,26 @@ export function qaFailureOutcome({proposal,evidence,base,digest}={}){
 }
 
 
+
+
+// Reviewer reasons are untrusted model output: never store or replay them as
+// instructions. Classify into fixed trusted categories for the funnel log and
+// the next repair attempt; only the category names travel.
+const reviewCategories=Object.freeze([
+ ['scope_exceeded',/scope|exceed|unrelated|out of|beyond|extra|unnecessary/iu],
+ ['acceptance_incomplete',/acceptance|incomplete|missing|does not|not (?:implement|address|cover|meet)|objective/iu],
+ ['accessibility_rtl',/accessib|aria|rtl|arabic|contrast|keyboard|focus/iu],
+ ['security',/secur|secret|auth|permission|injection|xss|escape/iu],
+ ['regression_risk',/regress|break|existing|compatib|side effect/iu],
+ ['evidence_weak',/evidence|test|verif|proof|check/iu],
+ ['clarity',/clarity|unclear|label|wording|confus/iu]
+]);
+export function reviewRejectCategories(reasons){
+ const text=(Array.isArray(reasons)?reasons:[]).join(' ').slice(0,1200);
+ const found=reviewCategories.filter(([,re])=>re.test(text)).map(([name])=>name);
+ return Object.freeze(found.length?found:['unspecified']);
+}
+export function reviewOutcome({evidence,review}={}){
+ if(evidence?.accepted!==true)return null;
+ return review?.verdict==='approve'?'handoff_ready':'retryable_review_reject';
+}

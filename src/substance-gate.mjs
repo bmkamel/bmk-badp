@@ -14,12 +14,13 @@ const MARKER=/data-badp-(?:maintenance|gap)\s*=\s*"[^"]*"/g;
 // That collapses marker-only, comment-only and whitespace-only diffs to a
 // no-op; any real code or markup change survives and differs.
 function stripNoise(s){
- return String(s??'')
-  .replace(MARKER,'')
-  .replace(/<!--[\s\S]*?-->/g,'')
-  .replace(/\/\*[\s\S]*?\*\//g,'')
-  .replace(/\/\/[^\n]*/g,'')
-  .replace(/\s+/gu,'');
+ // Remove the marker, then comment delimiter TOKENS as plain substrings (no
+ // HTML/tag-matching regex, which is both fragile and a CodeQL bad-tag-filter
+ // risk), then all whitespace. The identical transform is applied to both
+ // sides of the diff, so systematic token removal never changes the equality.
+ let out=String(s??'').replace(MARKER,'');
+ for(const tok of ['<!--','-->','/*','*/','//'])out=out.split(tok).join('');
+ return out.replace(/\s+/gu,'');
 }
 export function substantiveAdditions(patches){
  return (Array.isArray(patches)?patches:[]).filter(p=>stripNoise(p?.replace)!==stripNoise(p?.find));

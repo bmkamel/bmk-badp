@@ -100,6 +100,7 @@ jobs:
       actions: read
     outputs:
       admit: '${{ steps.guard.outputs.admit }}'
+      lanes: '${{ steps.guard.outputs.lanes }}'
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -126,9 +127,9 @@ jobs:
       actions: write
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 3
       matrix:
-        lane: [ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development]
+        lane: ${{ fromJSON(needs.guard.outputs.lanes) }}
     uses: ./.github/workflows/free-agent-research-lane.yml
     with:
       lane: ${{ matrix.lane }}

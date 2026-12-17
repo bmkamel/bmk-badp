@@ -18,4 +18,13 @@ export function lanePlan(spentRatio=0,nowMs=Date.now()){
  const lanes=Array.from({length:count},(_,i)=>PUBLISH_LANES[(start+i)%PUBLISH_LANES.length]);
  return Object.freeze({lanes,maxParallel:count,propose:gate.propose,criticalOnly:gate.criticalOnly,reason:gate.reason});
 }
+// Lane admission for the budget-spending stages. The workflow still fans out
+// the full fixed matrix (changing it needs owner/browser Workflows access),
+// so the lane entry gates membership here at propose, the first spending stage:
+// only today's planned lanes proceed; the rest stand down before any model call
+// or D1 read. A missing lane (non-lane invocations) is always admitted.
+export function laneAdmitted(lane,spentRatio=0,nowMs=Date.now()){
+ if(!lane)return true;
+ return lanePlan(spentRatio,nowMs).lanes.includes(lane);
+}
 export {adaptiveLaneCount,MAX_PUBLISH_LANES};

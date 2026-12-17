@@ -99,7 +99,9 @@ jobs:
       contents: read
       actions: read
       outputs:
-        admit: ${{ steps.guard.outputs.admit }}
+      admit: '${{ steps.guard.outputs.admit }}'
+      env:
+          GH_TOKEN: ${{ github.token }}
       steps:
           - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
             with:
@@ -108,9 +110,7 @@ jobs:
               with:
                 node-version: '22'
       - id: guard
-        env:
-                    GH_TOKEN: ${{ github.token }}              
-              run: node scripts/team-run-guard.mjs
+          run: node scripts/team-run-guard.mjs
   research-lanes:
       needs: guard
         # Only trusted, successful research from the current main may start a chained run.

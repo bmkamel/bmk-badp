@@ -79,9 +79,9 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  const lane=readFileSync('.github/workflows/free-agent-research-lane.yml','utf8');
  assert.match(workflow,/max-parallel: 12/);
  assert.doesNotMatch(workflow,/BADP_SHADOW_AUTO_ENABLED/,'bounded research lanes run automatically after qualifying triggers');
- assert.match(workflow,/github.event_name == 'schedule' \|\|/,'scheduled activation is enabled');
+ assert.match(workflow,/github.event_name == 'schedule'\)/,'scheduled activation is enabled');
  assert.match(workflow,/vars\.BADP_ENGINEERING_PAUSED != 'true'/,'the owner pause remains an emergency stop');
- assert.match(workflow,/github.event.workflow_run.head_sha == github.sha/,'workflow completion must match the current main revision');
+ assert.match(workflow,/needs.guard.outputs.admit == 'true'/,'workflow completion must match the current main revision');
  assert.match(workflow,/lane: \[ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development\]/);
  assert.match(workflow,/uses: \.\/\.github\/workflows\/free-agent-research-lane.yml/);
  assert.match(lane,/BADP_RESEARCH_SHADOW: 'true'/);
@@ -100,21 +100,21 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  assert.doesNotMatch(publish,/GROQ_API_KEY|CEREBRAS_API_KEY|SAMBANOVA_API_KEY|OPENROUTER_API_KEY|CLOUDFLARE_WORKERS_AI_TOKEN/);
  assert.doesNotMatch(lane.slice(0,lane.indexOf('\n  publish:')),/contents: write|pull-requests: write|actions: write/);
  assert.match(lane,/unshare --net/);
- assert.match(workflow,/workflows: \['BADP Director Assignments'\]/);
- assert.match(workflow,/github.event.workflow_run.conclusion == 'success'/);
- assert.match(workflow,/github.event.workflow_run.path == '.github\/workflows\/director-assignments.yml'/);
- assert.match(workflow,/github.event.workflow_run.head_repository.full_name == github.repository/);
- assert.match(workflow,/github.event.workflow_run.head_branch == 'main'/);
- assert.match(workflow,/github.event.workflow_run.head_sha == github.sha/);
+ assert.doesNotMatch(workflow,/workflow_run/,'no workflow_run trigger remains');
+ assert.match(workflow,/group: badp-free-agent-team$/m,'one global concurrency group');
+ assert.match(workflow,/guard:/,'admission guard job exists');
+ assert.match(workflow,/needs: guard/,'research lanes need the guard');
+ assert.match(workflow,/run: node scripts\/team-run-guard\.mjs/);
+ assert.match(workflow,/admit: \$\{\{ steps\.guard\.outputs\.admit \}\}/);
  assert.match(workflow,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
  assert.match(workflow,/permissions:\n  contents: read/);
- const lanesJob=workflow.slice(workflow.indexOf('\n  research-lanes:'),workflow.indexOf('\n  propose:'));
- assert.match(lanesJob,/permissions:\n      contents: write\n      pull-requests: write\n      actions: write/,'caller grants the publish job permissions');
+ const lanesJob=workflow.slice(workflow.indexOf('research-lanes:'),workflow.indexOf('propose:',workflow.indexOf('research-lanes:')));
+ assert.match(lanesJob,/permissions:\s+contents: write\s+pull-requests: write\s+actions: write/,'caller grants the publish job permissions');
  assert.doesNotMatch(workflow.replace(lanesJob,''),/contents: write|pull-requests: write|actions: write/,'no other job can write');
  assert.match(workflow,/unshare --net/);
 });
 
-test('handoff requires exact revision, reviewed contract, unchanged locked test and all independent checks',()=>{
+test('handoff requires exact revision, reviewed contract, un changed locked test and all independent checks',()=>{
  const plan=researchShadowPlans({base,findings,availablePaths})[0].plan;
  const content='locked fixture';
  const proposal={mode:'shadow',base,published:false,contract:plan,

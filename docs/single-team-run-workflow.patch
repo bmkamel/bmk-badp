@@ -1,0 +1,84 @@
+Apply via GitHub web editor / BADP App (Muse GitHub App lacks Workflows
+permission). File: .github/workflows/free-agent-team.yml
+Three changes, nothing else:
+
+1) Remove the duplicate workflow_run trigger. The director already
+   dispatches the team explicitly (dispatch-team job, with active/cooldown
+   guards); workflow_run fired a second team run for the same cycle.
+   Schedule (17,47) and self-wake remain as backstops.
+
+--- a/.github/workflows/free-agent-team.yml
++++ b/.github/workflows/free-agent-team.yml
+@@
+ on:
+   schedule:
+     # Bounded shadow preparation; no publication or deployment permissions.
+     - cron: '17,47 * * * *'
+-  workflow_run:
+-    workflows: ['BADP Director Assignments']
+-    types: [completed]
+-    branches: [main]
+   workflow_dispatch:
+
+   Also delete the workflow_run arm of the research-lanes `if:` condition,
+   leaving:
+     ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+      github.event_name == 'schedule')
+
+2) Global concurrency group (was keyed by github.event_name, so a
+   workflow_dispatch run and a workflow_run/schedule run ran in parallel
+   and both burned free capacity before review: team #114/#115,
+   free_capacity_exhausted, publish 0).
+
+@@
+ concurrency:
+-  group: badp-free-agent-team-${{ github.event_name }}
++  group: badp-free-agent-team
+   cancel-in-progress: false
+
+3) Admission guard job before the lanes (code-side backstop if triggers
+   ever overlap again; earliest active run wins, duplicates stand down
+   before spending model capacity). Add as first job under `jobs:`:
+
++  guard:
++    if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true'
++    runs-on: ubuntu-latest
++    timeout-minutes: 3
++    permissions:
++      contents: read
++      actions: read
++    outputs:
++      admit: ${{ steps.guard.outputs.admit }}
++    steps:
++      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
++        with:
++          node-version: '22'
++      - id: guard
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: node scripts/team-run-guard.mjs
+
+   And gate research-lanes on it:
+@@
+   research-lanes:
++    needs: guard
+     if: >-
+       github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
+       vars.BADP_ENGINEERING_PAUSED != 'true' &&
++      needs.guard.outputs.admit == 'true' &&
+       ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+-       (github.event_name == 'schedule' ||
+-       (github.event_name == 'workflow_run' &&
+-        github.event.workflow_run.conclusion == 'success' &&
+-        github.event.workflow_run.path == '.github/workflows/director-assignments.yml' &&
+-        github.event.workflow_run.head_repository.full_name == github.repository &&
+-        github.event.workflow_run.head_branch == 'main' &&
+-        github.event.workflow_run.head_sha == github.sha)))
++       github.event_name == 'schedule')
+
+Verify after applying: one director cycle produces exactly one team run;
+a manually dispatched second team run while one is active either queues
+(concurrency) or stands down at guard with admit=false and no lane jobs.

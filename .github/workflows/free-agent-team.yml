@@ -7,10 +7,6 @@ on:
   schedule:
     # Bounded shadow preparation; no publication or deployment permissions.
     - cron: '17,47 * * * *'
-  workflow_run:
-    workflows: ['BADP Director Assignments']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       task:
@@ -28,7 +24,7 @@ on:
         type: boolean
         default: true
 concurrency:
-  group: badp-free-agent-team-${{ github.event_name }}
+  group: badp-free-agent-team
   cancel-in-progress: false
 permissions:
   contents: read
@@ -95,20 +91,36 @@ jobs:
           name: role-qualification-wave-${{ inputs.wave }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/role-qualification.json
           retention-days: 30
-  research-lanes:
+    guard:
+      if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true'
+      runs-on: ubuntu-latest
+      timeout-minutes: 3
+      permissions:
+        contents: read
+        actions: read
+      outputs:
+        admit: ${{ steps.guard.outputs.admit }}
+      steps:
+        - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+          with:
+            persist-credentials: false
+        - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+          with:
+            node-version: '22'
+        - id: guard
+          env:
+            GH_TOKEN: ${{ github.token }}
+          run: node scripts/team-run-guard.mjs
+        research-lanes:
+          needs: guard
     # Only trusted, successful research from the current main may start a chained run.
     if: >-
       github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
       vars.BADP_ENGINEERING_PAUSED != 'true' &&
+          needs.guard.outputs.admit == 'true' &&
       ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
-       (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.path == '.github/workflows/director-assignments.yml' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_sha == github.sha)))
-    permissions:
+       github.event_name == 'schedule')
+       permissions:
       contents: write
       pull-requests: write
       actions: write

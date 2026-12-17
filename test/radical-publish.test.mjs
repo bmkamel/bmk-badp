@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {capacityCeiling,adaptiveLaneCount,productionGate,MAX_PUBLISH_LANES} from '../src/free-model-budget.mjs';
 import {orderForReview} from '../src/free-route-rotation.mjs';
-import {lanePlan,PUBLISH_LANES} from '../src/radical-publish.mjs';
+import {lanePlan,PUBLISH_LANES,laneAdmitted} from '../src/radical-publish.mjs';
 test('lanes fit free capacity: max 3, shrinking to 1',()=>{
  assert.equal(MAX_PUBLISH_LANES,3);
  assert.equal(adaptiveLaneCount(0),3);
@@ -24,6 +24,19 @@ test('review uses keyless/local first, even if cloud exhausted',async()=>{
  const mock=async r=>{if(!r.keyless&&r.provider!=='local')throw Error('free_capacity_exhausted');return{verdict:'approve',route:r.id}};
  let out;for(const r of ordered){try{out=await mock(r);break}catch{}}
  assert.equal(out.route,'ovh');});
+test('lane admission: only planned lanes spend budget, rest stand down',()=>{
+ const day=Date.UTC(2026,11,17);
+ const planned=lanePlan(0,day).lanes;
+ assert.equal(planned.length,3);
+ // Every planned lane is admitted; every other lane stands down.
+ for(const l of PUBLISH_LANES)assert.equal(laneAdmitted(l,0,day),planned.includes(l));
+ // Exactly MAX_PUBLISH_LANES of the 12 lanes are admitted on a given day.
+ assert.equal(PUBLISH_LANES.filter(l=>laneAdmitted(l,0,day)).length,3);
+ // As the day is spent, admission shrinks with the plan.
+ assert.equal(PUBLISH_LANES.filter(l=>laneAdmitted(l,0.9,day)).length,1);
+ // Non-lane invocations (no BADP_RESEARCH_LANE) are never gated.
+ assert.equal(laneAdmitted(undefined,0,day),true);
+ assert.equal(laneAdmitted('',0,day),true);});
 test('lane window rotates by day, never exceeds budget lanes',()=>{
  const a=lanePlan(0,Date.UTC(2026,11,17)).lanes,b=lanePlan(0,Date.UTC(2026,11,18)).lanes;
  assert.notDeepEqual(a,b);assert.equal(new Set([...a,...b]).size,6);});

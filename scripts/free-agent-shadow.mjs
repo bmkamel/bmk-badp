@@ -8,6 +8,7 @@ import {discoverRepository} from '../src/repository-discovery.mjs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {isImplementationPath} from '../src/test-first-verifier.mjs';
 import {freeTierFraction} from '../src/free-model-budget.mjs';
+import {lanePlan,laneAdmitted} from '../src/radical-publish.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
@@ -75,6 +76,17 @@ async function d1Infer(){
 }
 
 if(mode==='propose'){
+ // RADICAL capacity fit (team #177 publish 0): the workflow still fans out all
+ // 12 lanes, so collectively they drain the daily free caps before review — the
+ // last stage — even with the per-admission reserve (free_capacity_exhausted,
+ // publish 0). Only today's planned lanes (MAX_PUBLISH_LANES, day-rotated) spend
+ // budget; the rest stand down here, at the first spending stage, before any
+ // model call or D1 read. Every later job gates on propose ready=true, so this
+ // stops the whole chain cheaply. spentRatio=0 keeps the gate free of a D1 read;
+ // in-lane admission still shrinks spend as the day is used.
+ if(!laneAdmitted(process.env.BADP_RESEARCH_LANE,0)){
+  save({status:'stopped',reason:'not_in_lane_plan',detail:lanePlan(0).lanes.join(','),usage:[]});
+ }else{
  const paths=git(['ls-tree','-r','--name-only','-z',base]).split('\0').filter(Boolean);
  const read=path=>git(['show',base+':'+path]);
  const editableFiles=paths.filter(isImplementationPath).filter(p=>Buffer.byteLength(read(p))<=60000);
@@ -137,6 +149,7 @@ if(mode==='propose'){
  }catch(error){
   if(claim)await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:claim.gap,outcome:shadowFailureOutcome(error.message)});
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
+ }
  }
 }else if(mode==='preflight'){
  assert.ok(!process.env.CF_TOKEN&&!process.env.GH_TOKEN&&!process.env.GROQ_API_KEY&&!process.env.CEREBRAS_API_KEY&&!process.env.SAMBANOVA_API_KEY&&!process.env.ZAI_API_KEY&&!process.env.LLM7_API_KEY&&!process.env.DEEPINFRA_API_KEY&&!process.env.COHERE_API_KEY&&!process.env.NVIDIA_API_KEY&&!process.env.GEMINI_API_KEY&&!process.env.OPENROUTER_API_KEY&&!process.env.CLOUDFLARE_WORKERS_AI_TOKEN,'preflight must have no credentials');

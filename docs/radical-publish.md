@@ -33,3 +33,23 @@ In `.github/workflows/free-agent-team.yml` research-lanes:
   fixed `[ui, roster, roles]` rotating weekly.
 Guard job: add output `lanes` from `lanePlan(spentRatio)`; spentRatio from
 D1 budget read (fail-open 0 → 3 lanes).
+
+## Update 2026-12-17 (code-level lane admission, no workflow edit)
+PR #461 merged the code above at 21:05 Dubai but left
+`free-agent-team.yml` at `max-parallel: 12` with the fixed 12-lane matrix,
+so `MAX_PUBLISH_LANES=3` stayed inert: the next run still fans out 12
+lanes and starves review. The workflow patch needs owner/browser Workflows
+access (BADP/Muse apps lack it), so it cannot self-apply and publication
+stayed 0.
+
+Radical, self-applicable fix (this branch, code only — no workflow file
+touched, so no workflow-change gate): `laneAdmitted()` in
+`src/radical-publish.mjs`, called at the top of `propose` in
+`scripts/free-agent-shadow.mjs`. Only today's day-rotated planned lanes
+(`lanePlan(0).lanes`, MAX_PUBLISH_LANES) proceed; the other 9 lanes stand
+down with `status=stopped reason=not_in_lane_plan` before any model call
+or D1 read. Every later job gates on propose `ready=true`, so the chain
+stops cheaply (unlimited public-repo Actions minutes absorb the stood-down
+jobs). Review now runs with full budget end-to-end. Governance unchanged.
+The `max-parallel: 12 → 3` matrix patch remains a valid later optimization
+(fewer spawned jobs) but is no longer required for publication to fit.

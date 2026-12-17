@@ -103,10 +103,10 @@ jobs:
           steps:
             - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
                 with:
-                persist-credentials: false
+                  persist-credentials: false
             - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
                   with:
-                  node-version: '22'
+                    node-version: '22'
             - id: guard
                 env:
               GH_TOKEN: ${{ github.token }}
@@ -115,11 +115,11 @@ jobs:
       needs: guard
         # Only trusted, successful research from the current main may start a chained run.
         if: >-
-        github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
-        vars.BADP_ENGINEERING_PAUSED != 'true' &&
-        needs.guard.outputs.admit == 'true' &&
-        ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
-        github.event_name == 'schedule')
+          github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
+          vars.BADP_ENGINEERING_PAUSED != 'true' &&
+          needs.guard.outputs.admit == 'true' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+          github.event_name == 'schedule')
        permissions:
           contents: write
           pull-requests: write

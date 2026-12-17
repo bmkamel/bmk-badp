@@ -1,0 +1,7 @@
+Add to each PR/push workflow:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+Add paths-ignore: ['**.md','docs/**'] where safe (not CI policy).
+Set artifact retention-days: 7. Keep runs-on: ubuntu-latest, timeout-minutes <=15.
+Private repos: same concurrency + paths filters, required checks only.

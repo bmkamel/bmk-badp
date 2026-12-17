@@ -9,6 +9,7 @@ import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-disco
 import {isImplementationPath} from '../src/test-first-verifier.mjs';
 import {freeTierFraction} from '../src/free-model-budget.mjs';
 import {lanePlan,laneAdmitted} from '../src/radical-publish.mjs';
+import {isSubstantiveCandidate,INSUBSTANTIAL_REASON} from '../src/substance-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
 import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
@@ -260,7 +261,14 @@ if(mode==='propose'){
     if(!qualifiedRoles.includes(request.agent.role)||!active.results.some(r=>r.role_id===request.agent.role))throw Error('role_withdrawn');
     return reviewInfer(request);
    }:reviewInfer;
-   const review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview,requireIndependent:Boolean(proposed.researchGap)});
+   let review=await reviewProposal({proposal:proposed.proposal,evidence:verified.evidence,infer:guardedReview,requireIndependent:Boolean(proposed.researchGap)});
+   // Substance gate: a candidate may pass the locked test by carrying only the
+   // base-absent marker. That is a no-op; never publish it. An approved but
+   // insubstantial candidate becomes an ordinary reject so the existing retry
+   // path carries real-implementation feedback to the next attempt. No gate is
+   // weakened — this only refuses no-ops.
+   if(review.verdict==='approve'&&!isSubstantiveCandidate(proposed.proposal.patches))
+    review={...review,verdict:'reject',reasons:[...(review.reasons??[]),INSUBSTANTIAL_REASON]};
    await activity.note({role:'company-director',phase:'review',state:'done',task:contract.title??contract.id,summary:(review.verdict==='approve'?'Approved in shadow: ':'Held: ')+(review.reasons??[]).join('; ')});
    const handoff=proposed.researchGap?createResearchHandoff({base,run:process.env.GITHUB_RUN_ID,gap:proposed.researchGap,proposal:proposed.proposal,evidence:verified.evidence,review,digest:sha256}):null;
    if(proposed.researchGap){

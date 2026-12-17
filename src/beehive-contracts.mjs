@@ -119,13 +119,14 @@ export function maintenanceContractForLane(lane,theme,round=1){
  const contract=validateTestFirstContract({
   id:'research-'+gap,
   title:'Maintenance: '+theme.replaceAll('-',' ')+' in '+lane,
-  objective:'Make one small, read-only, observable improvement in '+allowedPaths[0]+
+  objective:'Make one small, read-only but genuinely functional improvement in '+allowedPaths[0]+
    ' providing '+maintenanceThemes[theme]+
-   '. No new authority, mutation, network call or permission is added.',
+   '. Implement the behaviour itself in real code or markup, not a comment or a bare marker. No new authority, mutation, network call or permission is added.',
   allowedPaths,
   acceptance:[
    'The rendered output in '+allowedPaths[0]+' carries the exact marker data-badp-maintenance="'+theme+'", which is absent before this change, so a locked test can fail on the base by asserting that marker.',
-   'The '+theme.replaceAll('-',' ')+' improvement is observable in '+allowedPaths[0]+' without changing existing behaviour for current data.',
+   'The improvement is implemented as real functional code or markup in '+allowedPaths[0]+', observable in the rendered output — not a comment or the data-badp-maintenance marker alone, which is rejected as insubstantial.',
+   'The improvement does not change existing behaviour for current valid data.',
    'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
    'Arabic and English labels are present for any new user-visible text.',
   ],

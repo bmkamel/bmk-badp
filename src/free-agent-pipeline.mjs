@@ -1,3 +1,4 @@
+import {assessCandidateValue} from './value-gate.mjs';
 import {exactIndentationRepair} from './upstream-edit-refinement.mjs';
 import {skillFor} from '../preview/team-skills.mjs';
 import {buildSkillPromptSection} from './role-skills.mjs';
@@ -163,7 +164,11 @@ export function verifyProposal({proposal,repoDir,base,runTests}={}){
  if(proposal?.mode!=='shadow'||proposal.base!==base||sha256(proposal.test?.content??'')!==proposal.test?.digest)throw Error('proposal_provenance_mismatch');
  const {searchTerms,testPath,...contract}=proposal.contract;
  const result=verifyTestFirstCandidate({repoDir,contract,test:{path:proposal.test.path,content:proposal.test.content},patches:proposal.patches,runTests});
- const {candidate,...evidence}=result;
+ const {candidate,...rawEvidence}=result;
+ // Real-task-value gate at verify: no-op/trivial/source-string candidates
+ // never reach review, so review capacity is spent only on real work.
+ const valueGate=assessCandidateValue({patches:proposal.patches,testContent:proposal.test.content,contract});
+ const evidence=valueGate.ok?rawEvidence:{...rawEvidence,accepted:false,valueGate};
  return Object.freeze({...evidence,base,proposalDigest:sha256(JSON.stringify(proposal))});
 }
 

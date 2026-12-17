@@ -59,7 +59,7 @@ export function generatedContractForGap(gap,{availablePaths}={}){
    'The rendered output in '+allowedPaths[0]+' carries the exact marker data-badp-gap="'+name+'", which is absent before this change, so a locked test can fail on the base by asserting that marker.',
    'The improvement is observable in '+allowedPaths[0]+' without changing existing behaviour for current data.',
    'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
-   'Arabic and English labels are present for any new user-visible text.',
+   'Arabic and English labels are present for any new user-visible text, and the locked test is a behaviour test importing and calling/rendering the code, never asserting source strings or the marker alone.',
   ],
   risk:'low',
  });
@@ -93,22 +93,15 @@ export function generateBeehiveContracts({proposals,availablePaths,limit=12}={})
 // No-idle maintenance supply: when no research gap is eligible, a lane still
 // has bounded, meaningful work on its own file. Themes are a fixed trusted
 // catalog (never research/model text); each lane+theme is claimable once per
-// round, so dedup is structural and the backlog is 12 lanes x 12 themes
+// round, so dedup is structural and the backlog is 12 lanes x 5 substantive themes (trivial cosmetic themes banned 2026-12-17: aria-live/touch/contrast/print/motion/focus/responsive produced only rejected no-ops)
 // before a new round opens. Same low-risk, test-first, read-only bounds as
 // generated research contracts.
 export const maintenanceThemes=Object.freeze({
  'empty-state':'an explicit empty/unverified state when its data is missing',
  'error-state':'an explicit, recoverable error state instead of a silent blank',
  'loading-state':'an explicit loading state that never claims completion early',
- 'keyboard-focus':'visible keyboard focus and a logical tab order for its controls',
- 'reduced-motion':'respect for prefers-reduced-motion in any animation it renders',
  'bilingual-labels':'complete Arabic and English labels for its user-visible text',
  'status-evidence':'a clear distinction between recorded evidence and unverified claims',
- 'responsive-layout':'a usable narrow-screen layout without horizontal overflow',
- 'aria-live':'aria-live announcements for status changes it renders',
- 'touch-target':'touch targets of at least 44px for its interactive controls',
- 'contrast':'text contrast that stays readable in light and dark themes',
- 'print-layout':'a print layout that keeps its evidence readable on paper',
 });
 export function maintenanceContractForLane(lane,theme,round=1){
  if(!Object.hasOwn(beehiveLanes,lane)||!Object.hasOwn(maintenanceThemes,theme)||
@@ -128,7 +121,7 @@ export function maintenanceContractForLane(lane,theme,round=1){
    'The improvement is implemented as real functional code or markup in '+allowedPaths[0]+', observable in the rendered output — not a comment or the data-badp-maintenance marker alone, which is rejected as insubstantial.',
    'The improvement does not change existing behaviour for current valid data.',
    'Missing or unknown evidence is shown explicitly as unverified, never as passed or complete.',
-   'Arabic and English labels are present for any new user-visible text.',
+   'Arabic and English labels are present for any new user-visible text, and the locked test is a behaviour test importing and calling/rendering the code, never asserting source strings or the marker alone.',
   ],
   risk:'low',
  });

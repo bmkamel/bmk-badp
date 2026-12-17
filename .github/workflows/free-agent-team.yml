@@ -108,9 +108,9 @@ jobs:
                   with:
                     node-version: '22'
             - id: guard
-          env:
-              GH_TOKEN: ${{ github.token }}
-            run: node scripts/team-run-guard.mjs
+            env:
+                GH_TOKEN: ${{ github.token }}
+              run: node scripts/team-run-guard.mjs
     research-lanes:
       needs: guard
         # Only trusted, successful research from the current main may start a chained run.

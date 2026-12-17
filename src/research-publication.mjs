@@ -80,8 +80,15 @@ export function planResearchPublication({base,currentMain,paused,proposal,eviden
  // Dedup: the same candidate, or the same contract already in flight, is
  // never published twice.
  if(existingBranches.includes(branch))throw Error('duplicate_candidate_branch');
- const duplicate=(openPullRequests??[]).some(pr=>pr?.head?.ref===branch||
-  (typeof pr?.title==='string'&&pr.title==='BADP research: '+contract.id));
+ // Only a genuinely open bot PR for this contract is a duplicate. A human
+ // PR that merely shares the title, a closed PR, or an unrelated open PR
+ // (the team-113 false positive: every lane held by one unrelated PR) must
+ // never block publication. Branch identity is deterministic, so an exact
+ // branch match blocks regardless of author.
+ const isBot=pr=>pr?.user?.type==='Bot'||/\[bot\]$/.test(pr?.user?.login??'');
+ const duplicate=(openPullRequests??[]).some(pr=>(pr?.state??'open')==='open'&&
+  (pr?.head?.ref===branch||
+   (isBot(pr)&&typeof pr?.title==='string'&&pr.title==='BADP research: '+contract.id)));
  if(duplicate)throw Error('duplicate_candidate_pull_request');
  const files={...candidate,[locked.path]:locked.content};
  return Object.freeze({base,branch,contract,files:Object.freeze(files),proposalDigest,

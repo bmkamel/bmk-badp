@@ -25,10 +25,11 @@ test('reconcile refunds overestimate to the daily counter',async()=>{
  assert.equal(noUsage.settled,false);
 });
 test('adaptive lanes shrink as capacity is spent',()=>{
- assert.equal(adaptiveLaneCount(0.2),12);
- assert.equal(adaptiveLaneCount(0.6),8);
- assert.equal(adaptiveLaneCount(0.8),4);
- assert.equal(adaptiveLaneCount(0.95),2);
+ assert.equal(adaptiveLaneCount(0.2),3);
+ assert.equal(adaptiveLaneCount(0.6),2);
+ assert.equal(adaptiveLaneCount(0.8),1);
+ assert.equal(adaptiveLaneCount(0.95),1);
+ assert.equal(adaptiveLaneCount(0.2,12),3);
 });
 test('critical ordering rescues keyless and local routes',()=>{
  const routes=[{id:'a'},{id:'b'},{id:'c'},{id:'d'},{id:'ovh',keyless:true},{id:'e'},{id:'local',provider:'local'}];

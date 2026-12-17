@@ -84,6 +84,15 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
 // cloud routes: keyless routes and the local model move up right after the
 // first few cloud routes, so a verified candidate can still be reviewed and
 // published tonight without any paid route.
+// RADICAL: review goes keyless/local FIRST, not after three cloud routes.
+// Keyless (OVH/LLM7/Pollinations) and the local model have no shared daily
+// budget with implement, so review can always run even when every keyed
+// route is exhausted -- the exact #177 failure. Independence is unchanged:
+// allowedRouteIds filtering happens before ordering.
+export function orderForReview(routes){
+ const rescue=routes.filter(r=>r.keyless||r.provider==='local');
+ return [...rescue,...routes.filter(r=>!rescue.includes(r))];
+}
 export function orderForCritical(routes){
  const head=routes.slice(0,3);
  const rest=routes.slice(3);
@@ -123,7 +132,7 @@ export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort
   // That is temporary capacity exhaustion, not missing configuration.
   const configured=routes.some(route=>!!build({...route}));
   const ranked=feedback?await feedback.order(routes,agent.id,admission.caps):routes;
-  const ordered=priority==='critical'?orderForCritical(ranked):ranked;
+  const ordered=priority==='review'?orderForReview(ranked):(priority==='critical'||priority==='implement')?orderForCritical(ranked):ranked;
   for(const route of ordered){
    if(!routes.some(r=>r.id===route.id))continue;
    if((blockedUntil.get(route.id)??0)>now())continue;

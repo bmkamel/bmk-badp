@@ -112,40 +112,40 @@ jobs:
       - id: guard
         run: node scripts/team-run-guard.mjs
   research-lanes:
-      needs: guard
-        # Only trusted, successful research from the current main may start a chained run.
-        if: >-
-          github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
-          vars.BADP_ENGINEERING_PAUSED != 'true' &&
-          needs.guard.outputs.admit == 'true' &&
-          ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
-          github.event_name == 'schedule')
-       permissions:
-          contents: write
-          pull-requests: write
-          actions: write
-        strategy:
-          fail-fast: false
-          max-parallel: 12
-            matrix:
-              lane: [ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development]
-          uses: ./.github/workflows/free-agent-research-lane.yml
-          with:
-            lane: ${{ matrix.lane }}
-          secrets:
-            BADP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
-            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-            GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-            CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-            SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
-            ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-            LLM7_API_KEY: ${{ secrets.LLM7_API_KEY }}
-            DEEPINFRA_API_KEY: ${{ secrets.DEEPINFRA_API_KEY }}
-            COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
-            NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-            GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-            CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
-            OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    needs: guard
+    # Only trusted, successful research from the current main may start a chained run.
+    if: >-
+      github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' &&
+      vars.BADP_ENGINEERING_PAUSED != 'true' &&
+      needs.guard.outputs.admit == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.task == 'research-task') ||
+      github.event_name == 'schedule')
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        lane: [ui, office, release, chat, office-page, office-chat, engineering, roster, skills, roles, chat-result, development]
+    uses: ./.github/workflows/free-agent-research-lane.yml
+    with:
+      lane: ${{ matrix.lane }}
+    secrets:
+      BADP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.BADP_GITHUB_APP_PRIVATE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      LLM7_API_KEY: ${{ secrets.LLM7_API_KEY }}
+      DEEPINFRA_API_KEY: ${{ secrets.DEEPINFRA_API_KEY }}
+      COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_AI_TOKEN }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
   propose:
     if: github.repository == 'bmkamel/bmk-badp' && github.ref == 'refs/heads/main' && vars.BADP_ENGINEERING_PAUSED != 'true' && github.event_name == 'workflow_dispatch' && inputs.task == 'shadow-task'
     runs-on: ubuntu-latest

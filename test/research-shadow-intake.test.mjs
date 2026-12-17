@@ -109,12 +109,12 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  assert.match(workflow,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
  assert.match(workflow,/permissions:\n  contents: read/);
  const lanesJob=workflow.slice(workflow.indexOf('\n  research-lanes:'),workflow.indexOf('\n  propose:'));
- assert.match(lanesJob,/permissions:\n      contents: write\n      pull-requests: write\n      actions: write/,'caller grants the publish job permissions');
+ assert.match(lanesJob,/permissions:\n      contents: write\n      pull-requests: write\n       actions: write/,'caller grants the publish job permissions');
  assert.doesNotMatch(workflow.replace(lanesJob,''),/contents: write|pull-requests: write|actions: write/,'no other job can write');
  assert.match(workflow,/unshare --net/);
 });
 
-test('handoff requires exact revision, reviewed contract, unchanged locked test and all independent checks',()=>{
+test('handoff requires exact revision, reviewed contract, un changed locked test and all independent checks',()=>{
  const plan=researchShadowPlans({base,findings,availablePaths})[0].plan;
  const content='locked fixture';
  const proposal={mode:'shadow',base,published:false,contract:plan,

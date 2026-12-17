@@ -105,7 +105,7 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  assert.match(workflow,/guard:/,'admission guard job exists');
  assert.match(workflow,/needs: guard/,'research lanes need the guard');
  assert.match(workflow,/run: node scripts\/team-run-guard\.mjs/);
- assert.match(workflow,/admit: \$\{\{ steps\.guard\.outputs\.admit \}\}/);
+ assert.match(workflow,/admit: '?\$\{\{ steps\.guard\.outputs\.admit \}\}'?/);
  assert.match(workflow,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
  assert.match(workflow,/permissions:\n  contents: read/);
  const lanesJob=workflow.slice(workflow.indexOf('research-lanes:'),workflow.indexOf('propose:',workflow.indexOf('research-lanes:')));

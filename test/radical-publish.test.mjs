@@ -1,0 +1,29 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {capacityCeiling,adaptiveLaneCount,productionGate,MAX_PUBLISH_LANES} from '../src/free-model-budget.mjs';
+import {orderForReview} from '../src/free-route-rotation.mjs';
+import {lanePlan,PUBLISH_LANES} from '../src/radical-publish.mjs';
+test('lanes fit free capacity: max 3, shrinking to 1',()=>{
+ assert.equal(MAX_PUBLISH_LANES,3);
+ assert.equal(adaptiveLaneCount(0),3);
+ assert.equal(adaptiveLaneCount(0.6),2);
+ assert.equal(adaptiveLaneCount(0.9),1);
+ assert.equal(lanePlan(0).lanes.length,3);
+ assert.equal(lanePlan(0.9).lanes.length,1);
+ assert.ok(lanePlan(0).lanes.every(l=>PUBLISH_LANES.includes(l)));
+ assert.equal(productionGate(0.7).propose,false);});
+test('review reserve first: implement cannot burn last 35%',()=>{
+ const dawn=Date.UTC(2026,11,17,0),night=Date.UTC(2026,11,17,23);
+ assert.equal(capacityCeiling('review',dawn),1);
+ assert.equal(capacityCeiling('implement',dawn),0.65);
+ assert.equal(capacityCeiling('implement',night),0.65);
+ assert.ok(capacityCeiling('propose',night)<=0.3);});
+test('review uses keyless/local first, even if cloud exhausted',async()=>{
+ const routes=[{id:'groq'},{id:'cerebras'},{id:'ovh',keyless:true},{id:'llm7',keyless:true},{id:'local',provider:'local'}];
+ const ordered=orderForReview(routes);
+ assert.deepEqual(ordered.slice(0,3).map(r=>r.id),['ovh','llm7','local']);
+ const mock=async r=>{if(!r.keyless&&r.provider!=='local')throw Error('free_capacity_exhausted');return{verdict:'approve',route:r.id}};
+ let out;for(const r of ordered){try{out=await mock(r);break}catch{}}
+ assert.equal(out.route,'ovh');});
+test('lane window rotates by day, never exceeds budget lanes',()=>{
+ const a=lanePlan(0,Date.UTC(2026,11,17)).lanes,b=lanePlan(0,Date.UTC(2026,11,18)).lanes;
+ assert.notDeepEqual(a,b);assert.equal(new Set([...a,...b]).size,6);});

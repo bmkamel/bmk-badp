@@ -47,7 +47,7 @@ export async function askAgent(infer,agent,user,validate){
  let messages=message(agent,user);
  let lastError;
  for(let attempt=0;attempt<2;attempt++){
-  const reply=await infer({agent,messages,schema:agent.schema,priority:['reviewer','implementer','frontend-engineer','backend-engineer','maintenance-engineer'].includes(agent.role)?'critical':['planner','researcher','public-researcher','product-owner'].includes(agent.role)?'propose':'standard'});
+  const reply=await infer({agent,messages,schema:agent.schema,priority:agent.role==='reviewer'?'review':['implementer','frontend-engineer','backend-engineer','maintenance-engineer'].includes(agent.role)?'implement':['planner','researcher','public-researcher','product-owner'].includes(agent.role)?'propose':'standard'});
   if(!reply||typeof reply.content!=='string')throw Error('agent_no_output');
   let value;
   try{value=validate(parseAgentJSON(reply.content));}

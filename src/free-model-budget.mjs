@@ -100,12 +100,19 @@ export const actualTokens=usage=>{
 };
 // Adaptive lane count: when the day's free capacity is mostly spent, run
 // fewer lanes well instead of 12 lanes starving review/publish.
-export function adaptiveLaneCount(spentRatio,maxLanes=12){
- if(!Number.isFinite(spentRatio)||spentRatio<0)return maxLanes;
- if(spentRatio>=0.9)return 2;
- if(spentRatio>=0.75)return 4;
- if(spentRatio>=0.5)return 8;
- return maxLanes;
+// RADICAL (2026-12-17, team #177 publish 0): 12 parallel lanes each running
+// propose+implement+review against one shared daily free budget mathematically
+// starve review, the last stage. Evidence: propose12 verify4 review4 publish0,
+// 3x free_capacity_exhausted AT REVIEW. The fix is not more pacing slices; it
+// is fewer lanes than the budget can carry end-to-end. Three lanes maximum,
+// shrinking to one publishable lane as the day is spent.
+export const MAX_PUBLISH_LANES=3;
+export function adaptiveLaneCount(spentRatio,maxLanes=MAX_PUBLISH_LANES){
+ const cap=Math.min(maxLanes,MAX_PUBLISH_LANES);
+ if(!Number.isFinite(spentRatio)||spentRatio<0)return cap;
+ if(spentRatio>=0.75)return 1;
+ if(spentRatio>=0.5)return 2;
+ return cap;
 }
 
 // Capacity pacing: standard work (propose/research/advice/test-author) may
@@ -119,6 +126,12 @@ export function capacityCeiling(priority,nowMs=Date.now()){
  // from day start. Propose/research may only spend a small growing slice;
  // standard work a larger but still capped slice. Neither can starve the
  // stages that turn a verified candidate into a merged publication.
+ // Review reserve FIRST: review is the only stage that can turn a verified
+ // candidate into a publication, so it alone may spend 100% of a route.
+ // Implement is capped at 65%: it can never burn the last 35% that review
+ // needs. Legacy 'critical' keeps full access for non-pipeline callers.
+ if(priority==='review')return 1;
+ if(priority==='implement')return 0.65;
  if(!priority||priority==='critical')return 1;
  const hour=new Date(nowMs).getUTCHours();
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));
@@ -126,10 +139,10 @@ export function capacityCeiling(priority,nowMs=Date.now()){
 }
 // Stop wasting cycles: when the day is mostly spent, propose lanes shrink
 // to zero and only critical completion of verified candidates runs.
-export function productionGate(spentRatio,maxLanes=12){
+export function productionGate(spentRatio,maxLanes=MAX_PUBLISH_LANES){
  const lanes=adaptiveLaneCount(spentRatio,maxLanes);
- return Object.freeze({lanes,propose:spentRatio<0.85,criticalOnly:spentRatio>=0.85,
-  reason:spentRatio>=0.85?'capacity_reserved_for_publish':spentRatio>=0.5?'capacity_tight':'capacity_healthy'});
+ return Object.freeze({lanes,propose:spentRatio<0.6,criticalOnly:spentRatio>=0.6,
+  reason:spentRatio>=0.6?'capacity_reserved_for_publish':spentRatio>=0.5?'capacity_tight':'capacity_healthy'});
 }
 export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.now()}={}){
  if(!db?.prepare)throw Error('budget_storage_required');

@@ -12,6 +12,7 @@
 // primary dedup; a GitHub API outage must not stall the loop entirely.
 import {appendFileSync} from 'node:fs';
 import {teamRunAdmission} from '../src/dispatch-chain.mjs';
+import {lanePlan} from '../src/radical-publish.mjs';
 
 const repository = 'bmkamel/bmk-badp';
 const runId = Number(process.env.GITHUB_RUN_ID);
@@ -22,7 +23,7 @@ const out = (admit, reason) => {
       'Team run guard: admit=' + admit + ' (' + reason + ').\n');
   }
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, 'admit=' + admit + '\nreason=' + reason + '\n');
+    appendFileSync(process.env.GITHUB_OUTPUT, 'admit=' + admit + '\nreason=' + reason + '\nlanes=' + JSON.stringify(lanePlan(Number(process.env.BADP_SPENT_RATIO) || 0).lanes) + '\n');
   }
 };
 

@@ -92,7 +92,7 @@ export function orderForCritical(routes){
 }
 export function createRotatingInfer({db,keys={},groqFreeVerified=false,localPort=null,fraction,fetcher=fetch,now=()=>Date.now(),feedback,onAttempt}={}){
  for(const value of Object.values(keys))if(value!==undefined&&typeof value!=='string')throw Error('one_key_per_provider');
- const admission0=d1ModelBudget(db,{fraction}); const admission=admission0;
+ const admission0=d1ModelBudget(db,{fraction,now}); const admission=admission0;
  const present=v=>typeof v==='string'&&v.trim().length>0;
  const blockedUntil=new Map();
  const local=Number.isSafeInteger(localPort)?createLocalTransport({port:localPort,fetcher}):null;

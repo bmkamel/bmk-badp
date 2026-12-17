@@ -143,7 +143,7 @@ test('bounded agent repair preserves the two-message contract for Groq and OpenR
   let calls=0;
   const outcomes=[];
   try{
-   const r=createRotatingInfer({db,keys,groqFreeVerified:true,onAttempt:a=>outcomes.push(a.outcome),fetcher:async(_url,init)=>{
+   const r=createRotatingInfer({db,keys,groqFreeVerified:true,now:()=>Date.UTC(2026,11,16,23),onAttempt:a=>outcomes.push(a.outcome),fetcher:async(_url,init)=>{
     calls++;
     const messages=JSON.parse(init.body).messages;
     assert.deepEqual(messages.map(m=>m.role),['system','user']);

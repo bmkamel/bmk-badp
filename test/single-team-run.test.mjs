@@ -46,7 +46,7 @@ test('team concurrency group is global, never keyed by event', () => {
   assert.equal(TEAM_CONCURRENCY_GROUP, 'badp-free-agent-team');
   assert.ok(!TEAM_CONCURRENCY_GROUP.includes('event'));
   const patch = readFileSync(
-    new URL('../docs/single-team-run-workflow.patch', import.meta.url), 'utf8');
+    new URL('../.github/workflows/free-agent-team.yml', import.meta.url), 'utf8');
   assert.match(patch, /group: badp-free-agent-team\n/);
   assert.ok(!/group: badp-free-agent-team-\$\{\{/.test(patch),
     'concurrency group must not be split by github.event_name');

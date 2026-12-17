@@ -108,7 +108,7 @@ test('scheduled research lanes publish only through the isolated trusted stage a
  assert.match(workflow,/admit: \$\{\{ steps\.guard\.outputs\.admit \}\}/);
  assert.match(workflow,/verify:\n    needs: propose\n    if: needs.propose.outputs.ready == 'true'/);
  assert.match(workflow,/permissions:\n  contents: read/);
- const lanesJob=workflow.slice(workflow.indexOf('\n  research-lanes:'),workflow.indexOf('\n  propose:'));
+ const lanesJob=workflow.slice(workflow.indexOf('research-lanes:'),workflow.indexOf('propose:',workflow.indexOf('research-lanes:')));
  assert.match(lanesJob,/permissions:\n      contents: write\n      pull-requests: write\n       actions: write/,'caller grants the publish job permissions');
  assert.doesNotMatch(workflow.replace(lanesJob,''),/contents: write|pull-requests: write|actions: write/,'no other job can write');
  assert.match(workflow,/unshare --net/);

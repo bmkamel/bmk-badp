@@ -98,7 +98,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-      outputs:
+    outputs:
       admit: '${{ steps.guard.outputs.admit }}'
     env:
       GH_TOKEN: ${{ github.token }}

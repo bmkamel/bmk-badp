@@ -236,3 +236,17 @@ export function officeHealth(state, lang) {
   const label = lang === 'ar' ? (labelAr[verdict] || labelAr.unverified) : (labelEn[verdict] || labelEn.unverified);
   return Object.freeze({ verdict, label });
 }
+
+export function assignmentSummary(state, lang) {
+  const labelMap = { en: 'unverified', ar: 'غير مُتحقق' };
+  if (!state) return Object.freeze({ total: 0, running: 0, blocked: 0, completed: 0, label: labelMap[lang] ?? labelMap.en });
+  const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+  let total = assignments.length;
+  let running = 0, blocked = 0, completed = 0;
+  for (const a of assignments) {
+    if (a.status === 'running') running++;
+    else if (a.status === 'blocked') blocked++;
+    else if (a.status === 'completed') completed++;
+  }
+  return Object.freeze({ total, running, blocked, completed, label: labelMap[lang] ?? labelMap.en });
+}

@@ -46,6 +46,7 @@ export const promptfooConfig = () => ({ description: 'BADP prompt gate (determin
 const CODING_TOOLS = Object.freeze({
   opencode: { licence: 'MIT', argv: (t) => ['opencode', 'run', '--model', t.model, t.prompt] },
   openhands: { licence: 'MIT', argv: (t) => ['openhands', '--headless', '--task', t.prompt] },
+  aider: { licence: 'Apache-2.0', argv: (t) => ['aider', '--model', t.model, '--yes-always', '--no-auto-commits', '--message', t.prompt] },
 });
 export function buildCodingLane(input = {}) {
   const tool = CODING_TOOLS[input.tool];
@@ -96,4 +97,25 @@ export function retrieveLessons(lessons, query, limit = 3) {
   const terms = String(query ?? '').toLowerCase().split(/\W+/u).filter((t) => t.length > 3);
   return lessons.map((l) => ({ l, score: terms.filter((t) => l.text.toLowerCase().includes(t)).length }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.l);
+}
+
+// ---- 5. Aider fallback coding lane: in CODING_TOOLS above (Apache-2.0) --
+
+// ---- 6. Inspect AI eval task (MIT; benchmark before routing) -------------
+export function inspectEvalTask({ name, samples, scorer = 'exact-match' } = {}) {
+  if (!name || !Array.isArray(samples) || !samples.length) return null;
+  if (samples.some((s) => !s.input || !s.target || hasSecret(s))) return null;
+  return { task: name, dataset: samples.map((s) => ({ input: s.input, target: s.target })),
+    scorer, sandbox: 'docker', epochs: 3,
+    gate: 'specialist model routes only after beating routed free model on held-out samples' };
+}
+
+// ---- 7. LiteLLM self-host gateway config (MIT; free routes only) ---------
+export function litellmConfig(routes = []) {
+  const free = routes.filter((r) => /^(ollama\/|llama\.cpp\/|free\/|local\/|openrouter\/.*:free$)/u.test(r.model ?? ''));
+  if (!free.length || free.some((r) => hasSecret(r))) return null;
+  return { model_list: free.map((r) => ({ model_name: r.name, litellm_params: { model: r.model } })),
+    router_settings: { routing_strategy: 'least-busy', num_retries: 2, timeout: 120 },
+    general_settings: { master_key: 'os.environ/LITELLM_MASTER_KEY' },
+    note: 'self-host proxy only; paid routes refused by construction' };
 }

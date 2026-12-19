@@ -31,3 +31,14 @@ test('mem0/qdrant lessons + offline retrieval, secret lessons rejected', () => {
   assert.equal(lessonRecord({ rejectReason: 'token ghp_abcdefgh12345678' }), null);
   assert.equal(retrieveLessons([l], 'anchor test failure')[0], l);
 });
+
+test('aider fallback lane, inspect eval, litellm free-only config', async () => {
+  const m = await import('../src/oss-integrations.mjs');
+  const lane = m.buildCodingLane({ tool: 'aider', pinnedVersion: 'aider==0.86.0', model: 'ollama/qwen', prompt: 'implement task', allowedPaths: ['preview/chat.mjs'] });
+  assert.equal(lane.ok, true); assert.equal(lane.handoff.selfApproval, false);
+  assert.ok(m.inspectEvalTask({ name: 'badp-impl', samples: [{ input: 'x', target: 'y' }] }));
+  assert.equal(m.inspectEvalTask({ name: 'badp-impl', samples: [] }), null);
+  const cfg = m.litellmConfig([{ name: 'local', model: 'ollama/qwen' }, { name: 'paid', model: 'openai/gpt' }]);
+  assert.equal(cfg.model_list.length, 1);
+  assert.equal(m.litellmConfig([{ name: 'paid', model: 'openai/gpt' }]), null);
+});

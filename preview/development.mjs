@@ -52,3 +52,23 @@ export async function developmentRoute(request, env, headers) {
     return reply({error: 'development_unavailable'}, 503);
   }
 }
+
+/**
+ * Returns a human‑readable label for a development stage.
+ * @param {string} stage - One of 'pending','inspect','test','preview','done','failed'.
+ * @param {string} lang  - Language code, 'ar' for Arabic, anything else for English.
+ * @returns {string} Localised label; unknown stages fall back to the 'pending' label.
+ */
+export function developmentStageLabel(stage, lang) {
+  const labels = {
+    pending: { en: 'Pending', ar: 'قيد الانتظار' },
+    inspect: { en: 'Inspect', ar: 'فحص' },
+    test:    { en: 'Test',    ar: 'اختبار' },
+    preview: { en: 'Preview', ar: 'معاينة' },
+    done:    { en: 'Done',    ar: 'تم' },
+    failed:  { en: 'Failed',  ar: 'فشل' }
+  };
+  const key = labels[stage] ? stage : 'pending';
+  const locale = lang === 'ar' ? 'ar' : 'en';
+  return labels[key][locale];
+}

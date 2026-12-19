@@ -86,3 +86,12 @@ export function developmentProgress(stage) {
   }
   return Object.freeze({ step: 0, of: 3, fraction: 0 });
 }
+
+/**
+ * Returns the label for the failed development stage in the requested language.
+ * @param {string} lang - Language code, 'ar' for Arabic, anything else for English.
+ * @returns {string} Localised failed label.
+ */
+export function developmentFailedLabel(lang) {
+  return developmentStageLabel('failed', lang);
+}

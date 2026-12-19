@@ -294,3 +294,24 @@ export function promptProfile(prompt, lang) {
   const label = lang === 'ar' ? `${arLabel} / ${enLabel}` : `${enLabel} / ${arLabel}`;
   return Object.freeze({ chars, words, arabic, label });
 }
+
+// Exported utility to generate a conversation title from a prompt
+export function conversationTitle(prompt, lang) {
+  // If prompt is not a string, return a bilingual untitled label
+  if (typeof prompt !== 'string') {
+    return lang === 'ar' ? 'بدون عنوان' : 'Untitled';
+  }
+  // Trim and collapse whitespace to single spaces
+  const collapsed = prompt.trim().replace(/\s+/g, ' ');
+  // If the result is empty, also return the untitled label
+  if (!collapsed) {
+    return lang === 'ar' ? 'بدون عنوان' : 'Untitled';
+  }
+  // Truncate to 48 characters, adding an ellipsis if longer
+  const max = 48;
+  if (collapsed.length > max) {
+    return collapsed.slice(0, max) + '…';
+  }
+  return collapsed;
+}
+

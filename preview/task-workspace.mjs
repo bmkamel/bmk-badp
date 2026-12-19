@@ -165,3 +165,12 @@ export function deployedCount(cards) {
   }
   return count;
 }
+
+export function activeCardCount(cards) {
+  if (!Array.isArray(cards)) return 0;
+  let count = 0;
+  for (const c of cards) {
+    if (c?.active) count++;
+  }
+  return count;
+}

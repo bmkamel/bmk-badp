@@ -1,6 +1,6 @@
 # BADP current state — single source of truth
 
-**Last updated: 2026-12-19 (Asia/Dubai). Production restructure: see docs/production-restructure.md — concrete catalog tasks with deterministic locked tests replace vague maintenance contracts as the primary work supply; publish=0 root cause was candidate generation, not infrastructure.** If any other doc contradicts
+**Last updated: 2026-12-19 (Asia/Dubai). Production restructure: see docs/production-restructure.md — concrete catalog tasks with deterministic locked tests replace vague maintenance contracts as the primary work supply; publish=0 root cause was candidate generation, not infrastructure. Team #199/#200 then exposed verify-feedback absence and non-unique append anchors; verify-repair loop added (isolated self-check + repair turns, exact append anchors, catalog attempt cap 12). Still no bot PR after #325 until a publish actually lands — do not claim otherwise.** If any other doc contradicts
 this file, this file wins and the other doc is stale. External reviewers and AI
 agents (ChatGPT Codex, Claude, etc.): read this first, then the code. Do not
 rework, revert, or "fix" the state described here without evidence it is wrong.

@@ -62,3 +62,20 @@ components are AGPL-3.0. Use only the Apache-2.0 core library as an
 offline training tool; do not bundle Studio/CLI into BADP or a sold
 product without AGPL compliance review. The base model's own licence
 also governs the fine-tuned weights and GGUF redistribution.
+
+## Verify-repair loop (team #199/#200 evidence)
+Runs #199/#200: implement proposed, but office/development candidates failed
+independent verification (review reject: independent verification failed) and
+chat died on candidate_find_not_unique. Root causes: (1) implement guidance
+said anchor appends on final lines, but excerpts never showed file endings,
+so models invented repeated anchors; (2) no feedback path from verify back
+to the implementer inside a cycle — a wrong candidate wasted the whole
+cycle and one of only 3 claim attempts; (3) the 3-attempt cap on an
+unchanged base deadlocks the catalog head task forever when publish=0.
+Fix: exact unique appendAnchors supplied in the implement payload,
+deterministic EOF repair of repeated append anchors, an isolated targeted
+locked-test self-check (fresh network namespace, dropped privileges, empty
+environment; parent keys never inherited) with up to two implementer repair
+turns, and a bounded 12-attempt cap for catalog tasks. Independent offline
+verification (full suite) and independent review remain the only
+publication evidence; self-check evidence is never published.

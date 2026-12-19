@@ -126,7 +126,7 @@ export function preflightLockedTest({repoDir,contract:raw,test,runTests=runNodeT
  }finally{rmSync(base,{recursive:true,force:true});}
 }
 
-export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runTests=runNodeTests}={}){
+export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runTests=runNodeTests,includeSuite=true}={}){
  const contract=validateTestFirstContract(raw);
  const locked=checkLockedTestSource(contract,test);
  if(typeof repoDir!=='string'||!existsSync(join(repoDir,'package.json')))throw Error('invalid_repository');
@@ -140,12 +140,12 @@ export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runT
   for(const [path,content] of Object.entries(candidate))write(next,path,content);
   const baseline=runTests(base,[contract.testPath]);
   const targeted=runTests(next,[contract.testPath]);
-  const suite=targeted.passed&&!baseline.passed?runTests(next,[]):{passed:false,output:'skipped'};
+  const suite=!includeSuite?{passed:true,output:'skipped_self_check'}:targeted.passed&&!baseline.passed?runTests(next,[]):{passed:false,output:'skipped'};
   // The candidate must not alter the locked test on disk while running.
   const testUnchanged=sha256(readFileSync(join(next,contract.testPath),'utf8'))===locked.digest;
   const accepted=!baseline.passed&&targeted.passed&&suite.passed&&testUnchanged;
   return Object.freeze({contract:contract.id,accepted,testDigest:locked.digest,
-   baseFailed:!baseline.passed,candidatePassed:targeted.passed,suitePassed:suite.passed,testUnchanged,
+   baseFailed:!baseline.passed,candidatePassed:targeted.passed,suitePassed:includeSuite?suite.passed:null,suiteSkipped:!includeSuite,testUnchanged,
    candidateDigests:Object.fromEntries(Object.entries(candidate).map(([p,c])=>[p,sha256(c)])),
    output:{baseline:baseline.output.slice(-1500),candidate:targeted.output.slice(-1500),suite:suite.output.slice(-1500)},
    candidate});

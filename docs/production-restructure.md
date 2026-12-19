@@ -43,3 +43,22 @@ value gate against no-ops/trivial themes.
 ## Proof standard (unchanged)
 Success = bot-authored PR merged + deployed without human dispatch/merge,
 then sustained daily publication. Cycles/counters are not production.
+
+## Optional Unsloth specialist lane (evaluated 2026-12-19, gated)
+Unsloth can serve production later, not now: LoRA/QLoRA fine-tuning of a
+small open-weight model on BADP's own accepted/rejected candidate pairs
+(contract + locked test -> patch that passed verify/review vs rejected),
+exported to GGUF and served through the existing local-model route as a
+specialist implementer. That attacks the real bottleneck (weak free-model
+implementation quality) without paid quotas.
+Gates before any work: (1) sustained bot publication proof first — this
+lane must not distract from publish; (2) enough labelled candidate pairs
+from the production pipeline to train/evaluate honestly; (3) a GPU host
+(owner machine or free notebook) — GitHub standard runners are CPU-only
+and cannot train; (4) held-out evaluation beating the current local model
+on locked-test pass rate before it joins rotation.
+Licence caution: Unsloth core package is Apache-2.0; Studio UI and CLI
+components are AGPL-3.0. Use only the Apache-2.0 core library as an
+offline training tool; do not bundle Studio/CLI into BADP or a sold
+product without AGPL compliance review. The base model's own licence
+also governs the fine-tuned weights and GGUF redistribution.

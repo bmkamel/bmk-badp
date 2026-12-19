@@ -39,6 +39,13 @@ const githubText=async endpoint=>{
  if(!r.ok)throw Error('api_GET_'+r.status);
  return r.text();
 };
+const contentAt=async(path,ref)=>{
+ const r=await fetch('https://api.github.com/repos/'+repository+'/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref='+ref,
+  {headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(15000)});
+ if(r.status===404)return null;
+ if(!r.ok)throw Error('api_GET_'+r.status);
+ return r.text();
+};
 async function query(sql,...params){
  const data=await request('https://api.cloudflare.com/client/v4/accounts/bae249433042911808956a8d6f145ba2/d1/database/c52bcd53-f510-4340-9a96-30eef4127345/query',process.env.CF_TOKEN,'POST',{sql,params});
  assert.ok(data.success&&data.result[0]?.success);
@@ -70,27 +77,38 @@ const openPullRequests=await github('/pulls?state=open&per_page=100');
 let plan;
 try{
  const sources=Object.fromEntries(proposal.contract.allowedPaths.map(path=>[path,show(path)]));
+ // Approved lanes publish sequentially (queue: max). If an earlier lane
+ // merged first, main has moved: rebase this candidate onto current main
+ // instead of holding it as stale_base. CI re-runs on the rebased head.
+ let currentSources=null,currentTestContent=null;
+ if(currentMain!==base){
+  currentSources={};
+  for(const path of proposal.contract.allowedPaths)currentSources[path]=await contentAt(path,currentMain);
+  currentTestContent=await contentAt(proposal.test.path,currentMain);
+ }
  plan=planResearchPublication({base,currentMain,paused:process.env.BADP_ENGINEERING_PAUSED==='true',
-  proposal,evidence,review,handoff,sources,openPullRequests,
+  proposal,evidence,review,handoff,sources,currentSources,currentTestContent,openPullRequests,
   existingBranches:openPullRequests.map(pr=>pr.head?.ref).filter(Boolean)});
 }catch(error){
- // Stale, duplicate or invalid candidates are a graceful hold: the next
- // research cycle re-derives work from the new revision.
- summary('Research publish: held ('+String(error?.message??error).slice(0,120)+'); nothing published.');
+ // Only a genuine conflict, duplicate or invalid candidate is held; a
+ // moved base alone never holds an approved lane any more.
+ summary('Research publish: held ('+String(error?.message??error).slice(0,120)+'); approved candidate not published this cycle, next cycle re-derives it.');
  process.exit(0);
 }
+let publishBase=plan.publishBase;
+if(plan.rebased)summary('Research publish: main advanced since verification ('+base.slice(0,8)+' -> '+publishBase.slice(0,8)+'); rebased approved candidate sequentially, CI re-runs on rebased head.');
 const contract=plan.contract;
-const current=await github('/git/commits/'+base);
+const current=await github('/git/commits/'+publishBase);
 const tree=await github('/git/trees','POST',{base_tree:current.tree.sha,
  tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',content}))});
 const actor={name:'BADP Engineering',email:'41898282+github-actions[bot]@users.noreply.github.com',date:current.committer.date};
-const commit=await github('/git/commits','POST',{tree:tree.sha,parents:[base],author:actor,committer:actor,
+const commit=await github('/git/commits','POST',{tree:tree.sha,parents:[publishBase],author:actor,committer:actor,
  message:'BADP research: '+contract.id});
 await github('/git/refs','POST',{ref:'refs/heads/'+plan.branch,sha:commit.sha});
 const appToken=process.env.GH_PR_TOKEN;
 assert.ok(appToken,'publish: the BADP GitHub App token is required so PR checks run');
 const body=['Autonomous research candidate from run '+runUrl+'.','',
- '- Gap: '+gap+' (registered low-risk contract '+contract.id+' at '+base+').',
+ '- Gap: '+gap+' (registered low-risk contract '+contract.id+' verified at '+base+(plan.rebased?', rebased onto current main '+publishBase+' for sequential publication':'')+').',
  '- Objective: '+contract.objective,
  '- Verification: locked test '+contract.testPath+' ('+plan.testDigest.slice(0,12)+') failed on base, passed on candidate, full suite passed offline with no network or credentials.',
  '- Independent review: '+plan.reviewer.provider+'/'+plan.reviewer.model+' approved; proposal digest '+plan.proposalDigest.slice(0,12)+'.',
@@ -98,6 +116,7 @@ const body=['Autonomous research candidate from run '+runUrl+'.','',
  '- Gate: BADP CI and, for preview runtime paths, the independent workspace preview director must pass on this exact head before merge and deploy.'].join('\n');
 const pr=await request('https://api.github.com/repos/'+repository+'/pulls',appToken,'POST',
  {head:plan.branch,base:'main',title:'BADP research: '+contract.id,body});
+let commitSha=commit.sha;
 summary('Research publish: opened PR #'+pr.number+' for '+contract.id+' at '+commit.sha);
 try{
  const runs=sha=>github('/actions/runs?head_sha='+sha+'&event=pull_request&per_page=100');
@@ -123,9 +142,27 @@ try{
    await director();
   }
  }
- assert.equal((await github('/git/ref/heads/main')).object.sha,base,'stale_base');
- const record=await github('/pulls/'+pr.number);
- assert.equal(record.head.sha,commit.sha,'PR head changed during review');
+ // If main moved again during CI, update the branch (rebase onto new
+ // main) and re-run the gate on the new head, up to 3 times, instead of
+ // closing an approved candidate as stale_base.
+ for(let attempt=0;;attempt++){
+  const mainNow=(await github('/git/ref/heads/main')).object.sha;
+  const record=await github('/pulls/'+pr.number);
+  if(mainNow===publishBase){commitSha=record.head.sha;break;}
+  if(attempt>=3)throw Error('main_kept_moving');
+  summary('Research publish: main advanced during CI; updating PR #'+pr.number+' branch onto '+mainNow.slice(0,8)+' and re-running gate.');
+  await github('/pulls/'+pr.number+'/update-branch','PUT',{expected_head_sha:record.head.sha});
+  let updated=null;
+  for(let i=0;i<30&&!updated;i++){await delay(5000);const r=await github('/pulls/'+pr.number);
+   if(r.head.sha!==record.head.sha)updated=r;}
+  if(!updated)throw Error('branch_update_not_visible');
+  commitSha=updated.head.sha;publishBase=mainNow;
+  await waitForPullRequestWorkflow({commitSha,repository,branch:plan.branch,workflowRunsForCommit:runs,maxAttempts:60,interval:10000,pause:delay});
+  if(Object.keys(plan.files).some(p=>previewRuntimePaths.includes(p)))
+   await waitForPullRequestWorkflow({commitSha,repository,branch:plan.branch,maxAttempts:60,interval:15000,
+    workflow:trustedPullRequestWorkflows.workspacePreview,workflowRunsForCommit:runs,
+    jobsForRun:(id,attempt)=>github('/actions/runs/'+id+'/attempts/'+attempt+'/jobs'),pause:delay});
+ }
  await assertNotPaused();
 }catch(error){
  // A candidate that cannot merge on this exact base must not linger as an
@@ -137,7 +174,7 @@ try{
  summary('Research publish: PR #'+pr.number+' held ('+code+'); closed without merge.');
  process.exit(0);
 }
-const merged=(await github('/pulls/'+pr.number+'/merge','PUT',{sha:commit.sha,merge_method:'squash'})).sha;
+const merged=(await github('/pulls/'+pr.number+'/merge','PUT',{sha:commitSha,merge_method:'squash'})).sha;
 assert.match(merged,/^[a-f0-9]{40}$/);
 summary('Research publish: merged PR #'+pr.number+' as '+merged+'; deploying.');
 await github('/actions/workflows/preview-deploy.yml/dispatches','POST',{ref:'main'});

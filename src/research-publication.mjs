@@ -14,10 +14,17 @@ export function researchBranchName(proposalDigest){
  return 'badp/engineering-'+h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20,32);
 }
 
-export function planResearchPublication({base,currentMain,paused,proposal,evidence,review,handoff,sources,openPullRequests=[],existingBranches=[]}={}){
+export function planResearchPublication({base,currentMain,paused,proposal,evidence,review,handoff,sources,currentSources=null,currentTestContent=null,openPullRequests=[],existingBranches=[]}={}){
  if(paused===true)throw Error('engineering_paused');
  if(!/^[a-f0-9]{40}$/.test(base??'')||!/^[a-f0-9]{40}$/.test(currentMain??''))throw Error('invalid_publication_base');
- if(currentMain!==base)throw Error('stale_base');
+ // Sequential publish queue: main may have advanced since this lane was
+ // verified (an earlier approved lane merged first). That is a rebase,
+ // not a hold: patches are re-applied deterministically to current main
+ // sources below and the PR gate re-runs CI on the rebased head. Only a
+ // patch that no longer applies uniquely, or a locked test already on
+ // main, is a genuine conflict hold.
+ const rebased=currentMain!==base;
+ if(rebased&&(!currentSources||typeof currentSources!=='object'))throw Error('stale_base_no_current_sources');
  if(proposal?.mode!=='shadow'||proposal.base!==base||proposal.published!==false)throw Error('proposal_provenance_mismatch');
  // Contract validation enforces low risk, low-risk roots and protected paths.
  const {searchTerms,testPath:ignoredTestPath,...rawContract}=proposal.contract??{};
@@ -51,11 +58,27 @@ export function planResearchPublication({base,currentMain,paused,proposal,eviden
   baseSources[path]=sources[path];
  }
  // Deterministic materialization only; patch scope and size limits apply.
- const candidate=applyCandidatePatches(contract,baseSources,proposal.patches);
- const candidateDigests=Object.fromEntries(Object.entries(candidate).map(([p,c])=>[p,sha256(c)]));
+ // Evidence digests bind the candidate on the verified base; a rebased
+ // candidate must still reproduce exactly those digests from base sources,
+ // then re-apply the same patches to current main sources.
+ const verifiedCandidate=applyCandidatePatches(contract,baseSources,proposal.patches);
+ const verifiedDigests=Object.fromEntries(Object.entries(verifiedCandidate).map(([p,c])=>[p,sha256(c)]));
  if(JSON.stringify(Object.keys(evidence.candidateDigests??{}).sort())!==JSON.stringify([...contract.allowedPaths].sort())||
-  !contract.allowedPaths.every(p=>evidence.candidateDigests[p]===candidateDigests[p]&&handoff.candidateDigests?.[p]===candidateDigests[p]))
+  !contract.allowedPaths.every(p=>evidence.candidateDigests[p]===verifiedDigests[p]&&handoff.candidateDigests?.[p]===verifiedDigests[p]))
   throw Error('candidate_digest_mismatch');
+ let candidate=verifiedCandidate;
+ if(rebased){
+  if(currentTestContent!==null&&currentTestContent!==undefined)
+   throw Error(currentTestContent===locked.content?'already_published_on_main':'locked_test_conflict_on_main');
+  const rebasedSources={};
+  for(const path of contract.allowedPaths){
+   if(typeof currentSources[path]!=='string')throw Error('candidate_source_missing_on_main');
+   rebasedSources[path]=currentSources[path];
+  }
+  try{candidate=applyCandidatePatches(contract,rebasedSources,proposal.patches);}
+  catch{throw Error('rebase_conflict');}
+ }
+ const candidateDigests=Object.fromEntries(Object.entries(candidate).map(([p,c])=>[p,sha256(c)]));
  // Roster authority (owner direction 2026-12-15): publication requires an
  // approval quorum of 2 distinct approvers from the 6-role pool, excluding
  // the implementer and test author, and a publisher from the 4-role pool.
@@ -91,7 +114,7 @@ export function planResearchPublication({base,currentMain,paused,proposal,eviden
    (isBot(pr)&&typeof pr?.title==='string'&&pr.title==='BADP research: '+contract.id)));
  if(duplicate)throw Error('duplicate_candidate_pull_request');
  const files={...candidate,[locked.path]:locked.content};
- return Object.freeze({base,branch,contract,files:Object.freeze(files),proposalDigest,
+ return Object.freeze({base,publishBase:currentMain,rebased,branch,contract,files:Object.freeze(files),proposalDigest,
   testDigest:locked.digest,candidateDigests:Object.freeze(candidateDigests),
   gap:handoff.gap,reviewer:Object.freeze({provider:review.provider,model:review.model,route:review.route}),
   approval:Object.freeze({approvals:approval.validApprovals,publisher,implementer,testAuthor,legacyFallback:!recorded})});

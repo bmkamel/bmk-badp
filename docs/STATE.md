@@ -1,6 +1,6 @@
 # BADP current state — single source of truth
 
-**Last updated: 2026-12-19 (Asia/Dubai). Production restructure: see docs/production-restructure.md — concrete catalog tasks with deterministic locked tests replace vague maintenance contracts as the primary work supply; publish=0 root cause was candidate generation, not infrastructure. Team #199/#200 then exposed verify-feedback absence and non-unique append anchors; verify-repair loop added (isolated self-check + repair turns, exact append anchors, catalog attempt cap 12). Still no bot PR after #325 until a publish actually lands — do not claim otherwise.** If any other doc contradicts
+**Last updated: 2026-12-19 (Asia/Dubai). Production restructure: see docs/production-restructure.md — concrete catalog tasks with deterministic locked tests replace vague maintenance contracts as the primary work supply; publish=0 root cause was candidate generation, not infrastructure. Team #199/#200 then exposed verify-feedback absence and non-unique append anchors; verify-repair loop added (isolated self-check + repair turns, exact append anchors, catalog attempt cap 12). Bot PR #472 (production-development-stage-labels) merged 2026-12-19 after the restructure — first bot publication since #325; sustained daily production is still not proven.** If any other doc contradicts
 this file, this file wins and the other doc is stale. External reviewers and AI
 agents (ChatGPT Codex, Claude, etc.): read this first, then the code. Do not
 rework, revert, or "fix" the state described here without evidence it is wrong.
@@ -26,8 +26,9 @@ is NOT important — measure published tasks and merged improvements, not counte
 
 ## Honest production status (owner ruling, 2026-12-16)
 **Production = 0% until sustained.** Clean proof completed 2026-12-16
-(bot PRs #324/#325 merged/deployed, next cycle self-started), but no
-bot-authored PR has merged since #325 (11:16 Dubai) despite many cycles:
+(bot PRs #324/#325 merged/deployed, next cycle self-started); after a long
+publish=0 stall, bot PR #472 merged 2026-12-19 post-restructure, but one
+publication is not sustained production:
 free capacity was burned by propose lanes and review starved
 (`free_capacity_exhausted`, publish 0). Infrastructure percentages are not
 production. Judge only by bot publications merged per day. Production-first

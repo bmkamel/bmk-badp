@@ -52,9 +52,22 @@ test('a locked test that already passes on base, or a failing candidate, is refu
  assert.throws(()=>planResearchPublication({...input,evidence:{...input.evidence,suitePassed:false,accepted:false}}),/verification_not_accepted/);
 });
 
-test('stale base, pause and duplicates are graceful holds',()=>{
+test('moved base rebases sequentially; pause and duplicates are graceful holds',()=>{
  const input=fixture();
- assert.throws(()=>planResearchPublication({...input,currentMain:'b'.repeat(40)}),/stale_base/);
+ // Main advanced (earlier approved lane merged): rebase onto current
+ // sources instead of holding as stale_base.
+ const rebased=planResearchPublication({...input,currentMain:'b'.repeat(40),
+  currentSources:{'preview/chat-page.mjs':'const extra=1;\nconst label="old-state";\n'},currentTestContent:null});
+ assert.equal(rebased.rebased,true);
+ assert.equal(rebased.publishBase,'b'.repeat(40));
+ assert.equal(rebased.files['preview/chat-page.mjs'],'const extra=1;\nconst label="fixture-state";\n');
+ // Genuine conflicts still hold: anchor gone, test already on main, or
+ // no current sources supplied to rebase onto.
+ assert.throws(()=>planResearchPublication({...input,currentMain:'b'.repeat(40),
+  currentSources:{'preview/chat-page.mjs':'const label="other";\n'},currentTestContent:null}),/rebase_conflict/);
+ assert.throws(()=>planResearchPublication({...input,currentMain:'b'.repeat(40),
+  currentSources:{'preview/chat-page.mjs':'const label="old-state";\n'},currentTestContent:testContent}),/already_published_on_main/);
+ assert.throws(()=>planResearchPublication({...input,currentMain:'b'.repeat(40)}),/stale_base_no_current_sources/);
  assert.throws(()=>planResearchPublication({...input,paused:true}),/engineering_paused/);
  const branch=researchBranchName(input.evidence.proposalDigest);
  assert.throws(()=>planResearchPublication({...input,existingBranches:[branch]}),/duplicate_candidate_branch/);
@@ -122,10 +135,15 @@ test('publish job is isolated from model keys and gated on an approved handoff',
  assert.match(publish,/pull-requests: write/);
  assert.match(publish,/actions: write/);
  assert.match(publish,/scripts\/research-publish\.mjs/);
+ // Approved lanes queue FIFO instead of cancelling the pending publish.
+ assert.match(publish,/group: badp-research-publish\s+queue: max/);
+ assert.doesNotMatch(publish,/cancel-in-progress: true/);
  assert.doesNotMatch(publish,/GROQ_API_KEY|CEREBRAS_API_KEY|OPENROUTER_API_KEY|CLOUDFLARE_WORKERS_AI_TOKEN/);
  const script=readFileSync('scripts/research-publish.mjs','utf8');
  assert.match(script,/createResearchHandoff/);
  assert.match(script,/waitForPullRequestWorkflow/);
  assert.match(script,/preview-deploy\.yml\/dispatches/);
+ assert.match(script,/update-branch/);
+ assert.doesNotMatch(script,/assert\.equal\(\(await github\('\/git\/ref\/heads\/main'\)\)\.object\.sha,base,'stale_base'\)/);
  assert.doesNotMatch(script,/GROQ_API_KEY|CEREBRAS_API_KEY|OPENROUTER_API_KEY/);
 });

@@ -250,3 +250,18 @@ export function assignmentSummary(state, lang) {
   }
   return Object.freeze({ total, running, blocked, completed, label: labelMap[lang] ?? labelMap.en });
 }
+
+export function assignmentTimeline(rows) {
+  const input = Array.isArray(rows) ? rows : [];
+  const processed = input.map(r => Object.freeze({
+    id: r.id ?? r.task ?? null,
+    status: r.status ?? 'unknown',
+    startedAt: r.started_at ?? null
+  }));
+  const sorted = processed.slice().sort((a, b) => {
+    if (a.startedAt === null) return 1;
+    if (b.startedAt === null) return -1;
+    return a.startedAt - b.startedAt;
+  });
+  return Object.freeze(sorted);
+}

@@ -49,3 +49,42 @@ export function skillFor(id){
  const pair=Object.hasOwn(practice,id)?practice[id]:null;
  return pair?{en:pair[0],ar:pair[1]}:null;
 }
+
+// -------------------------------------------------------------------
+// Skill Gap Report
+// -------------------------------------------------------------------
+/**
+ * Generate an HTML section that lists known roles with their bilingual skill
+ * names and marks unknown ids as gaps that need hiring or training.
+ *
+ * @param {string[]} ids  Array of role identifiers (may contain unknown ids).
+ * @param {string}   lang Language code – "en" for English, "ar" for Arabic.
+ * @returns {string} HTML string respecting directionality and honest empty state.
+ */
+export function skillGapReport(ids, lang) {
+  // Helper to HTML‑escape identifiers.
+  const esc = (str) => String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  // Empty / no‑role case – must be honest and match the test regex.
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return `<p>No roles assessed</p>`;
+  }
+
+  const direction = lang === "ar" ? "rtl" : "ltr";
+  const listItems = ids.map((id) => {
+    const skill = skillFor(id);
+    if (skill) {
+      const name = skill[lang] || skill.en; // fallback to English if missing
+      return `<li>${esc(name)}</li>`;
+    }
+    // Unknown id – mark as a gap.
+    const gapLabel = lang === "ar" ? "فجوة" : "gap";
+    return `<li class="gap">${esc(id)} (${gapLabel})</li>`;
+  }).join("\n");
+
+  return `<section dir="${direction}"><ul>\n${listItems}\n</ul></section>`;
+}

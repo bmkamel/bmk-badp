@@ -38,3 +38,10 @@ test('unsloth gated until enough pairs and held-out set',()=>{
 test('feature wave runs first: first 12 catalog tasks are features',()=>{
  assert.ok(productionTasks.slice(0,12).every(t=>t.id.startsWith('feature-')));
  assert.equal(new Set(productionTasks.slice(0,12).map(t=>t.lane)).size,12);});
+import {dailyValue} from '../src/learning-loop.mjs';
+test('daily value target counts merged feature work triple, claims count zero',()=>{
+ const r=dailyValue([{outcome:'published',taskId:'feature-x'},{outcome:'published',taskId:'status-labels'},{outcome:'rejected',taskId:'feature-y'}],{level:2});
+ assert.equal(r.value,4);assert.equal(r.target,9);assert.equal(r.verdict,'growing_below_target');
+ assert.equal(r.laneSlotsPerDay,144);
+ assert.equal(dailyValue([],{level:1}).verdict,'no_merged_bot_value');
+ assert.match(r.label.ar,/[\u0600-\u06FF]/u);});

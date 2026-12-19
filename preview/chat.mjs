@@ -276,3 +276,21 @@ export function editSummary(prompt, lang) {
   return {kind, label};
 }
 
+// Exported utility to profile a prompt
+export function promptProfile(prompt, lang) {
+  // Ensure prompt is a string; otherwise return zeros
+  if (typeof prompt !== 'string') {
+    return Object.freeze({ chars: 0, words: 0, arabic: false, label: '' });
+  }
+  const trimmed = prompt.trim();
+  const chars = trimmed.length;
+  // Simple word split on whitespace for counting
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  // Detect any Arabic script characters
+  const arabic = /[\u0600-\u06FF]/u.test(trimmed);
+  // Build a bilingual label: "English (2 words) / العربية (كلمتين)"
+  const enLabel = `${lang === 'ar' ? '' : 'English'} (${words} word${words === 1 ? '' : 's'})`;
+  const arLabel = `${lang === 'ar' ? '' : 'العربية'} (${words} كلمة${words === 1 ? '' : 'ات'})`;
+  const label = lang === 'ar' ? `${arLabel} / ${enLabel}` : `${enLabel} / ${arLabel}`;
+  return Object.freeze({ chars, words, arabic, label });
+}

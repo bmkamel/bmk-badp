@@ -120,3 +120,31 @@ export function deploymentQueue(cards, lang) {
   const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
   return Object.freeze({ ready, waiting, label });
 }
+
+export function releaseReadiness(cards, lang) {
+  // Return unverified when input is not an array or empty
+  if (!Array.isArray(cards) || cards.length === 0) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ verdict: 'unverified', label, total: 0, verified: 0 });
+  }
+  let verified = 0;
+  let hasFailed = false;
+  for (const c of cards) {
+    const state = c?.deployment?.state;
+    if (state === 'verified') verified++;
+    if (state === 'failed') hasFailed = true;
+  }
+  const total = cards.length;
+  let verdict;
+  if (hasFailed) {
+    verdict = 'blocked';
+  } else if (verified === total) {
+    verdict = 'ready';
+  } else {
+    verdict = 'pending';
+  }
+  const labelEn = `${verified} of ${total}`;
+  const labelAr = `${verified} من ${total}`;
+  const label = lang === 'ar' ? labelAr : labelEn;
+  return Object.freeze({ verdict, label, total, verified });
+}

@@ -72,3 +72,17 @@ export function developmentStageLabel(stage, lang) {
   const locale = lang === 'ar' ? 'ar' : 'en';
   return labels[key][locale];
 }
+
+export function developmentProgress(stage) {
+  const mapping = {
+    inspect: { step: 1, of: 3 },
+    test: { step: 2, of: 3 },
+    preview: { step: 3, of: 3 },
+    done: { step: 3, of: 3 }
+  };
+  const info = mapping[stage];
+  if (info) {
+    return Object.freeze({ step: info.step, of: info.of, fraction: info.step / info.of });
+  }
+  return Object.freeze({ step: 0, of: 3, fraction: 0 });
+}

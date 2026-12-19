@@ -2,6 +2,7 @@ import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {freeRoutes} from '../src/free-route-rotation.mjs';
 import {beehiveLanes,beehiveLaneNames,generatedContractForGap,maintenanceThemes,maintenanceContractForLane,maintenanceContractForGap} from '../src/beehive-contracts.mjs';
 import {recallStoredLessons,recordLesson,lessonPromptBlock} from '../src/reliability.mjs';
+import {productionTaskForGap,productionPlan,productionGap,nextProductionTask} from '../src/production-tasks.mjs';
 
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
@@ -15,6 +16,8 @@ const plans=new Map([
 // so up to twelve lanes can work in parallel without editing the same file.
 export const researchLanes=beehiveLanes;
 export function planForGap(gap,availablePaths){
+ const production=productionTaskForGap(gap);
+ if(production)return productionPlan(production);
  return plans.get(gap)??maintenanceContractForGap(gap)?.plan??generatedContractForGap(gap,{availablePaths})?.plan??null;
 }
 export function researchLaneForGap(gap){
@@ -49,7 +52,7 @@ export function researchShadowPlans({base,sourceBase=base,findings,availablePath
  }
  return eligible.sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap));
 }
-export async function claimResearchShadowDetailed(statement,{base,run,availablePaths,qualified,lane,pathsChangedSince=null}){
+export async function claimResearchShadowDetailed(statement,{base,run,availablePaths,qualified,lane,pathsChangedSince=null,readSource=null}){
  if(!/^[a-f0-9]{40}$/.test(base)||!/^\d+$/.test(run??''))throw Error('invalid_shadow_identity');
  availablePaths=researchLanePaths(lane,availablePaths);
  const roles=['company-director','product-owner','frontend-engineer','unit-test-specialist','quality-lead','scope-reviewer'];
@@ -104,6 +107,16 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
   const lessons=await recallStoredLessons(statement,{gap:item.gap,limit:3});
   const feedback=[qaRepairFeedback(previous.results[0]?.summary),lessonPromptBlock(lessons)].filter(Boolean).join('\n');
   return {...item,qualified:liveQualified,repairFeedback:feedback||null,lessons};
+ }
+ // Single production pipeline first (restructure 2026-12-19): a concrete
+ // catalog task for this lane, with deterministic locked test, outranks
+ // vague research/maintenance contracts that produced publish=0.
+ if(lane&&typeof readSource==='function'){
+  const task=nextProductionTask(lane,readSource);
+  if(task&&availablePaths.includes(task.path)){
+   const claim=await tryClaim({gap:productionGap(task),priority:0,plan:productionPlan(task),sourceBase:base,production:true},{});
+   if(claim)return {claim,reason:null};
+  }
  }
  for(const item of [...candidates.values()].sort((a,b)=>a.priority-b.priority||a.gap.localeCompare(b.gap))){
   // Reserve shared paths atomically across lanes, including overlapping

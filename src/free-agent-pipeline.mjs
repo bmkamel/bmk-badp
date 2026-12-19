@@ -106,7 +106,8 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
   research=r.value;record('researcher',r);
  }
  const inventory=editableFiles.map(path=>({path,bytes:Buffer.byteLength(readFile(path))}));
- const plan=fixedPlan?{value:validatePlan(fixedPlan,editableFiles),provider:'local-policy',model:null,route:'reviewed-research-contract'}:
+ const {lockedTest:fixedTest,...fixedPlanFields}=fixedPlan??{};
+ const plan=fixedPlan?{value:validatePlan(fixedPlanFields,editableFiles),provider:'local-policy',model:null,route:'reviewed-research-contract'}:
   await ask(infer,'planner',{editableFiles:inventory,opportunities:opportunities.slice(0,5),research},v=>validatePlan(v,editableFiles));
  const {contract,searchTerms}=plan.value;record('planner',plan,{contract:contract.id});
  const files=Object.fromEntries(contract.allowedPaths.map(p=>[p,readFile(p)]));
@@ -114,17 +115,23 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  const pick=squad&&typeof squad==='function'?squad(contract):null;
  if(squad&&!pick)throw Error('no_qualified_squad');
  const advice=[];
- for(const id of pick?.advisors??[]){
+ // Deterministic production tasks carry an exact spec + locked test; advisor
+ // calls only burn the free budget that implement/review need end-to-end.
+ for(const id of fixedTest?[]:pick?.advisors??[]){
   const words=(contract.title+' '+contract.objective).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>3);
   const a=await ask(infer,agentFor(id),{task:'Advise the test author and implementer on this contract.',contract:{...contract},excerpts:context},v=>validateAdvice(v,words));
   advice.push({role:id,recommendations:a.value.recommendations});record(id,a);
  }
- const test=await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateTestProposal(v,contract));
+ // Production catalog tasks ship a deterministic locked behaviour test:
+ // model-written tests were the invalid_red_test failure class. The test is
+ // still locked by digest, red on base, green on candidate, suite-gated.
+ const test=fixedTest?{value:validateTestProposal({path:fixedTest.path,content:fixedTest.content},contract),provider:'local-policy',model:null,route:'deterministic-locked-test'}
+  :await ask(infer,'test-author',{contract:{...contract},requiredPath:contract.testPath,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>validateTestProposal(v,contract));
  record('test-author',test,{testDigest:test.value.digest});
  if(prepareOnly)return Object.freeze({mode:'shadow-prepared',base,research,contract:{...contract,searchTerms},
   test:{path:test.value.path,content:test.value.content,digest:test.value.digest},squad:pick,stages,advice,published:false});
  const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
- const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>refineImplementation(v,contract,files));
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file by anchoring on the final lines shown. Include Arabic and English text wherever the objective requires it.',...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>refineImplementation(v,contract,files));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
  applyCandidatePatches(contract,files,impl.value.patches);
  record(pick?.implementer??'implementer',impl,{patches:impl.value.patches.length});
@@ -150,7 +157,7 @@ export async function implementPrepared({prepared,preflight,base,editableFiles,r
  const files=Object.fromEntries(contract.allowedPaths.map(p=>[p,readFile(p)]));
  const context=excerptContext(files,searchTerms);
  const implementer=pick.implementer==='frontend-engineer'?'implementer':agentFor(pick.implementer);
- const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,advice:prepared.advice,
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,advice:prepared.advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file by anchoring on the final lines shown. Include Arabic and English text wherever the objective requires it.',
   ...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>{
   return refineImplementation(v,contract,files);
  });

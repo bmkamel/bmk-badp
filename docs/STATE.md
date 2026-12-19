@@ -1,6 +1,6 @@
 # BADP current state — single source of truth
 
-**Last updated: 2026-12-16 (night, Asia/Dubai).** If any other doc contradicts
+**Last updated: 2026-12-19 (Asia/Dubai). Production restructure: see docs/production-restructure.md — concrete catalog tasks with deterministic locked tests replace vague maintenance contracts as the primary work supply; publish=0 root cause was candidate generation, not infrastructure.** If any other doc contradicts
 this file, this file wins and the other doc is stale. External reviewers and AI
 agents (ChatGPT Codex, Claude, etc.): read this first, then the code. Do not
 rework, revert, or "fix" the state described here without evidence it is wrong.

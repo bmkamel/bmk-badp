@@ -9,7 +9,7 @@ import {adaptiveLaneCount,productionGate,MAX_PUBLISH_LANES} from './free-model-b
 // Smallest, most publishable lanes first: single-file preview surfaces with
 // deterministic maintenance contracts. Rotate the window by UTC day so all
 // lanes get turns across days without running all of them every cycle.
-export const PUBLISH_LANES=Object.freeze(['ui','roster','roles','chat-result','skills','office','release','chat','engineering','development','office-page','office-chat']);
+export const PUBLISH_LANES=Object.freeze(['chat-result','skills','roles','roster','release','engineering','development','office','chat','office-chat','ui','office-page']);
 export function lanePlan(spentRatio=0,nowMs=Date.now()){
  const gate=productionGate(spentRatio);
  const count=Math.min(gate.lanes,MAX_PUBLISH_LANES);

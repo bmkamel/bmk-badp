@@ -260,3 +260,19 @@ export async function chatRoute(request, env, context, headers) {
     return reply({error: 'storage_unavailable'}, 503);
   }
 }
+
+export function editSummary(prompt, lang) {
+  const edit = parseEdit(prompt);
+  if (!edit) return {kind: 'none', label: lang === 'ar' ? 'لا تعديل تم اكتشافه' : 'No edit detected'};
+  const kind = edit.heading ? 'heading' : edit.paragraph ? 'paragraph' : 'none';
+  let label;
+  if (kind === 'heading') {
+    label = lang === 'ar' ? `تغيير العنوان إلى "${edit.heading}"` : `Change title to "${edit.heading}"`;
+  } else if (kind === 'paragraph') {
+    label = lang === 'ar' ? `تغيير الفقرة إلى "${edit.paragraph}"` : `Change paragraph to "${edit.paragraph}"`;
+  } else {
+    label = lang === 'ar' ? 'لا تعديل تم اكتشافه' : 'No edit detected';
+  }
+  return {kind, label};
+}
+

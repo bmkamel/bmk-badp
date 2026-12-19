@@ -174,3 +174,12 @@ export function activeCardCount(cards) {
   }
   return count;
 }
+
+export function unverifiedCardCount(cards) {
+  if (!Array.isArray(cards)) return 0;
+  let count = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state !== 'verified') count++;
+  }
+  return count;
+}

@@ -3,7 +3,7 @@
 // Only facts already proven in docs/STATE.md and owner reports are listed;
 // no invented titles or merge SHAs. DB rows with the same PR replace these.
 // gap is recorded so the growth report can value feature work honestly.
-const pub=(pr,gap,merged)=>Object.freeze({pr,gap,title:'BADP research: '+gap,
+const pub=(pr,gap,merged)=>Object.freeze({pr,gap,title:'BADP research: '+gap+' (#'+pr+')',
  mergedAt:Date.parse(merged)/1000,deployedAt:Date.parse(merged)/1000});
 export const knownBotPublications=Object.freeze([
  pub(494,'production-feature-chat-summary','2026-12-19T13:36:58Z'),

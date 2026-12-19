@@ -75,3 +75,26 @@ export async function engineeringRoute(request, env, headers) {
     return reply(recorded ?? {error:'queue_unavailable'}, recorded ? 202 : 503);
   } catch { return reply({error:'queue_unavailable'}, 503); }
 }
+
+// Bilingual queue stage labels
+export function queueStageLabel(status, lang) {
+  const en = {
+    queued: "Queued",
+    running: "Running",
+    paused: "Paused",
+    blocked: "Blocked",
+    verified: "Verified",
+    needs_scope: "Needs Scope"
+  };
+  const ar = {
+    queued: "مُقَطَع",
+    running: "جاري التنفيذ",
+    paused: "مُوقَف",
+    blocked: "محجوب",
+    verified: "مُتحقق",
+    needs_scope: "يحتاج إلى نطاق"
+  };
+  const map = lang === "ar" ? ar : en;
+  const label = map[status] || map["queued"];
+  return label;
+}

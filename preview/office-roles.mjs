@@ -116,3 +116,20 @@ export const authoritySummary = (id) => {
     canApprove
   });
 };
+
+export const roleReadiness = (id, assignments) => {
+  const roleExists = roleProfiles.some(r => r.id === id);
+  if (!roleExists) {
+    return Object.freeze({ verdict: 'unverified', active: 0, blocked: 0 });
+  }
+  let blocked = 0;
+  let active = 0;
+  for (const a of assignments) {
+    const aid = a.role ?? a.id;
+    if (aid !== id) continue;
+    if (a.status === 'blocked') blocked++;
+    else if (a.status === 'running' || a.status === 'assigned') active++;
+  }
+  const verdict = blocked > 0 ? 'blocked' : active > 0 ? 'active' : 'idle';
+  return Object.freeze({ verdict, active, blocked });
+};

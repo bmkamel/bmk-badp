@@ -98,3 +98,48 @@ export function queueStageLabel(status, lang) {
   const label = map[status] || map["queued"];
   return label;
 }
+
+// Queue health assessment
+export function queueHealth(tasks, lang) {
+  // Unverified when input is not an array
+  if (!Array.isArray(tasks)) {
+    return {
+      verdict: 'unverified',
+      label: queueStageLabel('needs_scope', lang),
+      blocked: 0,
+      queued: 0,
+      running: 0
+    };
+  }
+  let blocked = 0, queued = 0, running = 0;
+  for (const t of tasks) {
+    switch (t.status) {
+      case 'blocked':
+        blocked++;
+        break;
+      case 'queued':
+        queued++;
+        break;
+      case 'running':
+        running++;
+        break;
+    }
+  }
+  let verdict;
+  if (blocked > 0) {
+    verdict = 'blocked';
+  } else if (queued > 0 && queued > running * 2) {
+    verdict = 'saturated';
+  } else if (running > 0) {
+    verdict = 'flowing';
+  } else {
+    verdict = 'idle';
+  }
+  return {
+    verdict,
+    label: queueStageLabel(verdict, lang),
+    blocked,
+    queued,
+    running
+  };
+}

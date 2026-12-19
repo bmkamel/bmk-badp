@@ -118,7 +118,7 @@ if(mode==='propose'){
   const implementationRoutes=shadowImplementationRoutes(configured);
   if(automated&&!implementationRoutes.length)throw Error('independent_reviewer_unavailable');
   let claimReason=null;
-  if(automated)({claim,reason:claimReason}=await claimResearchShadowDetailed(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE,
+  if(automated)({claim,reason:claimReason}=await claimResearchShadowDetailed(statement,{base,run:process.env.GITHUB_RUN_ID,availablePaths:editableFiles,qualified:qualifiedRoles,lane:process.env.BADP_RESEARCH_LANE,readSource:read,
    // Rebase ancestor research only across a proven ancestor with a real diff;
    // anything else (force-push, shallow checkout) returns null and is skipped.
    pathsChangedSince:async sourceBase=>{

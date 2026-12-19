@@ -8,6 +8,7 @@ test('no evidence stays unverified, never growing',()=>{
 test('feature and feature2 publications earn feature value',()=>{
  assert.equal(isFeatureTask('production-feature2-report-actions'),true);
  assert.equal(isFeatureTask('production-queue-stage-labels'),false);
+ assert.equal(isFeatureTask('production-feature3-growth-strip'),true);
  const r=growthReport([pub('2026-12-19','production-feature-metrics-health'),
   pub('2026-12-19','production-feature2-report-actions'),
   pub('2026-12-19','production-queue-stage-labels')]);
@@ -30,3 +31,11 @@ test('weak lanes become next focus with denominators',()=>{
  const r=growthReport(ev);
  assert.deepEqual(r.weakLanes,['office']);assert.equal(r.nextFocus,'coach_weak_lanes');
  assert.equal(r.scores.byLane.office.attempts,4);assert.equal(r.scores.byLane.office.publishRate,0);});
+test('attempt rows and numeric DB dates never inflate publications',()=>{
+ const events=eventsFromEvidence({
+  publications:[{pr:490,gap:'production-feature-office-health',merged_at:Date.parse('2026-12-19T13:04:59Z')/1000}],
+  attempts:[{state:'done',task:'production-feature-office-health',started_at:Date.parse('2026-12-18T10:00:00Z')/1000}]});
+ assert.equal(events[0].at,'2026-12-19');
+ const r=growthReport(events);
+ assert.equal(r.value.publications,1);assert.equal(r.value.value,3);
+ assert.equal(r.growth.sustainedDays,1);});

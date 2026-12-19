@@ -1,5 +1,6 @@
 import {reliabilityMetrics,lessonPromptBlock} from '../src/reliability.mjs';
 import {knownBotPublications} from '../src/progress-data.mjs';
+import {growthReport,eventsFromEvidence} from '../src/growth-report.mjs';
 
 // Visible progress: merged bot work, funnel, cycle time, stalls, lessons.
 // Read-only GET, authenticated by the worker route. D1 economy: three
@@ -21,7 +22,15 @@ export async function progressData(env={}){
        ORDER BY occurrences DESC,category LIMIT 10`),
  ]):[[],[],[]];
  const metrics=reliabilityMetrics({attempts,publications:[...publications,...knownBotPublications]});
- const data={...metrics,lessons:lessons.map(l=>({category:l.category,type:l.task_type,occurrences:Number(l.occurrences)||1})),
+ // Growth evidence (child-growth vision): learning loop + curriculum +
+ // daily value composed from merged bot publications and recorded attempts.
+ // Seed rows carry gap so feature work is valued; DB rows replace by PR in
+ // the changelog, and dedupe here by PR so seed+DB never double-count.
+ const seen=new Set();const pubs=[];
+ for(const p of [...publications,...knownBotPublications]){
+  if(p?.pr!=null){if(seen.has(p.pr))continue;seen.add(p.pr);}pubs.push(p);}
+ const growth=growthReport(eventsFromEvidence({publications:pubs,attempts}));
+ const data={...metrics,growth,lessons:lessons.map(l=>({category:l.category,type:l.task_type,occurrences:Number(l.occurrences)||1})),
   lessonPrompt:lessonPromptBlock(lessons),sourceSha:env.SOURCE_SHA??null};
  if(key)cache={key,at:Date.now(),data};
  return data;
@@ -45,6 +54,9 @@ export async function progressPage(env={},lang='en'){
 <main><h1>${t('Real progress, every open','تقدم حقيقي عند كل فتح')}</h1>
 <p>${t('Merged bot publications only — not dashboard counters.','منشورات البوت المدمجة فقط — ليست عدّادات لوحة.')} <a href="/dashboard/office${ar?'?lang=ar':''}">${t('Office','المكتب')}</a> · <a href="/api/progress">/api/progress</a></p>
 <section><h2>${t('Progress changelog','سجل التقدم')}</h2><ul>${rows||`<li>${t('Nothing merged yet.','لا شيء مدمج بعد.')}</li>`}</ul></section>
+<section><h2>${t('Daily growth evidence','أدلة النمو اليومي')}</h2>
+<p>${t('Verdict','الحكم')}: ${esc(d.growth?.verdict??'no_evidence')} · ${t('Merged bot publications','منشورات البوت المدمجة')}: ${d.growth?.value?.publications??0} · ${t('Daily value','القيمة اليومية')}: ${d.growth?.value?.value??0}/${d.growth?.value?.target??'—'} · ${t('Curriculum','المنهج')}: L${d.growth?.curriculum?.level??1} · ${t('Sustained days','أيام مستدامة')}: ${d.growth?.growth?.sustainedDays??0} · ${t('Next focus','التركيز التالي')}: ${esc(d.growth?.nextFocus??'collect_first_evidence')}</p>
+<ul>${(d.growth?.lines??[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>
 <section><h2>${t('Reliability funnel','قمع الاعتمادية')}</h2>
 <p>${t('Claimed','المُطالب بها')}: ${d.funnel.claimed} · ${t('Terminal','المنتهية')}: ${d.funnel.terminal} · handoff_ready: ${d.funnel.handoffReady} (${d.funnel.terminalSuccessPercent}%) · ${t('Merged/deployed','مدمج/منشور')}: ${d.funnel.mergedOrDeployed}</p>
 <p>${t('Cycle time median / p90 (seconds)','زمن الدورة الوسيط / p90 (ثانية)')}: ${d.cycleTimeSeconds.median??'—'} / ${d.cycleTimeSeconds.p90??'—'} (${d.cycleTimeSeconds.samples} ${t('samples','عينة')})</p>

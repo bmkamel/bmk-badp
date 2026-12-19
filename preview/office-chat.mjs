@@ -175,3 +175,12 @@ async function officeOrder(db, routes, kind, caps) {
     return rankRoutes(routes,{history,budgets,caps,kind});
   } catch { return routes; }
 }
+
+export function officeChatSummary(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const nearLimit = total >= 4;
+  const label = lang === 'ar' 
+    ? `الإجمالي: ${total} (الحد قريب: ${nearLimit})` 
+    : `Total: ${total} (Near limit: ${nearLimit})`;
+  return { total, nearLimit, label };
+}

@@ -85,3 +85,16 @@ export function workspaceSummary(cards) {
   }
   return Object.freeze({ total, active, deployed, unverified });
 }
+
+export function workspaceProgress(cards, lang) {
+  const total = cards?.length ?? 0;
+  let deployed = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') deployed++;
+  }
+  const percent = total === 0 ? null : Math.round((deployed / total) * 100);
+  const labelEn = total === 0 ? 'unverified' : `${deployed} of ${total}`;
+  const labelAr = total === 0 ? 'غير مُتحقق' : `${deployed} من ${total}`;
+  const label = lang === 'ar' ? labelAr : labelEn;
+  return Object.freeze({ total, deployed, percent, label });
+}

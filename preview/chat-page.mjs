@@ -658,4 +658,21 @@ ${[['all',t('Recent records','السجلات الحديثة')],['active',t('Acti
 </main></div><script src="/dashboard/chat.js" defer></script></html>`;
 }
 
+export function chatStatusBanner(state, lang) {
+  const ar = lang === 'ar';
+  const msgs = {
+    ready: { en: 'Ready', ar: 'جاهز' },
+    working: { en: 'Working', ar: 'جاري العمل' },
+    blocked: { en: 'Blocked', ar: 'محجوز' },
+    paused: { en: 'Paused', ar: 'متوقف' }
+  };
+  let text;
+  if (msgs[state]) {
+    text = ar ? msgs[state].ar : msgs[state].en;
+  } else {
+    text = ar ? 'غير مؤكد' : 'Unverified';
+  }
+  const dir = ar ? 'rtl' : 'ltr';
+  return `<section role="status" dir="${dir}">${text}</section>`;
+}
 export const chatScript = '('+client.toString()+')();';

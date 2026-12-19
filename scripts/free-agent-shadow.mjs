@@ -2,7 +2,7 @@ import {teamFeedback,freeRoutes} from '../src/free-route-rotation.mjs';
 import {claimResearchShadowDetailed,finishResearchShadow,shadowFailureOutcome,createResearchHandoff,qaFailureOutcome,reviewRejectCategories,reviewOutcome} from './research-shadow-intake.mjs';
 import {sha256} from '../src/test-first-verifier.mjs';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {discoverRepository} from '../src/repository-discovery.mjs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
@@ -12,7 +12,7 @@ import {lanePlan,laneAdmitted} from '../src/radical-publish.mjs';
 import {isSubstantiveCandidate,INSUBSTANTIAL_REASON} from '../src/substance-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
 import {createFreeAgentInfer} from '../src/free-agent-transport.mjs';
-import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
+import {proposeCandidate,preflightPrepared,implementPrepared,verifyProposal,selfCheckCandidate,reviewProposal,shadowImplementationRoutes} from '../src/free-agent-pipeline.mjs';
 import {roleActivation,roleAgent,selectSquad,qualifyWave,activationSummary} from '../src/role-activation.mjs';
 import {createActivityRecorder} from '../src/agent-activity.mjs';
 import {cachedStatement,d1DeferReason} from '../src/d1-read-economy.mjs';
@@ -30,6 +30,29 @@ const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024,t
 const base=process.env.BADP_BASE_SHA??git(['rev-parse','HEAD']).trim();
 const save=value=>writeFileSync(out,JSON.stringify(value,null,1)+'\n',{flag:'wx'});
 const load=path=>JSON.parse(readFileSync(path,'utf8'));
+// Isolated self-check runner: candidate code runs in a fresh network
+// namespace (loopback only), privileges dropped, empty environment — the
+// same isolation as the credential-free verify job. Model keys and the D1
+// token exist only in this parent process and are never inherited.
+export function isolatedRunTests(dir,files=[]){
+ const node=process.execPath;
+ const inner='ip link set dev lo up && exec "$@"';
+ const result=spawnSync('sudo',['unshare','--net','--','/bin/sh','-c',inner,'sh',
+  'setpriv','--reuid='+process.getuid(),'--regid='+process.getgid(),'--clear-groups','--no-new-privs','--bounding-set=-all',
+  'env','-i','PATH=/usr/local/bin:/usr/bin:/bin','HOME='+dir,'NODE_ENV=test',
+  node,'--test','--test-reporter=tap',...files],
+  {cwd:dir,encoding:'utf8',timeout:60000,maxBuffer:2*1024*1024,env:{PATH:'/usr/local/bin:/usr/bin:/bin'}});
+ const output=String((result.stdout??'')+(result.stderr??''));
+ const failures=Number(output.match(/^# fail (\d+)\s*$/m)?.[1]);
+ const assertionFailures=(output.match(/^\s+code: 'ERR_ASSERTION'\s*$/gm)??[]).length;
+ return {passed:result.status===0&&!result.error,
+  assertionFailure:result.status===1&&!result.error&&failures>0&&assertionFailures===failures,
+  output:output.slice(-4000),
+  diagnostics:{exitCode:Number.isInteger(result.status)?result.status:null,
+   processError:result.error?String(result.error.code??'other'):'none',
+   failedTests:output.split('\n').filter(line=>/^not ok \d+ - /.test(line)).slice(0,20).map(line=>line.slice(0,180)),
+   reportedFailures:Number.isFinite(failures)?failures:null}};
+}
 
 const researchSources=Object.freeze([
  ['wcag-target-size','https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html'],
@@ -202,7 +225,8 @@ if(mode==='propose'){
    const paths=git(['ls-tree','-r','--name-only','-z',base]).split('\0').filter(Boolean);
    const proposal=await implementPrepared({prepared:draft.proposal,preflight:gate.evidence,base,
     editableFiles:paths.filter(isImplementationPath).filter(p=>Buffer.byteLength(git(['show',base+':'+p]))<=60000),
-    readFile:p=>git(['show',base+':'+p]),infer:guarded,squad:c=>selectSquad(c,qualified),agentFor:roleAgent,repairFeedback:draft.repairFeedback});
+    readFile:p=>git(['show',base+':'+p]),infer:guarded,squad:c=>selectSquad(c,qualified),agentFor:roleAgent,repairFeedback:draft.repairFeedback,
+    selfCheck:({contract,test,patches})=>selfCheckCandidate({contract,test,patches,repoDir:process.cwd(),runTests:isolatedRunTests})});
    save({status:'proposed',proposal,usage:[...draft.usage,...usage],researchGap:gap});
   }
  }catch(error){

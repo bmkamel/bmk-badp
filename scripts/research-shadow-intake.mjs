@@ -86,7 +86,7 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
  // Atomic reservation shared by research and maintenance claims: pause gate,
  // per-revision attempt cap, cooldown, path conflicts, and a global done
  // block so rebasing or a new round never redoes finished work.
- async function tryClaim(item,{proposalBases=null,conflicts=[],runningConflicts=[]}={}){
+ async function tryClaim(item,{proposalBases=null,conflicts=[],runningConflicts=[],maxAttempts=3}={}){
   const conflictClause=conflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${conflicts.map(()=>'?').join(',')}) AND (state='done' OR (state='running' AND started_at>unixepoch()-5400)))`:'';
   const runningClause=runningConflicts.length?` AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task IN (${runningConflicts.map(()=>'?').join(',')}) AND state='running' AND started_at>unixepoch()-5400)`:'';
   const proposalClause=proposalBases?`AND EXISTS(SELECT 1 FROM research_proposals WHERE gap=? AND base_sha IN (${proposalBases.map(()=>'?').join(',')}) AND decision='qualification_required')`:'';
@@ -94,27 +94,31 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
    SELECT 'company-director',?,?,'plan','running',?,'Dispatched bounded research candidate for offline verification'
    WHERE EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
    ${proposalClause}
-   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<3
+   AND (SELECT count(*) FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?)<?
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND task=? AND state IN ('done','needs_owner'))
    AND NOT EXISTS(SELECT 1 FROM agent_activity WHERE role_id='company-director' AND route=? AND task=?
     AND (run_id=? OR state='done' OR state='needs_owner'
      OR (state='running' AND started_at>unixepoch()-5400)
      OR (state='failed' AND (summary IS NULL OR summary NOT IN ('retryable_capacity','retryable_qa_baseline','retryable_qa_candidate','retryable_qa_regression','retryable_review_reject') OR COALESCE(ended_at,started_at)>unixepoch()-300))))
    ${conflictClause}${runningClause}
-   RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
+   RETURNING id`,run,item.gap,route,...(proposalBases?[item.gap,...proposalBases]:[]),route,item.gap,maxAttempts,item.gap,route,item.gap,run,...(conflicts.length?[route,...conflicts]:[]),...(runningConflicts.length?[route,...runningConflicts]:[]));
   if(result.results.length!==1)return null;
   const previous=await statement("SELECT summary FROM agent_activity WHERE role_id='company-director' AND phase='plan' AND route=? AND task=? AND state='failed' ORDER BY id DESC LIMIT 1",route,item.gap);
   const lessons=await recallStoredLessons(statement,{gap:item.gap,limit:3});
   const feedback=[qaRepairFeedback(previous.results[0]?.summary),lessonPromptBlock(lessons)].filter(Boolean).join('\n');
   return {...item,qualified:liveQualified,repairFeedback:feedback||null,lessons};
  }
+ // Production catalog head must not deadlock: with the generic 3-attempt
+// cap and no publish, base never changes and the same head task blocks the
+// lane forever (team #199/#200 burned two attempts). Catalog tasks get 12
+// bounded attempts with the same cooldown; every gate still applies.
  // Single production pipeline first (restructure 2026-12-19): a concrete
  // catalog task for this lane, with deterministic locked test, outranks
  // vague research/maintenance contracts that produced publish=0.
  if(lane&&typeof readSource==='function'){
   const task=nextProductionTask(lane,readSource);
   if(task&&availablePaths.includes(task.path)){
-   const claim=await tryClaim({gap:productionGap(task),priority:0,plan:productionPlan(task),sourceBase:base,production:true},{});
+   const claim=await tryClaim({gap:productionGap(task),priority:0,plan:productionPlan(task),sourceBase:base,production:true},{maxAttempts:12});
    if(claim)return {claim,reason:null};
   }
  }

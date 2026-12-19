@@ -37,6 +37,9 @@ test('lane admission: only planned lanes spend budget, rest stand down',()=>{
  // Non-lane invocations (no BADP_RESEARCH_LANE) are never gated.
  assert.equal(laneAdmitted(undefined,0,day),true);
  assert.equal(laneAdmitted('',0,day),true);});
-test('lane window rotates by day, never exceeds budget lanes',()=>{
- const a=lanePlan(0,Date.UTC(2026,11,17)).lanes,b=lanePlan(0,Date.UTC(2026,11,18)).lanes;
- assert.notDeepEqual(a,b);assert.equal(new Set([...a,...b]).size,6);});
+test('lane window rotates per 30m cycle slot, all lanes within 2h',()=>{
+ const t0=Date.UTC(2026,11,19,12,0);
+ const windows=[0,1,2,3].map(i=>lanePlan(0,t0+i*1800000).lanes);
+ for(const w of windows)assert.equal(w.length,3);
+ assert.equal(new Set(windows.flat()).size,12);
+ assert.notDeepEqual(windows[0],windows[1]);});

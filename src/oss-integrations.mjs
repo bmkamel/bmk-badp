@@ -47,6 +47,7 @@ const CODING_TOOLS = Object.freeze({
   opencode: { licence: 'MIT', argv: (t) => ['opencode', 'run', '--model', t.model, t.prompt] },
   openhands: { licence: 'MIT', argv: (t) => ['openhands', '--headless', '--task', t.prompt] },
   aider: { licence: 'Apache-2.0', argv: (t) => ['aider', '--model', t.model, '--yes-always', '--no-auto-commits', '--message', t.prompt] },
+  goose: { licence: 'Apache-2.0', argv: (t) => ['goose', 'run', '--no-session', '-t', t.prompt] },
 });
 export function buildCodingLane(input = {}) {
   const tool = CODING_TOOLS[input.tool];

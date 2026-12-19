@@ -133,3 +133,22 @@ export const roleReadiness = (id, assignments) => {
   const verdict = blocked > 0 ? 'blocked' : active > 0 ? 'active' : 'idle';
   return Object.freeze({ verdict, active, blocked });
 };
+
+// Export handoffChain: returns a frozen array of role ids following handoff links
+// starting from the given id, stopping before repeats or when the handoff points to
+// 'owner' or an unknown role. Unknown start returns an empty frozen array.
+export const handoffChain = (startId) => {
+  const visited = new Set();
+  const ids = [];
+  let currentId = startId;
+  while (currentId && !visited.has(currentId)) {
+    const role = roleProfiles.find(r => r.id === currentId);
+    if (!role) break; // unknown start or dead end
+    ids.push(role.id);
+    visited.add(currentId);
+    const next = role.handoff;
+    if (!next || next === 'owner' || next === 'unknown') break;
+    currentId = next;
+  }
+  return Object.freeze(ids);
+};

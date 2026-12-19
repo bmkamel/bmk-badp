@@ -151,3 +151,11 @@ export function bottleneckTask(tasks) {
   const queued = tasks.find(t => t.status === 'queued');
   return queued ? { id: queued.id, status: queued.status } : null;
 }
+
+// Queue completion forecast
+export function queueForecast(tasks, perHour) {
+  const queued = Array.isArray(tasks) ? tasks.filter(t => t.status === 'queued').length : 0;
+  const hours = perHour > 0 ? Math.round((queued / perHour) * 10) / 10 : null;
+  const verdict = hours === null ? 'unverified' : queued === 0 ? 'clear' : 'forecast';
+  return Object.freeze({ queued, hours, verdict });
+}

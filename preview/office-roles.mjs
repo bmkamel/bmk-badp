@@ -152,3 +152,14 @@ export const handoffChain = (startId) => {
   }
   return Object.freeze(ids);
 };
+
+// Export authorityCounts: returns a frozen object counting roleProfiles by authorityKind.
+// The sum of all counts equals roleProfiles.length and each count is a positive integer.
+export const authorityCounts = () => {
+  const counts = {};
+  for (const r of roleProfiles) {
+    const kind = r.authorityKind;
+    counts[kind] = (counts[kind] || 0) + 1;
+  }
+  return Object.freeze(counts);
+};

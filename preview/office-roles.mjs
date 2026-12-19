@@ -71,3 +71,23 @@ export const roleProfiles = Object.freeze(officeRoster.map(role => { /* data-bad
  return Object.freeze({id: role.id, authority: authority[r[1]], authorityKind: r[1], inputs: r[2], outputs: r[3], handoff: r[4]});
 }));
 if (roleProfiles.length !== 44 || rows.length !== 44) throw Error('role_profiles_incomplete');
+
+// Export escalationPath: returns a frozen array of frozen {id, authorityKind}
+// following handoff links from the given role id, stopping before repeats
+// or when the handoff points to 'owner' or an unknown role. Unknown start returns empty.
+export const escalationPath = (startId) => {
+  const visited = new Set();
+  const path = [];
+  let currentId = startId;
+  while (currentId && !visited.has(currentId)) {
+    const role = roleProfiles.find(r => r.id === currentId);
+    if (!role) break; // unknown start or dead end
+    // push frozen entry
+    path.push(Object.freeze({ id: role.id, authorityKind: role.authorityKind }));
+    visited.add(currentId);
+    const next = role.handoff;
+    if (!next || next === 'owner' || next === 'unknown') break;
+    currentId = next;
+  }
+  return Object.freeze(path);
+};

@@ -91,3 +91,28 @@ export const escalationPath = (startId) => {
   }
   return Object.freeze(path);
 };
+
+// Export authoritySummary: returns a frozen object with role authority details.
+// known is true when the role exists, false otherwise. canApprove is true only when
+// authorityKind includes the substring "approv" case‑insensitively.
+export const authoritySummary = (id) => {
+  const role = roleProfiles.find(r => r.id === id);
+  if (!role) {
+    return Object.freeze({
+      id,
+      known: false,
+      authorityKind: null,
+      handoff: null,
+      canApprove: false
+    });
+  }
+  const kind = role.authorityKind;
+  const canApprove = /approv/i.test(kind);
+  return Object.freeze({
+    id: role.id,
+    known: true,
+    authorityKind: kind,
+    handoff: role.handoff,
+    canApprove
+  });
+};

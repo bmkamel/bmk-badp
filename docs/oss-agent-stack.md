@@ -78,3 +78,11 @@ or duplication — recorded so no agent re-adds it blindly).
   Apache-2.0, Unsloth core Apache-2.0 + AGPL companions).
 - MCP: thefrontierwire.com, techloghub.com (GitHub MCP MIT, Playwright MCP
   Apache-2.0, least-privilege guidance).
+
+## Wave 3 (2026-12-19, after PR #480)
+Catalog replenished to 48 tasks (wave 3, one per lane, deterministic red
+tests verified). Aider joins the sandboxed coding lane as fallback
+(Apache-2.0, no auto-commits, candidate only). Inspect AI eval-task builder
+(MIT) gates specialist routing on held-out samples. LiteLLM self-host
+gateway config (MIT) refuses paid routes by construction. Live hosts remain
+gated on sustained bot publication; no quality claim from tool count.

@@ -143,3 +143,11 @@ export function queueHealth(tasks, lang) {
     running
   };
 }
+
+export function bottleneckTask(tasks) {
+  if (!Array.isArray(tasks)) return null;
+  const blocked = tasks.find(t => t.status === 'blocked');
+  if (blocked) return { id: blocked.id, status: blocked.status };
+  const queued = tasks.find(t => t.status === 'queued');
+  return queued ? { id: queued.id, status: queued.status } : null;
+}

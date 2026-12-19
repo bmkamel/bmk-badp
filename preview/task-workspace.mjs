@@ -71,3 +71,17 @@ export function taskWorkspace({tasks = [], intake = [], paused = false} = {}) {
   });
  });
 }
+
+export function workspaceSummary(cards) {
+  if (!Array.isArray(cards)) {
+    return Object.freeze({ total: 0, active: 0, deployed: 0, unverified: 0 });
+  }
+  const total = cards.length;
+  let active = 0, deployed = 0, unverified = 0;
+  for (const c of cards) {
+    if (c?.active) active++;
+    const state = c?.deployment?.state;
+    if (state === 'verified') deployed++; else if (state === 'unverified') unverified++;
+  }
+  return Object.freeze({ total, active, deployed, unverified });
+}

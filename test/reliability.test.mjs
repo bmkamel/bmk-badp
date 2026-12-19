@@ -68,7 +68,7 @@ test('changelog dedupes merged bot work, newest first, seed proven',()=>{
  const entries=buildChangelog([...knownBotPublications,
   {pr:325,title:'DB row wins by being first',merged_at:2000,deployed_at:2100},
   {pr:999,title:'unmerged',merged:false}]);
- assert.deepEqual(entries.map(e=>e.pr),[325,324,314]);
+ assert.deepEqual(entries.map(e=>e.pr),[494,493,492,491,490,487,486,482,479,477,472,325,324,314]);
  assert.match(changelogMarkdown(entries),/#325/);
  assert.equal(entries[0].verified,true);
 });
@@ -83,7 +83,7 @@ test('metrics funnel, cycle time and stall detection',()=>{
  const m=reliabilityMetrics({attempts:rows,publications:knownBotPublications,now});
  assert.equal(m.funnel.claimed,5);
  assert.equal(m.funnel.handoffReady,1);
- assert.equal(m.funnel.mergedOrDeployed,3);
+ assert.equal(m.funnel.mergedOrDeployed,14);
  assert.equal(m.cycleTimeSeconds.median,600);
  assert.equal(m.topRejection.category,'capacity');
  assert.equal(m.stalled,true);
@@ -96,10 +96,14 @@ test('metrics funnel, cycle time and stall detection',()=>{
 
 test('progress page/API data shows seed without DB; routes require auth',async()=>{
  const data=await progressData({});
- assert.deepEqual(data.changelog.map(e=>e.pr),[325,324,314]);
+ assert.deepEqual(data.changelog.map(e=>e.pr),[494,493,492,491,490,487,486,482,479,477,472,325,324,314]);
+ assert.equal(data.growth.value.publications,14);
+ assert.equal(data.growth.value.value,24,'5 feature/feature2 pubs x3 + 9 label pubs');
+ assert.equal(data.growth.growth.sustainedDays,2,'two publication days is not sustained');
+ assert.equal(data.growth.verdict,'early_growth_not_sustained');
  const html=await progressPage({},'ar');
  assert.match(html,/تقدم حقيقي/);
- assert.match(html,/#325/);
+ assert.match(html,/#494/);assert.match(html,/أدلة النمو اليومي/);
  for(const p of ['/api/progress','/dashboard/progress']){
   const r=await worker.fetch(new Request('https://example.com'+p));
   assert.equal(r.status,401,p);

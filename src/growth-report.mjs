@@ -7,20 +7,21 @@
 import {dailyGrowth,scoreboard,curriculumLevel,dailyValue,selfReview} from './learning-loop.mjs';
 
 const rows=(events)=>(Array.isArray(events)?events:[]).filter(e=>e&&typeof e==='object');
-export const isFeatureTask=(id)=>/feature2?-/u.test(String(id??''));
+const dayOf=(v)=>Number.isFinite(Number(v))&&Number(v)>1e8
+ ?new Date(Number(v)*(Number(v)>1e11?1:1000)).toISOString().slice(0,10)
+ :String(v??'').slice(0,10);
+export const isFeatureTask=(id)=>/feature\d*-/u.test(String(id??''));
 // Normalise bot_publications / agent_activity rows into learning events.
 export function eventsFromEvidence({publications=[],attempts=[]}={}){
  const pubs=rows(publications).map(p=>Object.freeze({
   type:'bot_publication',outcome:'published',
-  at:p.mergedAt?new Date(Number(p.mergedAt)*1000).toISOString().slice(0,10)
-    :String(p.merged_at??p.at??'').slice(0,10),
+  at:dayOf(p.mergedAt??p.merged_at??p.at),
   gap:p.gap??null,taskId:p.gap??p.taskId??null,pr:p.pr??null}));
  const tries=rows(attempts)
   .filter(a=>a.state==='done'||a.state==='failed')
   .map(a=>Object.freeze({
    outcome:a.state==='done'?'published':'rejected',
-   at:a.started_at?new Date(Number(a.started_at)*1000).toISOString().slice(0,10)
-     :String(a.at??'').slice(0,10),
+   at:dayOf(a.started_at??a.at),
    lane:a.lane??'unknown',model:a.model??'unknown',
    promptVersion:a.promptVersion??'unknown',taskId:a.task??null,
    category:a.category??null}));
@@ -28,7 +29,9 @@ export function eventsFromEvidence({publications=[],attempts=[]}={}){
 }
 export function growthReport(events=[],{lang='en'}={}){
  const list=rows(events);
- const growth=dailyGrowth(list);
+ const pubEvents=list.filter(e=>e.type==='bot_publication');
+ const growth=dailyGrowth(list.map(e=>e.type!=='bot_publication'&&e.outcome==='published'
+  ?{...e,outcome:'attempt_done'}:e));
  const scores=scoreboard(list);
  const curriculum=curriculumLevel({
   sustainedDays:growth.sustainedDays,
@@ -36,7 +39,7 @@ export function growthReport(events=[],{lang='en'}={}){
   attempts:scores.overall.attempts});
  // dailyValue only recognises 'feature-'; normalise feature2 ids so the
  // second feature wave earns feature value, not label value.
- const normalised=list.map(e=>isFeatureTask(e.taskId??e.gap)
+ const normalised=(pubEvents.length?pubEvents:list).map(e=>isFeatureTask(e.taskId??e.gap)
   ?{...e,taskId:'feature-'+String(e.taskId??e.gap)}:e);
  const value=dailyValue(normalised,{level:curriculum.level});
  const review=selfReview(list,lang);

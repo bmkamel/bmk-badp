@@ -139,3 +139,12 @@ export function stageProgress(stage, lang) {
   const label = developmentStageLabel(stage, lang);
   return Object.freeze({ percent, label });
 }
+export function stageChecklist(stage, lang) {
+  const stages = ['inspect', 'test', 'preview', 'done'];
+  const currentIdx = stages.indexOf(stage);
+  const result = stages.map((s, i) => {
+    const done = currentIdx >= 0 && i <= currentIdx;
+    return Object.freeze({ stage: s, done, label: developmentStageLabel(s, lang) });
+  });
+  return Object.freeze(result);
+}

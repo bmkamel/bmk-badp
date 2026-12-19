@@ -148,3 +148,11 @@ export function releaseReadiness(cards, lang) {
   const label = lang === 'ar' ? labelAr : labelEn;
   return Object.freeze({ verdict, label, total, verified });
 }
+
+// Added stageLabel export per contract
+export function stageLabel(key, lang) {
+  // Fallback to 'queued' if the key is unknown
+  const entry = stageNames[key] ?? stageNames['queued'];
+  // Return Arabic label for 'ar', otherwise English
+  return lang === 'ar' ? entry.ar : entry.en;
+}

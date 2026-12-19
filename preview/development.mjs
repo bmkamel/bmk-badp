@@ -148,3 +148,7 @@ export function stageChecklist(stage, lang) {
   });
   return Object.freeze(result);
 }
+
+export function isTerminalStage(stage) {
+  return stage === 'done' || stage === 'failed';
+}

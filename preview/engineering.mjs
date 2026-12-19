@@ -159,3 +159,20 @@ export function queueForecast(tasks, perHour) {
   const verdict = hours === null ? 'unverified' : queued === 0 ? 'clear' : 'forecast';
   return Object.freeze({ queued, hours, verdict });
 }
+
+export function engineeringSummary(tasks) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ total: 0, queued: 0, running: 0, blocked: 0, verified: 0 });
+  }
+  const counts = { total: 0, queued: 0, running: 0, blocked: 0, verified: 0 };
+  for (const t of tasks) {
+    counts.total++;
+    if (t && typeof t.status === 'string') {
+      const s = t.status;
+      if (s in counts && s !== 'total') {
+        counts[s]++;
+      }
+    }
+  }
+  return Object.freeze(counts);
+}

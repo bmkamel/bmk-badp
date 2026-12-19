@@ -46,12 +46,17 @@ or duplication — recorded so no agent re-adds it blindly).
 
 ## Integration order (next batches)
 
-1. promptfoo eval gate in CI on BADP prompt/catalog changes (deterministic
-   assertions first, capped judge cost).
-2. OpenCode/OpenHands headless lane in sandbox on free/local routes,
-   feeding the existing verify/review/publish pipeline — no second pipeline.
-3. Langfuse self-host tracing for funnel stages; traces become eval datasets.
-4. Mem0 + Qdrant memory for lessons/reject reasons, retrieved at propose time.
+1-4. DONE as dependency-free adapters in `src/oss-integrations.mjs`
+   (tests `test/oss-integrations.test.mjs`, promptfoo config
+   `evals/promptfooconfig.json` + exec provider, deterministic assertions,
+   zero judge cost, gate runs inside `node --test` CI): promptfoo gate;
+   OpenCode/OpenHands headless sandbox lane (pinned, free/local model only,
+   network none, no host credentials, candidate feeds verify/review/publish,
+   no self-approval); Langfuse self-host tracing (disabled unless self-host
+   configured, hosted cloud refused, secrets redacted); Mem0/Qdrant lesson
+   records + offline keyword retrieval fallback. Live service deployment
+   (Langfuse/Mem0/Qdrant hosts, coding-agent binaries) stays gated on
+   sustained bot publication evidence.
 5. BullMQ queue when Actions cron drops measurably stall cycles; Hatchet/
    Temporal only at proven scale.
 6. Unsloth specialist fine-tune (PR #470) after sustained publication +

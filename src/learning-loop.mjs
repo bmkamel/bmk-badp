@@ -133,3 +133,21 @@ export function unslothReadiness({ acceptedPairs = 0, rejectedPairs = 0, heldOut
       heldOut: Math.max(0, 20 - heldOut) }),
     licenceGate: 'unsloth-core-apache-2.0-only; studio-agpl-never-embedded' });
 }
+// Daily value target (owner: each day equals a year of work). Measured by
+// merged bot work/value only: feature publication = 3 value, label = 1.
+// Targets rise with curriculum level; parallel capacity is cycles x lanes.
+export const DAILY_TARGETS = Object.freeze({ 1: 3, 2: 9, 3: 18, 4: 30 });
+export function dailyValue(events = [], { level = 1, cyclesPerDay = 48, lanesPerCycle = 3 } = {}) {
+  const pubs = rows(events).filter((e) => e.outcome === 'published' || e.type === 'bot_publication');
+  const value = pubs.reduce((sum, e) => sum + (String(e.taskId ?? e.gap ?? '').includes('feature-') ? 3 : 1), 0);
+  const target = DAILY_TARGETS[Math.min(4, Math.max(1, level))] ?? 3;
+  return Object.freeze({
+    publications: pubs.length, value, target,
+    laneSlotsPerDay: cyclesPerDay * lanesPerCycle,
+    verdict: value >= target ? 'year_day_achieved'
+      : value > 0 ? 'growing_below_target' : 'no_merged_bot_value',
+    label: Object.freeze({
+      en: `Merged bot value ${value} of daily target ${target}`,
+      ar: `قيمة عمل البوت المدمج ${value} من الهدف اليومي ${target}` }),
+  });
+}

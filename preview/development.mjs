@@ -95,3 +95,34 @@ export function developmentProgress(stage) {
 export function developmentFailedLabel(lang) {
   return developmentStageLabel('failed', lang);
 }
+
+/**
+ * Returns an HTML ordered list of development steps with bilingual labels.
+ * @param {string} stage - The current stage.
+ * @param {string} lang - Language code.
+ * @returns {string} HTML string.
+ */
+export function developmentTimeline(stage, lang) {
+  const isAr = lang === 'ar';
+  const dir = isAr ? 'rtl' : 'ltr';
+  const steps = [
+    { id: 'inspect', label: developmentStageLabel('inspect', lang) },
+    { id: 'test',    label: developmentStageLabel('test', lang) },
+    { id: 'preview', label: developmentStageLabel('preview', lang) },
+    { id: 'done',    label: developmentStageLabel('done', lang) }
+  ];
+
+  let html = `<ol dir="${dir}">`;
+  
+  if (stage === 'failed') {
+    html += `<li role="alert">${developmentFailedLabel(lang)}</li>`;
+  } else {
+    for (const step of steps) {
+      const isCurrent = stage === step.id ? ' aria-current="step"' : '';
+      html += `<li${isCurrent}>${step.label}</li>`;
+    }
+  }
+  
+  html += '</ol>';
+  return html;
+}

@@ -1,11 +1,11 @@
-name: BADP Free Agent Team (shadow)
-# Manual and scheduled shadow runs of the free agent team: qualify a wave of roles,
-# or run one engineering task. It records evidence only: no PR,
-# merge, deployment or engineering-task write. Publication remains with the
-# native engineering queue and its existing gates.
+name: BADP Free Agent Team (publishing production)
+# Publishing production: scheduled research lanes publish approved work through
+# the reusable research-lane workflow and its native gates (PR, merge,
+# deployment and live verification). Manual dispatch can also qualify a wave
+# of roles or run one engineering task; shadow tasks record evidence only.
 on:
   schedule:
-    # Bounded shadow preparation; no publication or deployment permissions.
+    # Scheduled production publishing lanes, admitted by the guard.
     - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:

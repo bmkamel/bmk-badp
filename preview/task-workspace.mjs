@@ -98,3 +98,25 @@ export function workspaceProgress(cards, lang) {
   const label = lang === 'ar' ? labelAr : labelEn;
   return Object.freeze({ total, deployed, percent, label });
 }
+
+// Exported function to summarize deployment queue status
+export function deploymentQueue(cards, lang) {
+  // If cards is not an array, return zero counts and an unverified label
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ ready: 0, waiting: 0, label });
+  }
+  // Count ready (verified) and waiting (all others) deployments
+  let ready = 0;
+  let waiting = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') {
+      ready++;
+    } else {
+      waiting++;
+    }
+  }
+  // Label is bilingual; default to English when not Arabic
+  const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+  return Object.freeze({ ready, waiting, label });
+}

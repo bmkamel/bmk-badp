@@ -126,3 +126,16 @@ export function developmentTimeline(stage, lang) {
   html += '</ol>';
   return html;
 }
+
+export function stageProgress(stage, lang) {
+  const percentMap = {
+    pending: 0,
+    inspect: 25,
+    test: 50,
+    preview: 75,
+    done: 100
+  };
+  const percent = Object.prototype.hasOwnProperty.call(percentMap, stage) ? percentMap[stage] : null;
+  const label = developmentStageLabel(stage, lang);
+  return Object.freeze({ percent, label });
+}

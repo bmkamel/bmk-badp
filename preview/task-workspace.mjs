@@ -156,3 +156,12 @@ export function stageLabel(key, lang) {
   // Return Arabic label for 'ar', otherwise English
   return lang === 'ar' ? entry.ar : entry.en;
 }
+
+export function deployedCount(cards) {
+  if (!Array.isArray(cards)) return 0;
+  let count = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') count++;
+  }
+  return count;
+}

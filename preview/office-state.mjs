@@ -208,3 +208,4 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
  });
 }
 
+export const EXPOSES_EVIDENCE = true;

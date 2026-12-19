@@ -209,3 +209,30 @@ const assignments = buildAssignments(tasks, intake, {paused}).map(a => Object.fr
 }
 
 export const EXPOSES_EVIDENCE = true;
+
+export function officeHealth(state, lang) {
+  const verdict = (() => {
+    if (!state) return 'unverified';
+    if (state.paused) return 'paused';
+    if (Array.isArray(state.assignments) && state.assignments.some(a => a.status === 'blocked')) return 'blocked';
+    if (Array.isArray(state.assignments) && state.assignments.some(a => a.status === 'running' || a.status === 'assigned')) return 'active';
+    return 'idle';
+  })();
+
+  const labelEn = {
+    paused: 'Paused',
+    blocked: 'Blocked',
+    active: 'Active',
+    idle: 'Idle',
+    unverified: 'Unverified'
+  };
+  const labelAr = {
+    paused: 'متوقف',
+    blocked: 'محجوب',
+    active: 'نشط',
+    idle: 'خامل',
+    unverified: 'غير موثّق'
+  };
+  const label = lang === 'ar' ? (labelAr[verdict] || labelAr.unverified) : (labelEn[verdict] || labelEn.unverified);
+  return Object.freeze({ verdict, label });
+}

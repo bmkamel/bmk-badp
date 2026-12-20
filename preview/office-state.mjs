@@ -277,3 +277,8 @@ export function blockedAssignments(rows) {
   const list = Array.isArray(rows) ? rows : [];
   return Object.freeze(list.filter(r => r.status === 'blocked'));
 }
+
+export function completedAssignments(rows) {
+  const filtered = (Array.isArray(rows) ? rows : []).filter(r => r?.status === 'completed');
+  return Object.freeze(filtered);
+}

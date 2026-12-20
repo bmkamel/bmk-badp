@@ -93,3 +93,21 @@ export const teamWorkload = (assignments) => {
   }
   return Object.freeze(result.sort((x, y) => y.total - x.total).map(Object.freeze));
 };
+
+export const idleRoles = (assignments) => {
+  // Return frozen array of activeOfficeRoster ids with no assignment in running/assigned/review status
+  if (!Array.isArray(assignments)) {
+    return Object.freeze(activeOfficeRoster.map(r => r.id));
+  }
+  const assignedIds = new Set();
+  for (const a of assignments) {
+    if (!a) continue;
+    const status = a.status;
+    if (status === 'running' || status === 'assigned' || status === 'review') {
+      if (a.role) assignedIds.add(a.role);
+      if (a.id) assignedIds.add(a.id);
+    }
+  }
+  const idle = activeOfficeRoster.filter(r => !assignedIds.has(r.id)).map(r => r.id);
+  return Object.freeze(idle);
+};

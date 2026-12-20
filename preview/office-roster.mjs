@@ -149,3 +149,5 @@ export const rosterByTeam = (teamId) => Object.freeze(officeRoster.filter(r => r
 export const activeRosterCount = () => activeOfficeRoster.length;
 
 export const officeTeamCount = () => officeTeams.length;
+
+export const isActiveRole = (id) => activeOfficeRoster.some(r => r.id === id);

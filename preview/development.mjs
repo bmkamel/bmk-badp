@@ -152,3 +152,20 @@ export function stageChecklist(stage, lang) {
 export function isTerminalStage(stage) {
   return stage === 'done' || stage === 'failed';
 }
+
+/**
+ * Maps a development stage string to its numeric index.
+ * @param {string} stage - One of 'pending','inspect','test','preview','done','failed'.
+ * @returns {number} The corresponding index, or -1 for unknown stages.
+ */
+export function developmentStageIndex(stage) {
+  const mapping = {
+    pending: 0,
+    inspect: 1,
+    test: 2,
+    preview: 3,
+    done: 4,
+    failed: -1
+  };
+  return Object.prototype.hasOwnProperty.call(mapping, stage) ? mapping[stage] : -1;
+}

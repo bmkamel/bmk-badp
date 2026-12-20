@@ -123,3 +123,9 @@ export function skillNames(id){
   const skill=skillFor(id);
   return skill?Object.freeze({en:skill.en,ar:skill.ar}):null;
 }
+
+export function skillPractice(id, lang) {
+  const skill = skillFor(id);
+  if (!skill) return null;
+  return lang === 'ar' ? skill.ar : skill.en;
+}

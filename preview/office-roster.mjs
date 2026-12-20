@@ -77,3 +77,19 @@ if (officeRoster.length !== 44 || rows.length !== 44) throw Error('office_roster
 // roles stay in the registry for history and are not shown as employees.
 export const activeOfficeRoster = Object.freeze(officeRoster.filter(r => essentialRoleIds.includes(r.id))
  .map(r => Object.freeze({...r, status: roleStatus(r.id)})));
+
+export const teamWorkload = (assignments) => {
+  const base = officeTeams.map(t => Object.freeze({team: t.id, total: 0, blocked: 0, active: 0}));
+  if (!Array.isArray(assignments)) return Object.freeze(base);
+  const result = base.map(b => ({...b}));
+  for (const a of assignments) {
+    const roleId = a.role ?? a.id;
+    const rosterEntry = officeRoster.find(r => r.id === roleId);
+    if (!rosterEntry) continue;
+    const entry = result.find(r => r.team === rosterEntry.team);
+    if (!entry) continue;
+    entry.total++;
+    if (a.status === 'blocked') entry.blocked++; else entry.active++;
+  }
+  return Object.freeze(result.sort((x, y) => y.total - x.total).map(Object.freeze));
+};

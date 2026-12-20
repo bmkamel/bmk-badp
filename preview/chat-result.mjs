@@ -19,10 +19,12 @@ export function renderResult({task, kind, advice, metrics}) {
     ? '<p>'+t('The attachment is shown below. The counts describe BADP tasks only.','المرفق ظاهر أدناه. الأعداد تخص مهام BADP فقط.')+'</p>' : '';
   const names = {queued:t('Queued','في الانتظار'),running:t('Running','قيد التنفيذ'),paused:t('Paused','متوقفة'),
     review:t('Ready for review','جاهزة للمراجعة'),blocked:t('Blocked','متعذرة')};
+  const health = metricsHealth(metrics, ar ? 'ar' : 'en');
+  const healthLabel = kind === 'report' ? '<p>' + health.label + '</p>' : '';
   const parts = {
     report: '<section><h2>'+t('Recorded BADP task counts','أعداد مهام BADP المسجلة')+'</h2><dl>'+
       Object.entries(names).map(([state,label])=>'<div><dt>'+label+'</dt><dd>'+html(metrics?.[state]??0)+'</dd></div>').join('')+
-      '</dl>'+dataset+'</section>',
+      '</dl>'+dataset+healthLabel+'</section>',
     code: '<section><h2>'+t('Implementation and verification','خطة التنفيذ والتحقق')+'</h2><ol>'+
       t('<li>Identify the repository, target files and expected behavior.</li><li>Prepare a scoped change and test it against the current baseline.</li><li>Review the diff and test evidence before publication.</li>',
         '<li>حدّد المستودع والملفات المستهدفة والسلوك المطلوب.</li><li>جهّز تعديلًا محدد النطاق واختبره على الإصدار الحالي.</li><li>راجع التغيير وأدلة الاختبار قبل النشر.</li>')+
@@ -65,3 +67,15 @@ export function renderResult({task, kind, advice, metrics}) {
     </style>`+'<main><header><h1>'+title+'</h1><p dir="auto">'+html(task.prompt)+
     '</p></header>'+parts[kind]+result+attachment+'</main></html>';
 }
+
+export function metricsHealth(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  if (!metrics) return { verdict: 'unverified', label: t('Unverified', 'غير مؤكد') };
+  const { blocked, paused, running } = metrics;
+  if (blocked > 0) return { verdict: 'blocked', label: t('Blocked', 'متعذر') };
+  if (paused > 0 && running === 0) return { verdict: 'paused', label: t('Paused', 'متوقف') };
+  if (running > 0) return { verdict: 'active', label: t('Active', 'نشط') };
+  return { verdict: 'idle', label: t('Idle', 'خامل') };
+}
+

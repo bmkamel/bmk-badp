@@ -176,3 +176,12 @@ export function engineeringSummary(tasks) {
   }
   return Object.freeze(counts);
 }
+
+export function blockedTaskCount(tasks) {
+  if (!Array.isArray(tasks)) return 0;
+  let count = 0;
+  for (const t of tasks) {
+    if (t && t.status === 'blocked') count++;
+  }
+  return count;
+}

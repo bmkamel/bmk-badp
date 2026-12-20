@@ -328,3 +328,9 @@ export function promptKindLabel(kind, lang) {
   const labels = map[lang] || map.en;
   return labels[lower] || labels.general;
 }
+
+export function isEditPrompt(prompt){
+  if(typeof prompt!=='string') return false;
+  return !!parseEdit(prompt);
+}
+

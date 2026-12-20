@@ -54,6 +54,12 @@ test('successive catalog tasks are offered so a blocked head cannot deadlock a l
   assert.equal(new Set(tasks.map(t=>t.id)).size,tasks.length,lane);
   assert.equal(tasks[0],nextProductionTask(lane,read),lane);
  }
+ // The successive window covers the whole remaining lane catalog: lanes
+ // with >4 tasks left (office-page/ui/office-chat on 2026-12-20) must offer
+ // tasks beyond the first 4, or blocked heads deadlock the lane again.
+ for(const lane of ['office-page','ui','office-chat']){
+  assert.ok(nextProductionTasks(lane,read).length>=5,lane+' must offer >4 successive catalog tasks');
+ }
  assert.deepEqual(nextProductionTasks('release',null),[]);
  assert.equal(nextProductionTasks('release',read,1).length,1);
 });

@@ -591,8 +591,16 @@ export function productionTaskForGap(gap){
 // falling back to vague research/maintenance contracts: when the head task
 // is in cooldown or its per-base attempt cap is spent, head-only selection
 // deadlocked the whole lane into invalid_red_test fallbacks (2026-12-20,
-// team #270-#278 publish=0 while 51 catalog tasks remained).
-export function nextProductionTasks(lane,readSource,limit=4){
+// team #270-#278 publish=0 while 51 catalog tasks remained). The successive
+// window must cover the lane's whole remaining catalog (max 11 tasks/lane),
+// not just 4: on 2026-12-20 evening office-page/ui/office-chat still had
+// 8/7/7 catalog tasks left yet fell back to invalid_red_test /
+// no_eligible_research_gap for hours (team #304/#305) while only one bot PR
+// (#547) merged in ~4h — the first 4 tasks per lane were each blocked
+// (cooldown, attempt cap, or a prior done claim) and tasks 5+ were never
+// offered. Offering every remaining task is safe: each claim still passes
+// the pause gate, attempt caps, cooldowns and all publish gates.
+export function nextProductionTasks(lane,readSource,limit=12){
  if(typeof readSource!=='function')return [];
  const out=[];
  for(const task of productionTasks.filter(t=>t.lane===lane)){

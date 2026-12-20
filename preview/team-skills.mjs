@@ -118,3 +118,8 @@ export function practiceChecklist(id, lang) {
   const text = lang === 'ar' ? skill.ar : skill.en;
   return Object.freeze([text]);
 }
+
+export function skillNames(id){
+  const skill=skillFor(id);
+  return skill?Object.freeze({en:skill.en,ar:skill.ar}):null;
+}

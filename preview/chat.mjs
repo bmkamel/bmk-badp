@@ -315,3 +315,6 @@ export function conversationTitle(prompt, lang) {
   return collapsed;
 }
 
+export function versionOf(task) {
+  return versionLink(task)?.versionOf ?? null;
+}

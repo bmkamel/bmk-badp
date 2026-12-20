@@ -185,3 +185,12 @@ export function blockedTaskCount(tasks) {
   }
   return count;
 }
+
+export function verifiedTaskCount(tasks) {
+  if (!Array.isArray(tasks)) return 0;
+  let count = 0;
+  for (const t of tasks) {
+    if (t && t.status === 'verified') count++;
+  }
+  return count;
+}

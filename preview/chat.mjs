@@ -318,3 +318,13 @@ export function conversationTitle(prompt, lang) {
 export function versionOf(task) {
   return versionLink(task)?.versionOf ?? null;
 }
+
+export function promptKindLabel(kind, lang) {
+  const map = {
+    en: { code: 'Code', design: 'Design', general: 'General', report: 'Report' },
+    ar: { code: 'كود', design: 'تصميم', general: 'عام', report: 'تقرير' }
+  };
+  const lower = String(kind).toLowerCase();
+  const labels = map[lang] || map.en;
+  return labels[lower] || labels.general;
+}

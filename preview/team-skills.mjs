@@ -129,3 +129,8 @@ export function skillPractice(id, lang) {
   if (!skill) return null;
   return lang === 'ar' ? skill.ar : skill.en;
 }
+
+export function knownSkillCount(ids){
+  if (!Array.isArray(ids)) return 0;
+  return ids.filter(id=>skillFor(id) !== null).length;
+}

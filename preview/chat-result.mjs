@@ -79,3 +79,13 @@ export function metricsHealth(metrics, lang) {
   return { verdict: 'idle', label: t('Idle', 'خامل') };
 }
 
+export function reportActions(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  if (!metrics) return [t('Unverified action', 'إجراء غير مؤكد')];
+  const { queued, running, paused, review, blocked } = metrics;
+  if (blocked > 0) return [t('Unblock first', 'إلغاء الحظر أولاً')];
+  if (paused > 0) return [t('Resume work', 'استئناف العمل')];
+  if (review > 0) return [t('Review work', 'مراجعة العمل')];
+  return [t('Start work', 'بدء العمل')];
+}

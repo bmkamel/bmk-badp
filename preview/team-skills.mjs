@@ -100,3 +100,14 @@ export function skillCoverage(ids, lang) {
     : (total === 0 ? 'No roles assessed' : unknown > 0 ? `Coverage ${percent}% with gaps` : `Full coverage ${percent}%`);
   return Object.freeze({ total, known, unknown, percent, label });
 }
+
+export function trainingPlan(ids, lang) {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  const plan = ids.map(id => {
+    const skill = skillFor(id);
+    const action = skill ? 'practice' : 'train';
+    const label = skill ? skill[lang] || skill.en : (lang === 'ar' ? 'فجوة' : 'gap');
+    return Object.freeze({ id, action, label });
+  });
+  return Object.freeze(plan);
+}

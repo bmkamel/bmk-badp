@@ -183,3 +183,16 @@ export function unverifiedCardCount(cards) {
   }
   return count;
 }
+
+export function stageBoard(cards, lang) {
+  const arr = Array.isArray(cards) ? cards : [];
+  return Object.freeze(
+    taskStages.map(stage => {
+      const count = arr.filter(c => {
+        const key = c?.stage?.key ?? c?.stage;
+        return key === stage;
+      }).length;
+      return Object.freeze({ stage, count, label: stageLabel(stage, lang) });
+    })
+  );
+}

@@ -272,3 +272,8 @@ export function pausedLabel(paused, lang) {
   }
   return paused ? 'Paused' : 'Running';
 }
+
+export function blockedAssignments(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  return Object.freeze(list.filter(r => r.status === 'blocked'));
+}

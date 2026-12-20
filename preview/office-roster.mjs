@@ -144,3 +144,5 @@ export const teamOf = (roleId) => {
   if (!entry) return null;
   return officeTeams.find(t => t.id === entry.team) ?? null;
 };
+
+export const rosterByTeam = (teamId) => Object.freeze(officeRoster.filter(r => r.team === teamId).map(r => r.id));

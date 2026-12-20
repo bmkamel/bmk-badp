@@ -169,3 +169,25 @@ export function developmentStageIndex(stage) {
   };
   return Object.prototype.hasOwnProperty.call(mapping, stage) ? mapping[stage] : -1;
 }
+
+export function developmentStageBoard(stage, lang) {
+  const stages = ['inspect', 'test', 'preview', 'done'];
+  const isFailed = stage === 'failed';
+  const isUnknown = !['inspect', 'test', 'preview', 'done', 'failed'].includes(stage);
+
+  return Object.freeze(stages.map(s => {
+    let state = 'upcoming';
+    if (isFailed) {
+      state = 'failed';
+    } else if (isUnknown) {
+      state = 'upcoming';
+    } else {
+      const currentIdx = stages.indexOf(stage);
+      const targetIdx = stages.indexOf(s);
+      if (targetIdx < currentIdx) state = 'done';
+      else if (targetIdx === currentIdx) state = 'current';
+      else state = 'upcoming';
+    }
+    return Object.freeze({ stage: s, label: developmentStageLabel(s, lang), state });
+  }));
+}

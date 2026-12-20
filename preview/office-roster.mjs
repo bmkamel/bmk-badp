@@ -138,3 +138,9 @@ export const overloadAlert = (assignments, lang) => {
   const label = lang === 'ar' ? labelAr : labelEn;
   return Object.freeze({ overloaded, label });
 };
+
+export const teamOf = (roleId) => {
+  const entry = officeRoster.find(r => r.id === roleId);
+  if (!entry) return null;
+  return officeTeams.find(t => t.id === entry.team) ?? null;
+};

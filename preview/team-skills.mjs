@@ -111,3 +111,10 @@ export function trainingPlan(ids, lang) {
   });
   return Object.freeze(plan);
 }
+
+export function practiceChecklist(id, lang) {
+  const skill = skillFor(id);
+  if (!skill) return Object.freeze([]);
+  const text = lang === 'ar' ? skill.ar : skill.en;
+  return Object.freeze([text]);
+}

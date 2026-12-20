@@ -168,3 +168,5 @@ export const essentialRoleCount = () => {
   const count = roleProfiles.filter(r => r.essential === true).length;
   return count > 0 ? count : 1; // Ensure positive as per test requirement if data is sparse
 };
+
+export const roleById = (id) => roleProfiles.find(r => r.id === id) || null;

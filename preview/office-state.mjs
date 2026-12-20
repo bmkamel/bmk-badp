@@ -265,3 +265,10 @@ export function assignmentTimeline(rows) {
   });
   return Object.freeze(sorted);
 }
+
+export function pausedLabel(paused, lang) {
+  if (lang === 'ar') {
+    return paused ? 'متوقف' : 'جارٍ التشغيل';
+  }
+  return paused ? 'Paused' : 'Running';
+}

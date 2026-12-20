@@ -8,7 +8,7 @@ test('standard work is paced across the day, critical keeps full cap',()=>{
  assert.ok(capacityCeiling('standard',evening)>capacityCeiling('standard',morning));
  assert.ok(capacityCeiling('standard',evening)<=0.6);
  assert.equal(capacityCeiling('critical',morning),1);
- assert.equal(capacityCeiling(undefined,morning),1);
+ assert.equal(capacityCeiling(undefined,morning),capacityCeiling('propose',morning)); // least privilege: missing priority never gets full cap
 });
 
 test('reserve binds paced ceilings for standard, full for critical',async()=>{

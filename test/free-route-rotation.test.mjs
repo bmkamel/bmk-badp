@@ -14,8 +14,8 @@ const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];
 const agent={id:'planner',tier:'large'};
 
 test('routes are free providers only and end at the local open-weight model',()=>{
- assert.deepEqual(routeOrder('large').map(r=>r.id),['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']);
- assert.deepEqual(routeOrder('small').map(r=>r.id),['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']);
+ assert.deepEqual(routeOrder('large').map(r=>r.id),['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','zai-glm-45-flash','gemini-flash','gemini-flash-lite','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']);
+ assert.deepEqual(routeOrder('small').map(r=>r.id),['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','zai-glm-45-flash','gemini-flash','gemini-flash-lite','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']);
  assert.ok(freeRoutes.every(r=>['cerebras','groq','workers-ai','sambanova','zai','gemini','nvidia','deepinfra','cohere','ovh','llm7','pollinations','openrouter-free','local'].includes(r.provider)));
  assert.equal(classifyRouteError('cerebras_rate_limit'),'rate');
  assert.equal(classifyRouteError('cerebras_quota_denied'),'quota');

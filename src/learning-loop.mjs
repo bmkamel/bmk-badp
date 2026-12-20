@@ -8,8 +8,11 @@
 // unknown stays unverified, no percentages without denominators.
 import { lessonFor, REJECTION_TAXONOMY } from './reliability.mjs';
 
-export const taskTier = (task) =>
-  String(task?.id ?? '').startsWith('feature-') ? 2 : 1;
+// Feature waves are feature-, feature2-, feature3-, feature4-, feature5-:
+// every wave is substantive tier-2 work. Matching only 'feature-' demoted
+// later waves to label value and let them bypass the curriculum gate.
+export const isFeatureTaskId = (id) => /(?:^|-)feature\d*-/u.test(String(id ?? ''));
+export const taskTier = (task) => isFeatureTaskId(task?.id) ? 2 : 1;
 
 const rows = (events) => (Array.isArray(events) ? events : [])
   .filter((e) => e && typeof e === 'object');
@@ -139,7 +142,7 @@ export function unslothReadiness({ acceptedPairs = 0, rejectedPairs = 0, heldOut
 export const DAILY_TARGETS = Object.freeze({ 1: 3, 2: 9, 3: 18, 4: 30 });
 export function dailyValue(events = [], { level = 1, cyclesPerDay = 48, lanesPerCycle = 3 } = {}) {
   const pubs = rows(events).filter((e) => e.outcome === 'published' || e.type === 'bot_publication');
-  const value = pubs.reduce((sum, e) => sum + (String(e.taskId ?? e.gap ?? '').includes('feature-') ? 3 : 1), 0);
+  const value = pubs.reduce((sum, e) => sum + (isFeatureTaskId(e.taskId ?? e.gap) ? 3 : 1), 0);
   const target = DAILY_TARGETS[Math.min(4, Math.max(1, level))] ?? 3;
   return Object.freeze({
     publications: pubs.length, value, target,

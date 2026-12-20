@@ -109,7 +109,8 @@ export const actualTokens=usage=>{
 export const MAX_PUBLISH_LANES=3;
 export function adaptiveLaneCount(spentRatio,maxLanes=MAX_PUBLISH_LANES){
  const cap=Math.min(maxLanes,MAX_PUBLISH_LANES);
- if(!Number.isFinite(spentRatio)||spentRatio<0)return cap;
+ // Unknown spend is not healthy spend: one lane until evidence arrives.
+ if(!Number.isFinite(spentRatio)||spentRatio<0)return 1;
  if(spentRatio>=0.75)return 1;
  if(spentRatio>=0.5)return 2;
  return cap;
@@ -131,18 +132,47 @@ export function capacityCeiling(priority,nowMs=Date.now()){
  // Implement is capped at 65%: it can never burn the last 35% that review
  // needs. Legacy 'critical' keeps full access for non-pipeline callers.
  if(priority==='review')return 1;
- if(priority==='implement')return 0.65;
- if(!priority||priority==='critical')return 1;
  const hour=new Date(nowMs).getUTCHours();
+ if(priority==='implement'){
+  // Release most of the review reserve in the final UTC hours so free
+  // quota does not expire unused at the daily reset; review still keeps
+  // the last 10% plus keyless/local rescue routes.
+  return hour>=23?0.9:hour>=22?0.85:hour>=21?0.75:0.65;
+ }
+ if(priority==='critical')return 1;
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));
- return Math.min(0.45,0.15+0.3*(hour/23));
+ if(priority==='standard')return Math.min(0.45,0.15+0.3*(hour/23));
+ // Least privilege: an unknown/missing priority gets the propose slice,
+ // never the standard slice by default.
+ return Math.min(0.3,0.1+0.2*(hour/23));
 }
 // Stop wasting cycles: when the day is mostly spent, propose lanes shrink
 // to zero and only critical completion of verified candidates runs.
 export function productionGate(spentRatio,maxLanes=MAX_PUBLISH_LANES){
  const lanes=adaptiveLaneCount(spentRatio,maxLanes);
+ if(!Number.isFinite(spentRatio)||spentRatio<0)
+  return Object.freeze({lanes,propose:false,criticalOnly:true,reason:'capacity_unverified'});
  return Object.freeze({lanes,propose:spentRatio<0.6,criticalOnly:spentRatio>=0.6,
   reason:spentRatio>=0.6?'capacity_reserved_for_publish':spentRatio>=0.5?'capacity_tight':'capacity_healthy'});
+}
+// Real spent ratio from today's ai_model_daily_budget rows against the
+// governed caps: mean over capped routes of the binding (request or token)
+// ratio, each capped at 1. Until 2026-12-21 every caller passed 0, so the
+// adaptive gate never adapted. No rows is verified zero spend; malformed
+// input is null (unverified), never healthy.
+export function spentRatio(rows,caps){
+ if(!Array.isArray(rows)||!Array.isArray(caps)||!caps.length)return null;
+ const byKey=new Map(rows.filter(r=>r&&typeof r==='object')
+  .map(r=>[r.provider+'\0'+r.model,r]));
+ let sum=0;
+ for(const cap of caps){
+  const row=byKey.get(cap.provider+'\0'+cap.model);
+  if(!row)continue;
+  const req=Number.isFinite(row.requests)&&cap.requests>0?row.requests/cap.requests:0;
+  const tok=Number.isFinite(row.tokens)&&cap.tokens>0?row.tokens/cap.tokens:0;
+  sum+=Math.min(1,Math.max(0,req,tok));
+ }
+ return sum/caps.length;
 }
 export function d1ModelBudget(db,{fraction=defaultFreeTierFraction,now=()=>Date.now()}={}){
  if(!db?.prepare)throw Error('budget_storage_required');

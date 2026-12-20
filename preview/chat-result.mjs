@@ -89,3 +89,15 @@ export function reportActions(metrics, lang) {
   if (review > 0) return [t('Review work', 'مراجعة العمل')];
   return [t('Start work', 'بدء العمل')];
 }
+
+export function resultNextAction(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  if (!metrics) return { action: 'unverified', label: t('Unverified', 'غير مؤكد') };
+  const { blocked, review, running, queued } = metrics;
+  if (blocked > 0) return { action: 'unblock', label: t('Unblock', 'إلغاء الحظر') };
+  if (review > 0) return { action: 'review', label: t('Review', 'مراجعة') };
+  if (running > 0) return { action: 'wait', label: t('Wait', 'انتظار') };
+  if (queued > 0) return { action: 'start', label: t('Start', 'بدء') };
+  return { action: 'idle', label: t('Idle', 'خامل') };
+}

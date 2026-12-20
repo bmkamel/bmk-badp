@@ -147,3 +147,5 @@ export const teamOf = (roleId) => {
 
 export const rosterByTeam = (teamId) => Object.freeze(officeRoster.filter(r => r.team === teamId).map(r => r.id));
 export const activeRosterCount = () => activeOfficeRoster.length;
+
+export const officeTeamCount = () => officeTeams.length;

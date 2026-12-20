@@ -515,6 +515,56 @@ export const productionTasks=Object.freeze([
   ['Contains 1200','Arabic text'],
   ["assert.match(mod.messageLimitLabel('en'),/1200/u);","assert.match(mod.messageLimitLabel('ar'),/[\\u0600-\\u06FF]/u);"],
   ['validText']),
+ // FEATURE4 wave (2026-12-20): release/engineering/development lanes had
+ // exhausted the catalog (nextProductionTask=null), so those lanes fell back
+ // to vague research/maintenance contracts and burned free capacity on
+ // invalid_red_test / free_capacity_exhausted with publish=0 for hours
+ // (team #270-#278). Renew those lanes with substantive bilingual features.
+ T('release','feature4-stage-board','stageBoard','Workspace stage board',
+  'In preview/task-workspace.mjs export stageBoard(cards,lang): frozen array with one frozen {stage,count,label} entry per taskStages entry in order; count cards whose stage key (card.stage.key or card.stage) equals that stage; label is stageLabel(stage,lang); non-array cards give all zero counts. Add the export at top level; change nothing else in the file.',
+  ['One entry per stage in order with real counts','Non-array gives zero counts','Arabic labels when lang ar'],
+  ["const b=mod.stageBoard([{stage:{key:'deployed'}},{stage:'deployed'},{stage:{key:'queued'}}],'en');assert.equal(b.length,mod.taskStages.length);assert.equal(b.find(x=>x.stage==='deployed').count,2);assert.equal(b.find(x=>x.stage==='queued').count,1);","assert.ok(mod.stageBoard(null,'en').every(x=>x.count===0));assert.match(mod.stageBoard([],'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['taskStages','stageLabel']),
+ T('release','feature4-next-action','workspaceNextAction','Workspace next action',
+  'In preview/task-workspace.mjs export workspaceNextAction(cards,lang): frozen {action,label} where action is unverified for non-array or empty cards, verify when any card deployment.state is not verified, and ready when every card deployment.state is verified; label bilingual stating the action. Add the export at top level; change nothing else in the file.',
+  ['Empty or non-array is unverified, never ready','Any unverified deployment means verify','All verified means ready with Arabic label'],
+  ["assert.equal(mod.workspaceNextAction([],'en').action,'unverified');assert.equal(mod.workspaceNextAction(null,'en').action,'unverified');","assert.equal(mod.workspaceNextAction([{deployment:{state:'verified'}},{deployment:{state:'unverified'}}],'en').action,'verify');assert.equal(mod.workspaceNextAction([{deployment:{state:'verified'}}],'en').action,'ready');assert.match(mod.workspaceNextAction([{deployment:{state:'verified'}}],'ar').label,/[\u0600-\u06FF]/u);"],
+  ['deployment','releaseReadiness']),
+ T('release','feature4-blocked-cards','blockedCards','Blocked workspace cards',
+  'In preview/task-workspace.mjs export blockedCards(cards): frozen array of the cards whose status is blocked or whose stage key (card.stage.key or card.stage) is blocked, in input order; non-array returns an empty frozen array. Add the export at top level; change nothing else in the file.',
+  ['Blocked by status or stage key, order kept','Non-array empty'],
+  ["const a={id:1,status:'blocked'},b={id:2,stage:{key:'blocked'}},c={id:3,status:'running'};assert.deepEqual(mod.blockedCards([a,c,b]).map(x=>x.id),[1,2]);","assert.deepEqual([...mod.blockedCards(null)],[]);"],
+  ['status','stage']),
+ T('engineering','feature4-queue-board','queueBoard','Engineering queue board',
+  'In preview/engineering.mjs export queueBoard(tasks,lang): frozen array of frozen {status,count,label} for statuses queued, running, blocked, verified in that order; count tasks with that status; label is queueStageLabel(status,lang); non-array tasks give all zero counts. Add the export at top level; change nothing else in the file.',
+  ['Four statuses in order with real counts','Non-array zero counts, Arabic labels'],
+  ["const b=mod.queueBoard([{status:'queued'},{status:'queued'},{status:'blocked'}],'en');assert.deepEqual(b.map(x=>x.status),['queued','running','blocked','verified']);assert.equal(b[0].count,2);assert.equal(b[2].count,1);","assert.ok(mod.queueBoard(null,'en').every(x=>x.count===0));assert.match(mod.queueBoard([],'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['queueStageLabel','status']),
+ T('engineering','feature4-oldest-queued','oldestQueuedTask','Oldest queued engineering task',
+  'In preview/engineering.mjs export oldestQueuedTask(tasks): the queued task with the smallest numeric requested_at (tasks without a numeric requested_at sort last, input order breaks ties), returned as frozen {id,status,requested_at} with requested_at null when absent; null when no queued task or non-array input. Add the export at top level; change nothing else in the file.',
+  ['Oldest queued wins, running ignored','No queued or non-array returns null'],
+  ["assert.equal(mod.oldestQueuedTask([{id:'a',status:'queued',requested_at:30},{id:'b',status:'running',requested_at:1},{id:'c',status:'queued',requested_at:10}]).id,'c');","assert.equal(mod.oldestQueuedTask([{id:'a',status:'verified'}]),null);assert.equal(mod.oldestQueuedTask(null),null);"],
+  ['queued','requested_at']),
+ T('engineering','feature4-queue-next-action','queueNextAction','Engineering queue next action',
+  'In preview/engineering.mjs export queueNextAction(tasks,lang): frozen {action,label} where action is unverified for non-array input, unblock when any task is blocked, run when any task is queued or running, and idle otherwise; label bilingual stating the action. Add the export at top level; change nothing else in the file.',
+  ['Blocked outranks queued','Idle and unverified are distinct, Arabic label'],
+  ["assert.equal(mod.queueNextAction([{status:'queued'},{status:'blocked'}],'en').action,'unblock');assert.equal(mod.queueNextAction([{status:'queued'}],'en').action,'run');","assert.equal(mod.queueNextAction([],'en').action,'idle');assert.equal(mod.queueNextAction(null,'en').action,'unverified');assert.match(mod.queueNextAction([],'ar').label,/[\u0600-\u06FF]/u);"],
+  ['queueHealth','status']),
+ T('development','feature4-development-stage-board','developmentStageBoard','Development stage board',
+  'In preview/development.mjs export developmentStageBoard(stage,lang): frozen array of frozen {stage,label,state} for stages inspect, test, preview, done in order; state is current for the given stage, done for earlier stages, upcoming for later stages, and failed for every stage when stage is failed; unknown stage makes every state upcoming; label is developmentStageLabel(stageName,lang). Add the export at top level; change nothing else in the file.',
+  ['Current, done and upcoming states in order','Failed and unknown handled, Arabic labels'],
+  ["const b=mod.developmentStageBoard('test','en');assert.deepEqual(b.map(x=>x.state),['done','current','upcoming','upcoming']);","assert.ok(mod.developmentStageBoard('failed','en').every(x=>x.state==='failed'));assert.ok(mod.developmentStageBoard('nope','en').every(x=>x.state==='upcoming'));assert.match(mod.developmentStageBoard('test','ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['developmentStageLabel','stage']),
+ T('development','feature4-next-stage','nextDevelopmentStage','Next development stage',
+  'In preview/development.mjs export nextDevelopmentStage(stage,lang): frozen {stage,label} naming the stage after the given one in pending, inspect, test, preview, done order; done and failed and unknown stages return stage null with a bilingual label stating no next stage. Add the export at top level; change nothing else in the file.',
+  ['Next stage follows the real order','Terminal and unknown have no next stage'],
+  ["assert.equal(mod.nextDevelopmentStage('inspect','en').stage,'test');assert.equal(mod.nextDevelopmentStage('pending','en').stage,'inspect');","assert.equal(mod.nextDevelopmentStage('done','en').stage,null);assert.equal(mod.nextDevelopmentStage('failed','en').stage,null);assert.match(mod.nextDevelopmentStage('done','ar').label,/[\u0600-\u06FF]/u);"],
+  ['developmentStageLabel','stage']),
+ T('development','feature4-stage-summary','developmentStageSummary','Development stage summary',
+  'In preview/development.mjs export developmentStageSummary(stage,lang): frozen {stage,percent,label,terminal} where percent matches stageProgress(stage,lang).percent, label is developmentStageLabel(stage,lang), terminal matches isTerminalStage(stage), and stage echoes the input or null for non-string input. Add the export at top level; change nothing else in the file.',
+  ['Percent, label and terminal agree with existing helpers','Non-string stage echoes null'],
+  ["const s=mod.developmentStageSummary('preview','en');assert.equal(s.percent,75);assert.equal(s.terminal,false);assert.equal(mod.developmentStageSummary('done','en').terminal,true);","assert.equal(mod.developmentStageSummary(null,'en').stage,null);assert.match(mod.developmentStageSummary('test','ar').label,/[\u0600-\u06FF]/u);"],
+  ['stageProgress','isTerminalStage']),
 ]);
 
 export function productionTaskTest(task){
@@ -536,14 +586,24 @@ export function productionTaskForGap(gap){
  if(typeof gap!=='string'||!gap.startsWith('production-'))return null;
  return productionTasks.find(t=>productionGap(t)===gap)??null;
 }
-// Next unfinished catalog task for a lane: its export is absent from source.
-export function nextProductionTask(lane,readSource){
- if(typeof readSource!=='function')return null;
+// Next unfinished catalog tasks for a lane: exports absent from source, in
+// catalog priority order. A lane must try successive catalog tasks before
+// falling back to vague research/maintenance contracts: when the head task
+// is in cooldown or its per-base attempt cap is spent, head-only selection
+// deadlocked the whole lane into invalid_red_test fallbacks (2026-12-20,
+// team #270-#278 publish=0 while 51 catalog tasks remained).
+export function nextProductionTasks(lane,readSource,limit=4){
+ if(typeof readSource!=='function')return [];
+ const out=[];
  for(const task of productionTasks.filter(t=>t.lane===lane)){
+  if(out.length>=limit)break;
   let source;try{source=readSource(task.path);}catch{continue;}
-  if(typeof source==='string'&&!new RegExp('export\\s+(?:async\\s+)?(?:function|const|let|var)\\s+'+task.fn+'\\b','u').test(source))return task;
+  if(typeof source==='string'&&!new RegExp('export\\s+(?:async\\s+)?(?:function|const|let|var)\\s+'+task.fn+'\\b','u').test(source))out.push(task);
  }
- return null;
+ return out;
+}
+export function nextProductionTask(lane,readSource){
+ return nextProductionTasks(lane,readSource,1)[0]??null;
 }
 export {sha256};
 

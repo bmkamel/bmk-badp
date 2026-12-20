@@ -2,7 +2,7 @@ import {independentShadowRoutes} from '../src/free-agent-pipeline.mjs';
 import {freeRoutes} from '../src/free-route-rotation.mjs';
 import {beehiveLanes,beehiveLaneNames,generatedContractForGap,maintenanceThemes,maintenanceContractForLane,maintenanceContractForGap} from '../src/beehive-contracts.mjs';
 import {recallStoredLessons,recordLesson,lessonPromptBlock} from '../src/reliability.mjs';
-import {productionTaskForGap,productionPlan,productionGap,nextProductionTask} from '../src/production-tasks.mjs';
+import {productionTaskForGap,productionPlan,productionGap,nextProductionTasks} from '../src/production-tasks.mjs';
 
 // Trusted local scope for research-originated shadow candidates. A baseline
 // pass opens a preparation lane only, not authority to publish or deploy.
@@ -116,8 +116,11 @@ export async function claimResearchShadowDetailed(statement,{base,run,availableP
  // catalog task for this lane, with deterministic locked test, outranks
  // vague research/maintenance contracts that produced publish=0.
  if(lane&&typeof readSource==='function'){
-  const task=nextProductionTask(lane,readSource);
-  if(task&&availablePaths.includes(task.path)){
+  // Try successive catalog tasks: a head task in cooldown or at its attempt
+  // cap must not push the lane into vague fallback contracts while later
+  // deterministic catalog tasks in the same lane are still claimable.
+  for(const task of nextProductionTasks(lane,readSource)){
+   if(!availablePaths.includes(task.path))continue;
    const claim=await tryClaim({gap:productionGap(task),priority:0,plan:productionPlan(task),sourceBase:base,production:true},{maxAttempts:12});
    if(claim)return {claim,reason:null};
   }

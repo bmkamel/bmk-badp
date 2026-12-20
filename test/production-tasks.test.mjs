@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {productionTasks,productionPlan,productionTaskTest,productionTaskForGap,productionGap,nextProductionTask} from '../src/production-tasks.mjs';
+import {productionTasks,productionPlan,productionTaskTest,productionTaskForGap,productionGap,nextProductionTask,nextProductionTasks} from '../src/production-tasks.mjs';
 import {beehiveLanes} from '../src/beehive-contracts.mjs';
 import {assessCandidateValue} from '../src/value-gate.mjs';
 
@@ -44,4 +44,16 @@ test('value gate accepts a real implementation of a catalog task',()=>{
  const patches=[{path:task.path,find:'x',replace:'export function metricsNotice(metrics,lang){return metrics?String(lang):"unverified غير متحقق";}'}];
  const gate=assessCandidateValue({patches,testContent:productionTaskTest(task).content,contract:{id:'production-'+task.id}});
  assert.equal(gate.ok,true,gate.reasons.join(';'));
+});
+
+test('successive catalog tasks are offered so a blocked head cannot deadlock a lane',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ for(const lane of ['release','engineering','development','office-chat','ui']){
+  const tasks=nextProductionTasks(lane,read);
+  assert.ok(tasks.length>=2,lane+' must have successive catalog tasks, got '+tasks.length);
+  assert.equal(new Set(tasks.map(t=>t.id)).size,tasks.length,lane);
+  assert.equal(tasks[0],nextProductionTask(lane,read),lane);
+ }
+ assert.deepEqual(nextProductionTasks('release',null),[]);
+ assert.equal(nextProductionTasks('release',read,1).length,1);
 });

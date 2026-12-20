@@ -194,3 +194,12 @@ export function verifiedTaskCount(tasks) {
   }
   return count;
 }
+
+export function queuedTaskCount(tasks) {
+  if (!Array.isArray(tasks)) return 0;
+  let count = 0;
+  for (const t of tasks) {
+    if (t && t.status === 'queued') count++;
+  }
+  return count;
+}

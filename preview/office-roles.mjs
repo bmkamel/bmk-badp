@@ -170,3 +170,5 @@ export const essentialRoleCount = () => {
 };
 
 export const roleById = (id) => roleProfiles.find(r => r.id === id) || null;
+
+export const handoffsTo = (id) => Object.freeze(roleProfiles.filter(r => r.handoff === id).map(r => r.id));

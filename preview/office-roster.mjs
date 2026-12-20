@@ -111,3 +111,30 @@ export const idleRoles = (assignments) => {
   const idle = activeOfficeRoster.filter(r => !assignedIds.has(r.id)).map(r => r.id);
   return Object.freeze(idle);
 };
+
+export const overloadAlert = (assignments, lang) => {
+  // Return frozen result with overloaded role ids and a bilingual label
+  if (!Array.isArray(assignments)) {
+    const labelAr = 'لا يوجد تحميل زائد';
+    const labelEn = 'No overload';
+    return Object.freeze({
+      overloaded: Object.freeze([]),
+      label: lang === 'ar' ? labelAr : labelEn
+    });
+  }
+  const counts = {};
+  for (const a of assignments) {
+    const roleId = a.role ?? a.id;
+    counts[roleId] = (counts[roleId] || 0) + 1;
+  }
+  const overloaded = Object.freeze(
+    Object.entries(counts)
+      .filter(([, cnt]) => cnt >= 3)
+      .map(([roleId]) => roleId)
+      .sort((a, b) => counts[b] - counts[a])
+  );
+  const labelEn = overloaded.length ? `${overloaded.length} overload` : 'No overload';
+  const labelAr = overloaded.length ? `${overloaded.length} تحميل زائد` : 'لا يوجد تحميل زائد';
+  const label = lang === 'ar' ? labelAr : labelEn;
+  return Object.freeze({ overloaded, label });
+};

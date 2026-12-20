@@ -203,3 +203,12 @@ export function queuedTaskCount(tasks) {
   }
   return count;
 }
+
+export function queueBoard(tasks, lang) {
+  const statuses = ['queued', 'running', 'blocked', 'verified'];
+  const board = statuses.map(status => {
+    const count = Array.isArray(tasks) ? tasks.filter(t => t && t.status === status).length : 0;
+    return Object.freeze({ status, count, label: queueStageLabel(status, lang) });
+  });
+  return Object.freeze(board);
+}

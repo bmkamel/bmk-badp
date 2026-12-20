@@ -334,3 +334,6 @@ export function isEditPrompt(prompt){
   return !!parseEdit(prompt);
 }
 
+export function isVersionTask(task) {
+  return !!versionLink(task);
+}

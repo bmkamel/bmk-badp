@@ -144,3 +144,11 @@ export function metricsBoard(metrics, lang) {
   });
   return Object.freeze(rows);
 }
+
+export function adviceEmptyState(lang) {
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const text = lang === 'ar'
+    ? 'لا توجد نصائح بعد'
+    : 'No advice yet';
+  return '<section dir="' + dir + '"><h2>' + text + '</h2></section>';
+}

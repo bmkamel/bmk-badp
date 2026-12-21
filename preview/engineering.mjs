@@ -259,3 +259,11 @@ export function queueAttentionBoard(tasks, lang) {
   const label = lang === "ar" ? "لوحة الانتباه" : "Attention Board";
   return Object.freeze({ blocked, queued, running, attention, label });
 }
+
+export function queueSummaryBoard(tasks, lang) {
+  const total = Array.isArray(tasks) ? tasks.length : 0;
+  const blocked = Array.isArray(tasks) ? tasks.filter(t => t && t.status === 'blocked').length : 0;
+  const percentBlocked = total === 0 ? null : Math.round((blocked / total) * 100);
+  const label = lang === 'ar' ? 'ملخص الطابور' : 'Queue Summary';
+  return Object.freeze({ total, blocked, percentBlocked, label });
+}

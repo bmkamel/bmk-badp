@@ -134,10 +134,13 @@ export function capacityCeiling(priority,nowMs=Date.now()){
  if(priority==='review')return 1;
  const hour=new Date(nowMs).getUTCHours();
  if(priority==='implement'){
-  // Release most of the review reserve in the final UTC hours so free
-  // quota does not expire unused at the daily reset; review still keeps
-  // the last 10% plus keyless/local rescue routes.
-  return hour>=23?0.9:hour>=22?0.85:hour>=21?0.75:0.65;
+  // Release the review reserve gradually through the UTC day, not only in
+  // the final hours: on 2026-12-21 implement hit free_capacity_exhausted
+  // from 08:45 UTC (last bot merge #575) while review still ran inside its
+  // reserve, so a flat 0.65 ceiling until 21 UTC left capacity idle for
+  // ~12h with no candidates to review. The ceiling now rises in steps and
+  // review always keeps the last 10% plus keyless/local rescue routes.
+  return hour>=23?0.9:hour>=22?0.88:hour>=21?0.85:hour>=18?0.82:hour>=14?0.78:hour>=10?0.72:0.65;
  }
  if(priority==='critical')return 1;
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));

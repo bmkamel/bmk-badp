@@ -7,7 +7,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {discoverRepository} from '../src/repository-discovery.mjs';
 import {discoverDashboardOpportunities} from '../src/dashboard-opportunity-discovery.mjs';
 import {isImplementationPath} from '../src/test-first-verifier.mjs';
-import {freeTierFraction} from '../src/free-model-budget.mjs';
+import {freeTierFraction,freeModelCaps,spentRatio} from '../src/free-model-budget.mjs';
 import {lanePlan,laneAdmitted} from '../src/radical-publish.mjs';
 import {isSubstantiveCandidate,INSUBSTANTIAL_REASON} from '../src/substance-gate.mjs';
 import {groqFreePlanVerified} from '../src/provider-readiness.mjs';
@@ -121,6 +121,19 @@ if(mode==='propose'){
  ].slice(0,5);
  const {infer:raw,usage,activity,statement}=await d1Infer();
  const infer=activity.wrapInfer(raw,{usage});
+ // Capacity pacing with real spend (2026-12-21): the lane gate above used
+ // spentRatio=0, so 3 lanes always ran even with the day nearly spent and
+ // review starved. One cached D1 read for admitted lanes only; the planned
+ // window only shrinks as spend rises. A read failure keeps prior behaviour
+ // (pause/quota gates below stay fail-closed); unverified spend stands down.
+ let spent=null;
+ try{
+  const budget=await statement('SELECT provider,model,requests,tokens FROM ai_model_daily_budget WHERE day=CAST(unixepoch()/86400 AS INTEGER)');
+  spent=spentRatio(budget.results,freeModelCaps(freeTierFraction(process.env.BADP_FREE_TIER_FRACTION)));
+ }catch{spent=0;}
+ if(!laneAdmitted(process.env.BADP_RESEARCH_LANE,spent)){
+  save({status:'stopped',reason:'capacity_pacing',detail:'spentRatio='+(spent===null?'unverified':spent.toFixed(3))+' lanes='+lanePlan(spent).lanes.join(','),usage});
+ }else{
  const automated=process.env.BADP_RESEARCH_SHADOW==='true';
  let claim=null;
  try{
@@ -173,6 +186,7 @@ if(mode==='propose'){
  }catch(error){
   if(claim)await finishResearchShadow(statement,{base,run:process.env.GITHUB_RUN_ID,gap:claim.gap,outcome:shadowFailureOutcome(error.message)});
   save({status:'stopped',reason:String(error.message).slice(0,120),usage});
+ }
  }
  }
 }else if(mode==='preflight'){

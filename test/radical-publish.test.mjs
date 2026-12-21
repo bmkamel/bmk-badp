@@ -15,12 +15,12 @@ test('review reserve first: implement cannot burn last 35%',()=>{
  const dawn=Date.UTC(2026,11,17,0),night=Date.UTC(2026,11,17,23);
  assert.equal(capacityCeiling('review',dawn),1);
  assert.equal(capacityCeiling('implement',dawn),0.65);
- assert.equal(capacityCeiling('implement',night),0.65);
+ assert.equal(capacityCeiling('implement',night),0.9); // final UTC hour releases reserve, review keeps last 10%
  assert.ok(capacityCeiling('propose',night)<=0.3);});
-test('review uses keyless/local first, even if cloud exhausted',async()=>{
+test('review rescue after two keyed routes, still reaches keyless/local',async()=>{
  const routes=[{id:'groq'},{id:'cerebras'},{id:'ovh',keyless:true},{id:'llm7',keyless:true},{id:'local',provider:'local'}];
  const ordered=orderForReview(routes);
- assert.deepEqual(ordered.slice(0,3).map(r=>r.id),['ovh','llm7','local']);
+ assert.deepEqual(ordered.map(r=>r.id),['groq','cerebras','ovh','llm7','local']);
  const mock=async r=>{if(!r.keyless&&r.provider!=='local')throw Error('free_capacity_exhausted');return{verdict:'approve',route:r.id}};
  let out;for(const r of ordered){try{out=await mock(r);break}catch{}}
  assert.equal(out.route,'ovh');});

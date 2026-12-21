@@ -22,7 +22,9 @@ export const freeRoutes=Object.freeze([
  {id:'sambanova-120b',provider:'sambanova',model:'gpt-oss-120b',tier:'large',location:'cloud'},
  {id:'openrouter-free',provider:'openrouter-free',model:'openrouter/free',tier:'any',location:'cloud'},
  {id:'zai-glm-flash',provider:'zai',model:'glm-4.7-flash',tier:'any',location:'cloud'},
+ {id:'zai-glm-45-flash',provider:'zai',model:'glm-4.5-flash',tier:'any',location:'cloud'},
  {id:'gemini-flash',provider:'gemini',model:'gemini-2.5-flash',tier:'any',location:'cloud',publicOnly:true},
+ {id:'gemini-flash-lite',provider:'gemini',model:'gemini-2.5-flash-lite',tier:'any',location:'cloud',publicOnly:true},
  {id:'nvidia-llama-70b',provider:'nvidia',model:'meta/llama-3.3-70b-instruct',tier:'large',location:'cloud'},
  {id:'deepinfra-llama-70b',provider:'deepinfra',model:'meta-llama/Llama-3.3-70B-Instruct',tier:'large',location:'cloud'},
  {id:'cohere-command-a',provider:'cohere',model:'command-a-03-2025',tier:'any',location:'cloud'},
@@ -33,8 +35,8 @@ export const freeRoutes=Object.freeze([
 ].map(Object.freeze));
 
 const preference=Object.freeze({
- large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']),
- small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','gemini-flash','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']),
+ large:Object.freeze(['cerebras-120b','groq-120b','groq-20b','cerebras-qwen','workers-ai-gemma','sambanova-120b','zai-glm-flash','zai-glm-45-flash','gemini-flash','gemini-flash-lite','nvidia-llama-70b','deepinfra-llama-70b','cohere-command-a','openrouter-free','ovh-gpt-oss-120b','llm7-gpt-oss-20b','pollinations-fast','local-qwen-7b']),
+ small:Object.freeze(['cerebras-qwen','groq-20b','groq-120b','cerebras-120b','workers-ai-gemma','sambanova-120b','zai-glm-flash','zai-glm-45-flash','gemini-flash','gemini-flash-lite','cohere-command-a','nvidia-llama-70b','deepinfra-llama-70b','openrouter-free','llm7-gpt-oss-20b','pollinations-fast','ovh-gpt-oss-120b','local-qwen-7b']),
 });
 export const routeOrder=tier=>{
  if(!Object.hasOwn(preference,tier))throw Error('invalid_route_tier');
@@ -84,14 +86,17 @@ export function createLocalTransport({port=18739,alias='qwen-coder-7b-pinned',fe
 // cloud routes: keyless routes and the local model move up right after the
 // first few cloud routes, so a verified candidate can still be reviewed and
 // published tonight without any paid route.
-// RADICAL: review goes keyless/local FIRST, not after three cloud routes.
-// Keyless (OVH/LLM7/Pollinations) and the local model have no shared daily
-// budget with implement, so review can always run even when every keyed
-// route is exhausted -- the exact #177 failure. Independence is unchanged:
-// allowedRouteIds filtering happens before ordering.
+// Review rescue: keyless/local routes (no shared daily budget with
+// implement) move up right after two keyed routes, so review can still
+// run when keyed routes are exhausted -- the exact #177 failure -- without
+// burning the tiny keyless caps or seating the weakest model as reviewer
+// on every cycle. Independence is unchanged: allowedRouteIds filtering
+// happens before ordering.
 export function orderForReview(routes){
- const rescue=routes.filter(r=>r.keyless||r.provider==='local');
- return [...rescue,...routes.filter(r=>!rescue.includes(r))];
+ const head=routes.slice(0,2);
+ const rest=routes.slice(2);
+ const rescue=rest.filter(r=>r.keyless||r.provider==='local');
+ return [...head,...rescue,...rest.filter(r=>!rescue.includes(r))];
 }
 export function orderForCritical(routes){
  const head=routes.slice(0,3);

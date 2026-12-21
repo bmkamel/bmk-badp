@@ -37,11 +37,8 @@ export function growthReport(events=[],{lang='en'}={}){
   sustainedDays:growth.sustainedDays,
   publishRate:scores.overall.publishRate,
   attempts:scores.overall.attempts});
- // dailyValue only recognises 'feature-'; normalise feature2 ids so the
- // second feature wave earns feature value, not label value.
- const normalised=(pubEvents.length?pubEvents:list).map(e=>isFeatureTask(e.taskId??e.gap)
-  ?{...e,taskId:'feature-'+String(e.taskId??e.gap)}:e);
- const value=dailyValue(normalised,{level:curriculum.level});
+ // dailyValue recognises every feature wave (feature2/3/4/5) at source.
+ const value=dailyValue(pubEvents.length?pubEvents:list,{level:curriculum.level});
  const review=selfReview(list,lang);
  const weakLanes=Object.entries(scores.byLane)
   .filter(([,s])=>s.verdict==='needs_coaching').map(([k])=>k);

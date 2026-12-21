@@ -222,11 +222,6 @@ export const productionTasks=Object.freeze([
   ['Each of report, code, design, general returns distinct non-empty en and ar labels','Unknown kind returns the general label','Returned object is frozen'],
   ["for(const k of ['report','code','design','general']){const l=mod.taskKindLabel(k);assert.ok(l.en.length>2&&/[\\u0600-\\u06FF]/u.test(l.ar));}","assert.deepEqual(mod.taskKindLabel('nope'),mod.taskKindLabel('general'));","assert.ok(Object.isFrozen(mod.taskKindLabel('code')));"],
   ['taskKind','labels']),
- T('skills','skill-coverage','skillCoverage','Skill coverage summary',
-  'In preview/team-skills.mjs export skillCoverage(ids): given an array of role ids return frozen {total,known,missing} where known counts ids with a skillFor entry, missing is a frozen array of the unknown ids in input order, total is ids length; non-array input returns total 0, known 0, missing empty. Add the export at top level.',
-  ['skillCoverage counts known and missing ids correctly','Non-array input returns zeros and empty missing','Result and missing array are frozen'],
-  ["const r=mod.skillCoverage(['company-director','no-such-role','quality-lead']);assert.equal(r.total,3);assert.equal(r.known,2);assert.deepEqual([...r.missing],['no-such-role']);","assert.deepEqual({...mod.skillCoverage(null),missing:[...mod.skillCoverage(null).missing]},{total:0,known:0,missing:[]});","assert.ok(Object.isFrozen(r)&&Object.isFrozen(r.missing));"],
-  ['skillFor','practice']),
  T('skills','practice-checklist','practiceChecklist','Bilingual practice checklist',
   'In preview/team-skills.mjs export practiceChecklist(id,lang): return a frozen array with the single practice instruction for the role in Arabic when lang is ar, otherwise English; unknown id returns a frozen empty array. Reuse skillFor. Add the export at top level.',
   ['Known role returns one non-empty instruction in the requested language','Arabic request returns Arabic text','Unknown role returns empty frozen array'],
@@ -257,11 +252,6 @@ export const productionTasks=Object.freeze([
   ['Every control status has distinct non-empty English and Arabic labels','Unknown status falls back to not_verified label'],
   ["for(const s of mod.controlStatuses){assert.ok(mod.statusLabel(s,'en').length>2);assert.match(mod.statusLabel(s,'ar'),/[\\u0600-\\u06FF]/u);}","assert.equal(mod.statusLabel('nope','en'),mod.statusLabel('not_verified','en'));"],
   ['controlStatuses']),
- T('office','assignment-summary','assignmentSummary','Assignment summary counts',
-  'In preview/office-state.mjs export assignmentSummary(assignments): return frozen {total,active,blocked,completed} counting rows by status field (active = running or assigned, blocked = blocked, completed = completed); non-array returns all zeros. Add the export at top level.',
-  ['Counts match a mixed sample','Non-array returns zeros','Result is frozen'],
-  ["assert.deepEqual({...mod.assignmentSummary([{status:'running'},{status:'assigned'},{status:'blocked'},{status:'completed'},{status:'waiting'}])},{total:5,active:2,blocked:1,completed:1});","assert.deepEqual({...mod.assignmentSummary(null)},{total:0,active:0,blocked:0,completed:0});"],
-  ['buildAssignments','status']),
  T('release','workspace-summary','workspaceSummary','Task workspace summary',
   'In preview/task-workspace.mjs export workspaceSummary(cards): return frozen {total,active,deployed,unverified} where active counts card.active true, deployed counts deployment.state verified, unverified counts deployment.state not verified; non-array returns zeros. Add the export at top level.',
   ['Counts match a mixed sample','Non-array returns zeros'],
@@ -565,6 +555,70 @@ export const productionTasks=Object.freeze([
   ['Percent, label and terminal agree with existing helpers','Non-string stage echoes null'],
   ["const s=mod.developmentStageSummary('preview','en');assert.equal(s.percent,75);assert.equal(s.terminal,false);assert.equal(mod.developmentStageSummary('done','en').terminal,true);","assert.equal(mod.developmentStageSummary(null,'en').stage,null);assert.match(mod.developmentStageSummary('test','ar').label,/[\u0600-\u06FF]/u);"],
   ['stageProgress','isTerminalStage']),
+ // FEATURE5 wave (2026-12-21 restructure batch A): roster lane had exhausted
+ // the catalog and roles/office were within two tasks of falling back to
+ // vague contracts; every lane gets one board-level substantive feature
+ // (composed verdict + counts + bilingual label) before label fallback.
+ T('chat-result','feature5-metrics-board','metricsBoard','Metrics board rows',
+  'In preview/chat-result.mjs export metricsBoard(metrics,lang): frozen array of frozen {key,count,label} for queued,running,paused,review,blocked in order; count is the finite metric value or null when metrics incomplete, label bilingual per key. Add export at top level.',
+  ['Five rows in order with real counts','Incomplete metrics count null, never zero','Arabic labels'],
+  ["const b=mod.metricsBoard({queued:1,running:2,paused:0,review:3,blocked:1},'en');assert.deepEqual(b.map(x=>x.key),['queued','running','paused','review','blocked']);assert.equal(b[1].count,2);","assert.ok(mod.metricsBoard(null,'en').every(x=>x.count===null));assert.match(mod.metricsBoard(null,'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['metricsHealth','metrics']),
+ T('skills','feature5-skill-board','skillBoard','Skill board entries',
+  'In preview/team-skills.mjs export skillBoard(ids,lang): frozen array of frozen {id,known,label} per input id, known when skillFor(id) exists, label bilingual stating known or gap; non-array empty frozen. Add export at top level.',
+  ['Known and gap entries distinct','Non-array empty','Arabic labels'],
+  ["const b=mod.skillBoard(['quality-lead','ghost'],'en');assert.equal(b[0].known,true);assert.equal(b[1].known,false);assert.notEqual(b[0].label,b[1].label);","assert.deepEqual([...mod.skillBoard(null,'en')],[]);assert.match(mod.skillBoard(['ghost'],'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['skillFor','skillCoverage']),
+ T('roles','feature5-escalation-board','escalationBoard','Escalation board per role',
+  'In preview/office-roles.mjs export escalationBoard(ids,lang): frozen array of frozen {id,depth,verdict,label} where depth is escalationPath(id).length, verdict unverified when depth 0 else ready, label bilingual; non-array empty frozen. Add export at top level.',
+  ['Known role depth positive ready','Unknown unverified','Arabic label'],
+  ["const b=mod.escalationBoard(['product-owner','nope'],'en');assert.ok(b[0].depth>=2);assert.equal(b[0].verdict,'ready');assert.equal(b[1].verdict,'unverified');","assert.deepEqual([...mod.escalationBoard(null,'en')],[]);assert.match(mod.escalationBoard(['nope'],'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['escalationPath','roleProfiles']),
+ T('roster','feature5-team-board','teamBoard','Team board with labels',
+  'In preview/office-roster.mjs export teamBoard(assignments,lang): frozen array from teamWorkload(assignments) of frozen {team,total,blocked,label} in the same sorted order, label bilingual naming total and blocked; non-array gives zeroed teams. Add export at top level.',
+  ['Counts match teamWorkload order','Non-array zeroed','Arabic label'],
+  ["const r=mod.officeRoster[0];const b=mod.teamBoard([{role:r.id,status:'blocked'}],'en');assert.equal(b[0].team,r.team);assert.equal(b[0].blocked,1);assert.match(b[0].label,/1/u);","assert.ok(mod.teamBoard(null,'en').every(x=>x.total===0));assert.match(mod.teamBoard(null,'ar')[0].label,/[\u0600-\u06FF]/u);"],
+  ['teamWorkload','officeTeams']),
+ T('office','feature5-office-board','officeBoard','Office board verdict and counts',
+  'In preview/office-state.mjs export officeBoard(state,lang): frozen {verdict,label,total,blocked,running} combining officeHealth(state,lang) verdict/label with assignmentSummary(state,lang) counts; missing state verdict unverified and zero counts. Add export at top level.',
+  ['Blocked state board counts','Missing state unverified zeros','Arabic label'],
+  ["const b=mod.officeBoard({paused:false,assignments:[{status:'blocked'},{status:'running'}]},'en');assert.equal(b.verdict,'blocked');assert.equal(b.total,2);assert.equal(b.blocked,1);","const m=mod.officeBoard(null,'ar');assert.equal(m.verdict,'unverified');assert.equal(m.total,0);assert.match(m.label,/[\u0600-\u06FF]/u);"],
+  ['officeHealth','assignmentSummary']),
+ T('release','feature5-workspace-board','workspaceBoard','Workspace board verdict',
+  'In preview/task-workspace.mjs export workspaceBoard(cards,lang): frozen {total,verified,percent,verdict,label} where verified counts deployment.state verified, percent rounded verified/total*100 or null when total 0, verdict ready when total>0 and all verified, pending when some unverified, unverified when empty/non-array; label bilingual. Add export at top level.',
+  ['Half verified pending percent 50','All verified ready','Empty unverified percent null'],
+  ["const b=mod.workspaceBoard([{deployment:{state:'verified'}},{}],'en');assert.equal(b.percent,50);assert.equal(b.verdict,'pending');","assert.equal(mod.workspaceBoard([{deployment:{state:'verified'}}],'en').verdict,'ready');assert.equal(mod.workspaceBoard([],'ar').percent,null);assert.match(mod.workspaceBoard([],'ar').label,/[\u0600-\u06FF]/u);"],
+  ['releaseReadiness','deployment']),
+ T('chat','feature5-prompt-board','promptBoard','Prompt board summary',
+  'In preview/chat.mjs export promptBoard(prompts,lang): frozen {total,arabic,edits,label} counting string prompts, arabic those containing Arabic script, edits those whose editSummary kind is not none, label bilingual naming total; non-array zeros. Add export at top level.',
+  ['Arabic and edit counts','Non-array zeros','Arabic label'],
+  ["const b=mod.promptBoard(['hello','مرحبا','change the title \"Hi\"'],'en');assert.equal(b.total,3);assert.equal(b.arabic,1);assert.equal(b.edits,1);","assert.equal(mod.promptBoard(null,'en').total,0);assert.match(mod.promptBoard([],'ar').label,/[\u0600-\u06FF]/u);"],
+  ['editSummary','promptProfile']),
+ T('engineering','feature5-queue-risk','queueRisk','Queue risk verdict',
+  'In preview/engineering.mjs export queueRisk(tasks,lang): frozen {verdict,label,blocked,queued,running} verdict critical when blocked>0, watch when queued>running and queued>0, flowing when running>0, idle otherwise, unverified non-array; label bilingual. Add export at top level.',
+  ['Blocked critical','Queued watch','Non-array unverified'],
+  ["assert.equal(mod.queueRisk([{status:'blocked'}],'en').verdict,'critical');assert.equal(mod.queueRisk([{status:'queued'},{status:'queued'},{status:'running'}],'en').verdict,'watch');","assert.equal(mod.queueRisk(null,'ar').verdict,'unverified');assert.match(mod.queueRisk(null,'ar').label,/[\u0600-\u06FF]/u);"],
+  ['queueHealth','status']),
+ T('development','feature5-development-board','developmentBoard','Development board summary',
+  'In preview/development.mjs export developmentBoard(stage,lang): frozen {stage,percent,terminal,next,label} where percent matches stageProgress(stage,lang).percent, terminal matches isTerminalStage(stage), next is the following stage in pending,inspect,test,preview,done order or null, label is developmentStageLabel(stage,lang); non-string stage echoes null. Add export at top level.',
+  ['Test stage percent next preview','Done terminal next null','Non-string null'],
+  ["const b=mod.developmentBoard('test','en');assert.equal(b.percent,50);assert.equal(b.next,'preview');assert.equal(b.terminal,false);","assert.equal(mod.developmentBoard('done','en').next,null);assert.equal(mod.developmentBoard(null,'en').stage,null);assert.match(mod.developmentBoard('test','ar').label,/[\u0600-\u06FF]/u);"],
+  ['stageProgress','developmentStageLabel']),
+ T('ui','feature5-status-board','statusBoard','Chat status board section',
+  'In preview/chat-page.mjs export statusBoard(states,lang): HTML section dir rtl for Arabic else ltr listing each state with a bilingual label for ready,working,blocked,paused and unverified for anything else; non-array or empty shows a bilingual unverified state, never claims ready. Add export at top level.',
+  ['States listed with labels','Empty unverified','Arabic rtl'],
+  ["const h=mod.statusBoard(['working','blocked'],'en');assert.match(h,/working|Blocked/iu);assert.match(h,/<section/u);","assert.match(mod.statusBoard([],'en'),/unverified/iu);assert.match(mod.statusBoard(['ready'],'ar'),/dir=\"rtl\"/u);"],
+  ['chatStatusBanner','chatPage']),
+ T('office-page','feature5-activity-board','activityBoardSection','Activity board section',
+  'In preview/office-page.mjs export activityBoardSection(rows,lang): HTML section dir rtl for Arabic else ltr with a summary line counting total, running and blocked rows, then up to 10 escaped title/status rows; empty or non-array honest no-activity state. Add export at top level.',
+  ['Summary counts and escaped rows','Empty honest state','Arabic rtl'],
+  ["const h=mod.activityBoardSection([{title:'<b>x</b>',status:'blocked'},{title:'y',status:'running'}],'en');assert.ok(!h.includes('<b>x</b>'));assert.match(h,/2/u);assert.match(h,/blocked/iu);","assert.match(mod.activityBoardSection([],'en'),/no .*activity|empty/iu);assert.match(mod.activityBoardSection(null,'ar'),/dir=\"rtl\"/u);"],
+  ['officePage','coordination']),
+ T('office-chat','feature5-chat-usage-board','chatUsageBoard','Chat usage board',
+  'In preview/office-chat.mjs export chatUsageBoard(history,lang): frozen {total,nearLimit,remaining,label} where total counts history entries, nearLimit true when total>=4, remaining max(0,4-total), label bilingual naming remaining; non-array total 0 remaining 4. Add export at top level.',
+  ['Near limit remaining zero','Non-array remaining four','Arabic label'],
+  ["const b=mod.chatUsageBoard([1,2,3,4],'en');assert.equal(b.nearLimit,true);assert.equal(b.remaining,0);","assert.equal(mod.chatUsageBoard(null,'en').remaining,4);assert.match(mod.chatUsageBoard([1],'ar').label,/[\u0600-\u06FF]/u);"],
+  ['officeChatSummary','history']),
 ]);
 
 export function productionTaskTest(task){
@@ -600,10 +654,16 @@ export function productionTaskForGap(gap){
 // (cooldown, attempt cap, or a prior done claim) and tasks 5+ were never
 // offered. Offering every remaining task is safe: each claim still passes
 // the pause gate, attempt caps, cooldowns and all publish gates.
+export const isFeatureTask=task=>/^feature\d*-/u.test(String(task?.id??''));
 export function nextProductionTasks(lane,readSource,limit=12){
  if(typeof readSource!=='function')return [];
  const out=[];
- for(const task of productionTasks.filter(t=>t.lane===lane)){
+ // Substantive feature waves always outrank label/summary fallback tasks,
+ // wherever they sit in catalog order (feature4/feature5 were appended
+ // after label waves, so lanes burned capacity on labels first).
+ const laneTasks=productionTasks.filter(t=>t.lane===lane);
+ const ordered=[...laneTasks.filter(isFeatureTask),...laneTasks.filter(t=>!isFeatureTask(t))];
+ for(const task of ordered){
   if(out.length>=limit)break;
   let source;try{source=readSource(task.path);}catch{continue;}
   if(typeof source==='string'&&!new RegExp('export\\s+(?:async\\s+)?(?:function|const|let|var)\\s+'+task.fn+'\\b','u').test(source))out.push(task);

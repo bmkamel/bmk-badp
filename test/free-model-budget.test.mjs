@@ -32,7 +32,7 @@ test('admission is durable per model, counts tokens and denies unknown routes',a
  const {sql,db}=memory();
  try{
   const budget=d1ModelBudget(db,{fraction:0.02});
-  const req={providerId:'groq',model:'openai/gpt-oss-20b',inputBytes:300,maxCompletionTokens:1000};
+  const req={providerId:'groq',model:'openai/gpt-oss-20b',inputBytes:300,maxCompletionTokens:1000,priority:'review'};
   const results=await Promise.all(Array.from({length:5},()=>budget.reserve(req)));
   assert.deepEqual(results.map(r=>r.allowed),[true,true,true,true,false],'4,000-token daily cap at 843 realistic tokens each (75 input + 768 typical completion)');
   assert.equal((await budget.reserve({...req,model:'openai/gpt-oss-120b'})).allowed,true,'other model keeps its own cap');

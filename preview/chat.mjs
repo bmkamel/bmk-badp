@@ -337,3 +337,14 @@ export function isEditPrompt(prompt){
 export function isVersionTask(task) {
   return !!versionLink(task);
 }
+
+export function promptBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) return Object.freeze({ total: 0, arabic: 0, edits: 0, label: lang === 'ar' ? 'إجمالي المطالبات' : 'Total prompts' });
+
+  const total = prompts.length;
+  const arabic = prompts.filter(p => /[\u0600-\u06FF]/.test(p)).length;
+  const edits = prompts.filter(p => editSummary(p, lang).kind !== 'none').length;
+  const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
+
+  return Object.freeze({ total, arabic, edits, label });
+}

@@ -191,3 +191,21 @@ export function developmentStageBoard(stage, lang) {
     return Object.freeze({ stage: s, label: developmentStageLabel(s, lang), state });
   }));
 }
+
+/**
+ * Returns the next development stage after the given one.
+ * @param {string} stage - Current stage.
+ * @param {string} lang - Language code, 'ar' for Arabic, anything else for English.
+ * @returns {{stage: string|null, label: string}} Frozen object with next stage and bilingual label.
+ */
+export function nextDevelopmentStage(stage, lang) {
+  const order = ['pending', 'inspect', 'test', 'preview', 'done'];
+  const idx = order.indexOf(stage);
+  if (idx === -1 || idx === order.length - 1) {
+    const label = lang === 'ar' ? 'لا يوجد مرحلة تالية' : 'No next stage';
+    return Object.freeze({ stage: null, label });
+  }
+  const next = order[idx + 1];
+  const label = developmentStageLabel(next, lang);
+  return Object.freeze({ stage: next, label });
+}

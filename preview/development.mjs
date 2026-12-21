@@ -209,3 +209,14 @@ export function nextDevelopmentStage(stage, lang) {
   const label = developmentStageLabel(next, lang);
   return Object.freeze({ stage: next, label });
 }
+
+export function stageAttentionBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, percent: null, terminal: false, attention: false, label: null });
+  }
+  const percent = stageProgress(stage, lang).percent;
+  const terminal = isTerminalStage(stage);
+  const attention = stage === 'failed';
+  const label = developmentStageLabel(stage, lang);
+  return Object.freeze({ stage, percent, terminal, attention, label });
+}

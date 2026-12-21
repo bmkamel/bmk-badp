@@ -676,3 +676,14 @@ export function chatStatusBanner(state, lang) {
   return `<section role="status" dir="${dir}">${text}</section>`;
 }
 export const chatScript = '('+client.toString()+')();';
+
+export function statusSummaryBoard(states, lang) {
+  const ar = lang === 'ar';
+  const arr = Array.isArray(states) ? states : [];
+  const count = (s) => arr.filter(x => x === s).length;
+  const known = ['ready', 'working', 'blocked', 'paused'];
+  const unverified = arr.length - known.reduce((sum, s) => sum + count(s), 0);
+  const total = arr.length;
+  const label = ar ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total}` : `Total: ${total}`;
+  return Object.freeze({ total, ready: count('ready'), working: count('working'), blocked: count('blocked'), paused: count('paused'), unverified, label });
+}

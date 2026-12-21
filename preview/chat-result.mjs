@@ -123,3 +123,24 @@ const _taskKindLabels = Object.freeze({
 export function taskKindLabel(kind, lang) {
   return _taskKindLabels[kind] || _taskKindLabels.general;
 }
+
+export function metricsBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const keys = ['queued', 'running', 'paused', 'review', 'blocked'];
+  const labels = {
+    queued: t('Queued', 'في الانتظار'),
+    running: t('Running', 'قيد التنفيذ'),
+    paused: t('Paused', 'متوقفة'),
+    review: t('Ready for review', 'جاهزة للمراجعة'),
+    blocked: t('Blocked', 'متعذرة')
+  };
+  const rows = keys.map(key => {
+    let count = null;
+    if (metrics && Number.isFinite(metrics[key]) && metrics[key] !== 0) {
+      count = metrics[key];
+    }
+    return Object.freeze({ key, count, label: labels[key] });
+  });
+  return Object.freeze(rows);
+}

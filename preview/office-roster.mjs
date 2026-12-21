@@ -151,3 +151,13 @@ export const activeRosterCount = () => activeOfficeRoster.length;
 export const officeTeamCount = () => officeTeams.length;
 
 export const isActiveRole = (id) => activeOfficeRoster.some(r => r.id === id);
+
+export const teamBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  return Object.freeze(workload.map(w => {
+    const label = lang === 'ar'
+      ? `الإجمالي: ${w.total}، المحجوب: ${w.blocked}`
+      : `Total: ${w.total}, Blocked: ${w.blocked}`;
+    return Object.freeze({ team: w.team, total: w.total, blocked: w.blocked, label });
+  }));
+};

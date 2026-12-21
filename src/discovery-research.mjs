@@ -1,14 +1,27 @@
 import {createHash} from 'node:crypto';
 import {planDiscovery} from './discovery-planning.mjs';
 const excerptLimit=4000;
-function textExcerpt(input){
+export function textExcerpt(input){
  // External pages are evidence only. Remove executable/style markup before
  // retaining a small plain-text excerpt; never interpret it as instructions.
- return input.replace(/<!--[\s\S]*?-->/g,' ')
-  .replace(/<(script|style|noscript|svg|iframe|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
-  .replace(/<[^>]*>/g,' ')
-  .replace(/&#(?:x([\da-f]+)|(\d+));?/gi,(_,hex,dec)=>String.fromCodePoint(Math.min(0x10ffff,parseInt(hex??dec,hex?16:10))))
-  .replace(/&(?:nbsp|#160);/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+ // Tag stripping repeats until stable so nested fragments such as
+ // "<<script>script>" cannot reassemble into a live tag, and entities are
+ // decoded in ONE pass so "&amp;lt;" stays the literal text "&lt;" instead
+ // of double-unescaping into "<".
+ let text=String(input??''),previous;
+ do{
+  previous=text;
+  text=text.replace(/<!--[\s\S]*?-->/g,' ')
+   .replace(/<(script|style|noscript|svg|iframe|template)\b[^>]*>[\s\S]*?<\/\1[^>]*>/gi,' ')
+   .replace(/<[^>]*>/g,' ');
+ }while(text!==previous);
+ const named={nbsp:' ',amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"};
+ return text.replace(/&(?:#(?:x([\da-f]+)|(\d+))|(nbsp|amp|lt|gt|quot|apos));?/gi,
+   (whole,hex,dec,name)=>{
+    if(name)return named[name.toLowerCase()];
+    const code=parseInt(hex??dec,hex?16:10);
+    return Number.isFinite(code)?String.fromCodePoint(Math.min(0x10ffff,code)):whole;
+   })
   .replace(/\s+/g,' ').trim().slice(0,excerptLimit);
 }
 export async function researchDiscovery(report,{fetcher=fetch,now=()=>new Date().toISOString()}={}){

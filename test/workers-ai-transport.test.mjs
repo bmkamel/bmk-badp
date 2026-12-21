@@ -73,7 +73,7 @@ test('Workers AI takes over when Cerebras and Groq are exhausted, before OpenRou
 
 test('a rejected Workers AI token falls through to the next free route instead of stopping the run',async()=>{
  const db={prepare:()=>({bind:()=>({run:async()=>({meta:{changes:1}})})})};
- const fetcher=async url=>url.includes('cloudflare')?new Response('{}',{status:403}):(url.includes('llm7')||url.includes('pollinations')||url.includes('ovh.net'))?new Response('{}',{status:429}):ok('{"ok":true}');
+ const fetcher=async url=>{const host=new URL(url).hostname;return host==='api.cloudflare.com'?new Response('{}',{status:403}):(['api.llm7.io','text.pollinations.ai','oai.endpoints.kepler.ai.cloud.ovh.net'].includes(host))?new Response('{}',{status:429}):ok('{"ok":true}');};
  const {infer}=createRotatingInfer({db,keys:{workersAi:token},localPort:18739,fetcher});
  const reply=await infer({agent:{id:'planner',tier:'small'},messages});
  assert.equal(reply.route,'local-qwen-7b');

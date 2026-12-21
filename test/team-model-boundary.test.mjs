@@ -33,6 +33,6 @@ test('shared team gateway falls back to verified Groq after OpenRouter quota den
  const db={prepare:()=>({bind:(...args)=>({run:async()=>{reservations.push(args[0]);return {meta:{changes:args[0]==='groq'?1:0}};}})})};
  const gateway=createTeamModelBoundary({db,apiKey:'fixture-openrouter',groqApiKey:'fixture-groq',groqFreeVerified:true,authorize:async()=>true,record:async e=>records.push(e),fetcher:async(url,opts)=>{calls.push({url,key:opts.headers.authorization});return Response.json({choices:[{finish_reason:'stop',message:{content:'{}'}}],usage:{}});}});
  assert.equal(await gateway.generate(request),'{}');
- assert.deepEqual(reservations,['openrouter-free','groq']);assert.equal(calls.length,1);assert.match(calls[0].url,/api.groq.com/);assert.equal(calls[0].key,'Bearer fixture-groq');
+ assert.deepEqual(reservations,['openrouter-free','groq']);assert.equal(calls.length,1);assert.equal(new URL(calls[0].url).hostname,'api.groq.com');assert.equal(calls[0].key,'Bearer fixture-groq');
  assert.equal(records[1].provider,'groq');assert.equal(records[1].reportedCost,null);
 });

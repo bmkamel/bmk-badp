@@ -48,6 +48,6 @@ test('untrusted content and authorization claims cannot become candidates or sum
   ] } });
   assert.deepEqual(data.reviewCandidates, []);
   assert.deepEqual(data.missingVerifier, ['duplicate']);
-  assert.doesNotMatch(renderCheckpoint(data), /<script>|another|different-base/);
+  assert.doesNotMatch(renderCheckpoint(data), /<\/?script\b[^>]*>|another|different-base/i);
   assert.throws(() => summarizeTeam({ revision: 'invalid' }), /invalid_checkpoint_revision/);
 });

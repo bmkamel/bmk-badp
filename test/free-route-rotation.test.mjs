@@ -37,8 +37,9 @@ test('rate limits cool down, quotas wait for the next UTC day, then rotation res
  let groqLimited=true;
  const fetcher=async(url,init)=>{
   const model=JSON.parse(init.body).model;seen.push(model);
-  if(url.includes('groq'))return groqLimited?new Response('{}',{status:429}):ok('{"from":"groq"}');
-  if(url.includes('openrouter')||url.includes('ovh.net')||url.includes('llm7')||url.includes('pollinations'))return new Response('{}',{status:429});
+  const host=new URL(url).hostname;
+  if(host==='api.groq.com')return groqLimited?new Response('{}',{status:429}):ok('{"from":"groq"}');
+  if(['openrouter.ai','oai.endpoints.kepler.ai.cloud.ovh.net','api.llm7.io','text.pollinations.ai'].includes(host))return new Response('{}',{status:429});
   return ok('{"from":"local"}');
  };
  try{

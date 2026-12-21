@@ -54,7 +54,7 @@ test('Arabic chat request runs the real engine and saves safe preview and checks
     const markup = await preview.text();
     assert.match(markup, /dir="rtl"/);
     assert.match(markup, /&lt;script&gt;/);
-    assert.doesNotMatch(markup, /<script>/);
+    assert.doesNotMatch(markup, /<\/?script\b[^>]*>/i);
     assert.match(markup, /نموذج أولي تفاعلي · غير منشور/);
     assert.equal((markup.match(/<details(?: open)?>/g) ?? []).length, 3);
     assert.match(markup, /<details><summary>المساعدة<\/summary>/);

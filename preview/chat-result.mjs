@@ -24,7 +24,7 @@ export function renderResult({task, kind, advice, metrics}) {
   const parts = {
     report: '<section><h2>'+t('Recorded BADP task counts','أعداد مهام BADP المسجلة')+'</h2><dl>'+
       Object.entries(names).map(([state,label])=>'<div><dt>'+label+'</dt><dd>'+html(metrics?.[state]??0)+'</dd></div>').join('')+
-      '</dl>'+dataset+healthLabel+'</section>',
+      '</dl>'+metricsNotice(metrics, ar?'ar':'en')+dataset+healthLabel+'</section>',
     code: '<section><h2>'+t('Implementation and verification','خطة التنفيذ والتحقق')+'</h2><ol>'+
       t('<li>Identify the repository, target files and expected behavior.</li><li>Prepare a scoped change and test it against the current baseline.</li><li>Review the diff and test evidence before publication.</li>',
         '<li>حدّد المستودع والملفات المستهدفة والسلوك المطلوب.</li><li>جهّز تعديلًا محدد النطاق واختبره على الإصدار الحالي.</li><li>راجع التغيير وأدلة الاختبار قبل النشر.</li>')+
@@ -100,4 +100,15 @@ export function resultNextAction(metrics, lang) {
   if (running > 0) return { action: 'wait', label: t('Wait', 'انتظار') };
   if (queued > 0) return { action: 'start', label: t('Start', 'بدء') };
   return { action: 'idle', label: t('Idle', 'خامل') };
+}
+
+export function metricsNotice(metrics, lang) {
+  const ar = lang === 'ar';
+  if (metrics && typeof metrics === 'object' &&
+      Number.isFinite(metrics.queued) && Number.isFinite(metrics.running) &&
+      Number.isFinite(metrics.paused) && Number.isFinite(metrics.review) &&
+      Number.isFinite(metrics.blocked)) return '';
+  return ar
+    ? '<p dir="rtl">الأعداد غير مؤكدة ولا تعني صفرًا.</p>'
+    : '<p>Counts are unverified and do not mean zero.</p>';
 }

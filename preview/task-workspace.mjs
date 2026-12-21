@@ -226,3 +226,16 @@ export function workspaceAttentionBoard(cards, lang) {
   const label = lang === 'ar' ? (attention ? 'يحتاج تحقق' : 'مُتحقق') : (attention ? 'needs attention' : 'all verified');
   return Object.freeze({ total, verified, unverified, attention, label });
 }
+
+export function workspaceStageBoard(cards, lang) {
+  if (!Array.isArray(cards)) return Object.freeze([]);
+  return Object.freeze(
+    cards.map((c, i) => {
+      const state = typeof c?.deployment?.state === 'string' && c.deployment.state !== '' ? c.deployment.state : 'unverified';
+      const label = lang === 'ar'
+        ? (state === 'verified' ? 'مُتحقق' : 'غير مُتحقق')
+        : (state === 'verified' ? 'verified' : 'unverified');
+      return Object.freeze({ index: i, state, label });
+    })
+  );
+}

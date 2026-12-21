@@ -152,3 +152,20 @@ export function adviceEmptyState(lang) {
     : 'No advice yet';
   return '<section dir="' + dir + '"><h2>' + text + '</h2></section>';
 }
+
+export function resultSummaryBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const keys = ['queued', 'running', 'paused', 'review', 'blocked'];
+  let total = null;
+  if (metrics && keys.every(k => Number.isFinite(metrics[k]))) {
+    total = keys.reduce((s, k) => s + metrics[k], 0);
+  }
+  let active = null;
+  if (metrics && Number.isFinite(metrics.running) && Number.isFinite(metrics.review)) {
+    active = metrics.running + metrics.review;
+  }
+  const verdict = total === null ? 'unverified' : (active > 0 ? 'busy' : 'idle');
+  const label = t('Result summary', 'ملخص النتائج');
+  return Object.freeze({ total, active, verdict, label });
+}

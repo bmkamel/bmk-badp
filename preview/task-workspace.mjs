@@ -210,3 +210,19 @@ export function workspaceNextAction(cards, lang) {
   const label = lang === 'ar' ? (action === 'ready' ? 'جاهز' : 'تحقق') : action;
   return Object.freeze({ action, label });
 }
+
+export function workspaceAttentionBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ total: 0, verified: 0, unverified: 0, attention: false, label });
+  }
+  const total = cards.length;
+  let verified = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') verified++;
+  }
+  const unverified = total - verified;
+  const attention = unverified > 0;
+  const label = lang === 'ar' ? (attention ? 'يحتاج تحقق' : 'مُتحقق') : (attention ? 'needs attention' : 'all verified');
+  return Object.freeze({ total, verified, unverified, attention, label });
+}

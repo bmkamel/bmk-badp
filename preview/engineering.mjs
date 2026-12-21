@@ -241,3 +241,21 @@ export function oldestQueuedTask(tasks) {
   }
   return best ? Object.freeze(best) : null;
 }
+
+export function queueAttentionBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({
+      blocked: 0,
+      queued: 0,
+      running: 0,
+      attention: false,
+      label: lang === "ar" ? "لوحة الانتباه" : "Attention Board"
+    });
+  }
+  const blocked = tasks.filter(t => t && t.status === 'blocked').length;
+  const queued = tasks.filter(t => t && t.status === 'queued').length;
+  const running = tasks.filter(t => t && t.status === 'running').length;
+  const attention = blocked > 0;
+  const label = lang === "ar" ? "لوحة الانتباه" : "Attention Board";
+  return Object.freeze({ blocked, queued, running, attention, label });
+}

@@ -22,7 +22,13 @@ test('capacity pacing: unknown priority least privilege, implement reserve relea
  assert.equal(capacityCeiling('bogus',dawn),capacityCeiling('propose',dawn));
  assert.ok(capacityCeiling('standard',dawn)>capacityCeiling('propose',dawn));
  assert.equal(capacityCeiling('implement',dawn),0.65);
- assert.equal(capacityCeiling('implement',late),0.85);
+ // Gradual daytime release (2026-12-21 idle-reserve gap after #575):
+ // implement ceiling rises through the day, review keeps the last slice.
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,12)),0.72);
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,16)),0.78);
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,19)),0.82);
+ assert.equal(capacityCeiling('implement',late),0.88);
+ assert.ok(capacityCeiling('implement',Date.UTC(2026,11,21,23))<capacityCeiling('review',late));
  assert.equal(capacityCeiling('review',late),1);
 });
 test('every routed free model has a verified budget cap and vice versa',()=>{

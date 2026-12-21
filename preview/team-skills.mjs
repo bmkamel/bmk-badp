@@ -134,3 +134,14 @@ export function knownSkillCount(ids){
   if (!Array.isArray(ids)) return 0;
   return ids.filter(id=>skillFor(id) !== null).length;
 }
+
+export function skillBoard(ids, lang) {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  const board = ids.map(id => {
+    const skill = skillFor(id);
+    const known = skill !== null;
+    const label = known ? (skill[lang] || skill.en) : (lang === 'ar' ? 'فجوة' : 'gap');
+    return Object.freeze({ id, known, label });
+  });
+  return Object.freeze(board);
+}

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collectModuleGraph, manifestDrift, braceListLine, parseRelativeImports} from '../src/upload-manifest.mjs';
-import {planCiRepair, MAX_REPAIR_ATTEMPTS} from '../src/ci-repair.mjs';
+import {planCiRepair, MAX_REPAIR_ATTEMPTS, CI_REPAIR_ISSUE_TITLE, ciRepairIssueDecision} from '../src/ci-repair.mjs';
+import {readFileSync} from 'node:fs';
 
 const files = {
   'preview/worker.mjs': "import './office.mjs'; import x from '../src/roster-restructure.mjs';",
@@ -44,4 +45,32 @@ test('import-shaped text inside embedded data strings is not a module', () => {
   const embedded = 'export const idx={files:[{content:"import {x} from \'./director-evidence-contract.mjs\';"}]};';
   assert.deepEqual(parseRelativeImports(embedded), []);
   assert.deepEqual(parseRelativeImports("import './office.mjs'; const s=\"from './nope.mjs'\";"), ['./office.mjs']);
+});
+
+test('ci repair tracker: one canonical issue, never a per-run duplicate', () => {
+  assert.equal(CI_REPAIR_ISSUE_TITLE, 'BADP CI repair');
+  assert.doesNotMatch(CI_REPAIR_ISSUE_TITLE, /run \d/);
+  // ignore plans (non-team / not failed) open and update nothing
+  assert.equal(ciRepairIssueDecision(planCiRepair({conclusion:'failure', isTeamPr:false}), []).action, 'skip');
+  assert.equal(ciRepairIssueDecision(null, []).action, 'skip');
+  // first actionable failure creates the canonical tracker
+  assert.deepEqual(ciRepairIssueDecision({action:'repair_pr'}, []),
+    {action:'create', title:'BADP CI repair'});
+  // later failures comment on the canonical tracker, not a new issue
+  assert.deepEqual(ciRepairIssueDecision({action:'escalate_owner'},
+    [{number:600, title:'BADP CI repair'}, {number:601, title:'unrelated'}]),
+    {action:'comment', title:'BADP CI repair', issueNumber:600});
+  // transition: a still-open legacy per-run issue is reused, newest first
+  assert.equal(ciRepairIssueDecision({action:'repair_pr'},
+    [{number:327, title:'BADP CI repair: run 111'}, {number:497, title:'BADP CI repair: run 50494318130'}]).issueNumber, 497);
+  // lookalike titles do not hijack the tracker
+  assert.equal(ciRepairIssueDecision({action:'repair_pr'},
+    [{number:9, title:'BADP CI repair: run abc'}, {number:10, title:'BADP CI repairs'}]).action, 'create');
+});
+test('ci repair workflow: canonical title, ignore skip, serialized tracker', () => {
+  const wf = readFileSync(new URL('../.github/workflows/ci-repair.yml', import.meta.url), 'utf8');
+  assert.match(wf, /title="BADP CI repair"/);
+  assert.doesNotMatch(wf, /title="BADP CI repair: run/);
+  assert.match(wf, /\[ "\$action" = "ignore" \]/);
+  assert.match(wf, /group: badp-ci-repair-tracker/);
 });

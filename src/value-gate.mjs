@@ -15,7 +15,7 @@ export function unusedDeclarations(patches){
  const text=addedText(patches),out=[];
  for(const m of text.matchAll(/(^|\n)\s*(export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)){
   if(m[2])continue;
-  const name=m[3],uses=(text.match(new RegExp('\\b'+name.replace(/[$]/g,'\\$')+'\\b','g'))??[]).length;
+  const name=m[3],uses=(text.match(new RegExp('\\b'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','g'))??[]).length;
   if(uses<2)out.push(name);
  }
  return out;
@@ -30,11 +30,26 @@ export function isSourceStringTest(testContent){
  const importsCode=/from\s+['"][^'"]*(?:src|preview|public)\//.test(t)||/import\s*\(/.test(t);
  return (readsSource&&assertsText&&!importsCode)||(!importsCode&&/data-badp-(?:maintenance|gap)/.test(t));
 }
+// Remove comments/markers until stable: one pass over "<!--<!-- --> -->"
+// would leave a reassembled "<!--" that hides comment-only content.
+export function stripCommentsForValueGate(t){
+ let text=String(t??''),previous;
+ do{
+  previous=text;
+  text=text.replace(/<!--[\s\S]*?-->/g,'');
+ }while(text!==previous);
+ do{
+  previous=text;
+  text=text.replace(/\/\*[\s\S]*?\*\//g,'');
+ }while(text!==previous);
+ return text.replace(/(^|\n)\s*\/\/[^\n]*/g,'$1')
+  .replace(/data-badp-(?:maintenance|gap)\s*=\s*"[^"]*"/g,'').replace(/\s+/g,'');
+}
 export function assessCandidateValue({patches,testContent,contract}={}){
  const reasons=[];
  const id=String(contract?.id??contract?.title??'');
  for(const theme of BANNED_TRIVIAL_THEMES)if(id.includes(theme))reasons.push('trivial maintenance theme banned: '+theme+'; pick a substantive user-visible feature, bugfix, or empty/error/loading/bilingual/status behaviour');
- const stripComments=t=>String(t??'').replace(/<!--[\s\S]*?-->/g,'').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|\n)\s*\/\/[^\n]*/g,'$1').replace(/data-badp-(?:maintenance|gap)\s*=\s*"[^"]*"/g,'').replace(/\s+/g,'');
+ const stripComments=stripCommentsForValueGate;
  const commentOnly=(Array.isArray(patches)?patches:[]).every(p=>stripComments(p?.replace)===stripComments(p?.find));
  if(commentOnly||!isSubstantiveCandidate(patches))reasons.push('no-op patch: comment/marker/whitespace only, no functional code or markup');
  const unused=unusedDeclarations(patches);

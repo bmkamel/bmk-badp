@@ -67,7 +67,7 @@ async function fetchSources(){
    if(!r.ok)continue;
    const html=(await r.text()).slice(0,600000);
    const main=html.indexOf('<main')>=0?html.slice(html.indexOf('<main')):html;
-   const text=main.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/giu,' ').replace(/<[^>]+>/gu,' ').replace(/&[a-z#0-9]+;/giu,' ').replace(/\s+/gu,' ').trim();
+   const text=main.replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>|<style\b[^>]*>[\s\S]*?<\/style[^>]*>/giu,' ').replace(/<[^>]+>/gu,' ').replace(/&[a-z#0-9]+;/giu,' ').replace(/\s+/gu,' ').trim();
    if(text.length>200)out.push({id,url,excerpt:text.slice(0,1500)});
   }catch{/* unavailable sources are omitted, never substituted */}
  }

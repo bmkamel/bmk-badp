@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
   issues: write
+concurrency:
+  group: badp-ci-repair-tracker
+  cancel-in-progress: false
 jobs:
   repair-plan:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
@@ -45,7 +48,12 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           set -eu
-          title="BADP CI repair: run $RUN_ID"
+          action="$(jq -r '.action // empty' repair-plan.json)"
+          if [ "$action" = "ignore" ]; then
+            echo "CI repair plan action is ignore; skipping issue creation."
+            exit 0
+          fi
+          title="BADP CI repair"
           body="Maintenance-engineer repair plan for failed run $RUN_URL"$'\n\n'"$(cat repair-plan.json)"
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then

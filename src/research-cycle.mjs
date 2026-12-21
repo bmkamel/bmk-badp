@@ -43,14 +43,25 @@ export async function discoverSources(fetcher=fetch){
      .filter(x=>x.private===false&&!x.archived&&/^[\w.-]+\/[\w.-]+$/.test(x.full_name))
      .map(x=>({repo:x.full_name,url:'https://github.com/'+x.full_name,updated:/^\d{4}-\d\d-\d\dT/.test(x.updated_at)?x.updated_at.slice(0,20):null,license:/^[\w.-]{1,32}$/.test(x.license?.spdx_id??'')?x.license.spdx_id:'unknown',
       topics:['sandbox','observability','code-review','multi-agent','mcp'].filter(t=>x.topics?.includes(t))}));
-   }else if(name==='targets')result.enhanced=/44 by 44 CSS pixels/i.test(raw.replace(/<[^>]+>/g,'').replace(/\s+/g,' '));
+   }else if(name==='targets')result.enhanced=/44 by 44 CSS pixels/i.test(stripHtmlToText(raw).replace(/\s+/g,' '));
    else if(agentSources.has(name)){
-    const plain=raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<[^>]+>/g,' ');
+    const plain=stripHtmlToText(raw);
     result.features=Object.entries(agentTopics).filter(([,pattern])=>pattern.test(plain)).map(([topic])=>topic);
    }else result.features=['version history','visual edits','browser testing','security scan','custom domains','design system'].filter(t=>raw.toLowerCase().includes(t));
    return result;
   }catch{return {...ref,unavailable:true};}
  }));
+}
+
+// Strip script/style blocks and remaining tags until stable: a single pass
+// over "<<script>script>" would leave a reassembled "<script" behind.
+export function stripHtmlToText(raw){
+ let text=String(raw??''),previous;
+ do{
+  previous=text;
+  text=text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1[^>]*>/gi,' ').replace(/<[^>]+>/g,' ');
+ }while(text!==previous);
+ return text;
 }
 
 export function compare({sources,read,base,inventory}){

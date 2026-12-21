@@ -348,3 +348,15 @@ export function promptBoard(prompts, lang) {
 
   return Object.freeze({ total, arabic, edits, label });
 }
+
+export function promptSummaryBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, arabic: 0, latin: 0, label: lang === 'ar' ? 'إجمالي المطالبات: 0' : 'Total prompts: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const arabic = strings.filter(p => /[\u0600-\u06FF]/.test(p)).length;
+  const latin = strings.filter(p => /[a-zA-Z]/.test(p)).length;
+  const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
+  return Object.freeze({ total, arabic, latin, label });
+}

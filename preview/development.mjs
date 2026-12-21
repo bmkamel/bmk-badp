@@ -220,3 +220,11 @@ export function stageAttentionBoard(stage, lang) {
   const label = developmentStageLabel(stage, lang);
   return Object.freeze({ stage, percent, terminal, attention, label });
 }
+
+export function stageProgressBoard(lang) {
+  const stages = ['pending', 'inspect', 'test', 'preview', 'done'];
+  return Object.freeze(stages.map(stage => {
+    const { percent, label } = stageProgress(stage, lang);
+    return Object.freeze({ stage, percent, label });
+  }));
+}

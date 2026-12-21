@@ -196,3 +196,17 @@ export function stageBoard(cards, lang) {
     })
   );
 }
+
+export function workspaceNextAction(cards, lang) {
+  if (!Array.isArray(cards) || cards.length === 0) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ action: 'unverified', label });
+  }
+  let anyUnverified = false;
+  for (const c of cards) {
+    if (c?.deployment?.state !== 'verified') { anyUnverified = true; break; }
+  }
+  const action = anyUnverified ? 'verify' : 'ready';
+  const label = lang === 'ar' ? (action === 'ready' ? 'جاهز' : 'تحقق') : action;
+  return Object.freeze({ action, label });
+}

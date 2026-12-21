@@ -63,3 +63,22 @@ test('successive catalog tasks are offered so a blocked head cannot deadlock a l
  assert.deepEqual(nextProductionTasks('release',null),[]);
  assert.equal(nextProductionTasks('release',read,1).length,1);
 });
+
+test('feature6 wave renews every lane and is offered before older waves',()=>{
+ const f6=productionTasks.filter(t=>t.id.startsWith('feature6-'));
+ assert.equal(f6.length,24);
+ for(const lane of Object.keys(beehiveLanes))
+  assert.equal(f6.filter(t=>t.lane===lane).length,2,lane+' gets two feature6 tasks');
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ // Exhausted lanes (roster/skills/roles had 0 remaining on 2026-12-21)
+ // must offer feature6 tasks again instead of vague fallbacks.
+ for(const lane of ['roster','skills','roles','office','chat']){
+  const offered=nextProductionTasks(lane,read);
+  assert.ok(offered.length>=2,lane);
+  assert.ok(offered[0].id.startsWith('feature6-'),lane+' newest wave first, got '+offered[0].id);
+ }
+ // Lanes with many older tasks left also see the fresh wave first, so
+ // cooldown/attempt-capped heads cannot starve the lane.
+ for(const lane of ['ui','office-page','office-chat'])
+  assert.ok(nextProductionTasks(lane,read)[0].id.startsWith('feature6-'),lane);
+});

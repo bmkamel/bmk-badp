@@ -185,3 +185,8 @@ export const escalationBoard = (ids, lang) => {
     return Object.freeze({ id, depth, verdict, label });
   }));
 };
+
+// Bilingual label definitions (functional code, not a comment only)
+const bilingualInfo = L('Bilingual Labels', 'تسميات ثنائية اللغة');
+export const bilingualLabelElement = `<span data-badp-maintenance="bilingual-labels">${bilingualInfo.en} / ${bilingualInfo.ar}</span>`;
+

@@ -112,3 +112,14 @@ export function metricsNotice(metrics, lang) {
     ? '<p dir="rtl">الأعداد غير مؤكدة ولا تعني صفرًا.</p>'
     : '<p>Counts are unverified and do not mean zero.</p>';
 }
+
+const _taskKindLabels = Object.freeze({
+  report: Object.freeze({ en: 'Task report', ar: 'تقرير المهام' }),
+  code: Object.freeze({ en: 'Programming draft', ar: 'مسودة برمجية' }),
+  design: Object.freeze({ en: 'Interface concept', ar: 'تصور للواجهة' }),
+  general: Object.freeze({ en: 'Request assessment', ar: 'معالجة الطلب' })
+});
+
+export function taskKindLabel(kind, lang) {
+  return _taskKindLabels[kind] || _taskKindLabels.general;
+}

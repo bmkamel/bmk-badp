@@ -303,3 +303,19 @@ export function renderOfficeState(state = {}) {
     : L('Unverified', 'غير متحقق');
   return `<section data-badp-maintenance="status-evidence"><span lang="ar" dir="rtl">${label.ar}</span> · ${label.en}</section>`;
 }
+
+export function officeAttentionBoard(state, lang) {
+  const board = officeBoard(state, lang);
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const blocked = assignments.filter(a => a?.status === 'blocked').length;
+  const running = assignments.filter(a => a?.status === 'running').length;
+  const attention = blocked > 0;
+  const label = `لوحة الانتباه · Attention Board`;
+  return Object.freeze({
+    verdict: board.verdict,
+    blocked,
+    running,
+    attention,
+    label,
+  });
+}

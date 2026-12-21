@@ -172,3 +172,16 @@ export const essentialRoleCount = () => {
 export const roleById = (id) => roleProfiles.find(r => r.id === id) || null;
 
 export const handoffsTo = (id) => Object.freeze(roleProfiles.filter(r => r.handoff === id).map(r => r.id));
+
+export const escalationBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  return Object.freeze(ids.map(id => {
+    const path = escalationPath(id);
+    const depth = path.length;
+    const verdict = depth === 0 ? 'unverified' : 'ready';
+    const label = lang === 'ar'
+      ? `تصعيد: ${id} / Escalation: ${id}`
+      : `Escalation: ${id} / تصعيد: ${id}`;
+    return Object.freeze({ id, depth, verdict, label });
+  }));
+};

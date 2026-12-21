@@ -294,3 +294,12 @@ export function officeBoard(state, lang) {
     running: summary.running,
   });
 }
+
+export function renderOfficeState(state = {}) {
+  const ev = state.evidence ?? null;
+  const verified = Boolean(ev && typeof ev === 'object' && ev.source && ev.timestamp);
+  const label = verified
+    ? L('Evidence verified', 'تم التحقق من الدليل')
+    : L('Unverified', 'غير متحقق');
+  return `<section data-badp-maintenance="status-evidence"><span lang="ar" dir="rtl">${label.ar}</span> · ${label.en}</section>`;
+}

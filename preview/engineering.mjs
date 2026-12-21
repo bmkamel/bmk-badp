@@ -212,3 +212,32 @@ export function queueBoard(tasks, lang) {
   });
   return Object.freeze(board);
 }
+
+export function oldestQueuedTask(tasks) {
+  if (!Array.isArray(tasks)) return null;
+  let best = null;
+  for (const t of tasks) {
+    if (t?.status !== 'queued') continue;
+    const hasNum = typeof t.requested_at === 'number';
+    const req = hasNum ? t.requested_at : Infinity;
+    if (best === null) {
+      best = {
+        id: t.id,
+        status: t.status,
+        requested_at: hasNum ? t.requested_at : null
+      };
+      continue;
+    }
+    const bestHasNum = typeof best.requested_at === 'number';
+    const bestReq = bestHasNum ? best.requested_at : Infinity;
+    if (req < bestReq) {
+      best = {
+        id: t.id,
+        status: t.status,
+        requested_at: hasNum ? t.requested_at : null
+      };
+    }
+    // equal timestamps keep earlier (input order) – do nothing
+  }
+  return best ? Object.freeze(best) : null;
+}

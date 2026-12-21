@@ -8,7 +8,7 @@ permissions:
   contents: read
   issues: write
 concurrency:
-  group: ci-repair
+  group: badp-ci-repair-tracker
   cancel-in-progress: false
 jobs:
   repair-plan:

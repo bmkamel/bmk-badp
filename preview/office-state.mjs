@@ -282,3 +282,15 @@ export function completedAssignments(rows) {
   const filtered = (Array.isArray(rows) ? rows : []).filter(r => r?.status === 'completed');
   return Object.freeze(filtered);
 }
+
+export function officeBoard(state, lang) {
+  const health = officeHealth(state, lang);
+  const summary = assignmentSummary(state, lang);
+  return Object.freeze({
+    verdict: health.verdict,
+    label: health.label,
+    total: summary.total,
+    blocked: summary.blocked,
+    running: summary.running,
+  });
+}

@@ -322,3 +322,18 @@ export function queueRisk(tasks, lang) {
   };
   return Object.freeze({ verdict, label: labels[verdict], blocked, queued, running });
 }
+
+export function queueNextAction(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ action: 'unverified', label: lang === 'ar' ? 'غير مُتحقق' : 'Unverified' });
+  }
+  const hasBlocked = tasks.some(t => t && t.status === 'blocked');
+  if (hasBlocked) {
+    return Object.freeze({ action: 'unblock', label: lang === 'ar' ? 'فك الحجب' : 'Unblock' });
+  }
+  const hasQueuedOrRunning = tasks.some(t => t && (t.status === 'queued' || t.status === 'running'));
+  if (hasQueuedOrRunning) {
+    return Object.freeze({ action: 'run', label: lang === 'ar' ? 'تشغيل' : 'Run' });
+  }
+  return Object.freeze({ action: 'idle', label: lang === 'ar' ? 'خامل' : 'Idle' });
+}

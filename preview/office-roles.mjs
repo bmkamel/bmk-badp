@@ -200,3 +200,14 @@ export const roleDepthBoard = (ids, lang) => {
   return Object.freeze({ total, maxDepth, label });
 };
 
+export const roleKnownBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  return Object.freeze(ids.map(id => {
+    const known = escalationPath(id).length >= 1;
+    const label = lang === 'ar'
+      ? (known ? `معروف: ${id} / Known: ${id}` : `غير موثق: ${id} / Unverified: ${id}`)
+      : (known ? `Known: ${id} / معروف: ${id}` : `Unverified: ${id} / غير موثق: ${id}`);
+    return Object.freeze({ id, known, label });
+  }));
+};
+

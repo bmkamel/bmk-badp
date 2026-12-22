@@ -288,3 +288,18 @@ export function workspaceBoard(cards, lang) {
     : verdict;
   return Object.freeze({ total, verified, percent, verdict, label });
 }
+
+export function workspaceDeployedBoard(cards, lang) {
+  const total = Array.isArray(cards) ? cards.length : 0;
+  let deployed = 0;
+  if (Array.isArray(cards)) {
+    for (const c of cards) {
+      if (c?.deployment?.state === 'verified') deployed++;
+    }
+  }
+  const labelEn = total === 0 ? 'unverified' : `${deployed} of ${total}`;
+  const labelAr = total === 0 ? 'غير مُتحقق' : `${deployed} من ${total}`;
+  const label = lang === 'ar' ? labelAr : labelEn;
+  return Object.freeze({ total, deployed, label });
+}
+

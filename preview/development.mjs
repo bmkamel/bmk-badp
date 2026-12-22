@@ -255,3 +255,16 @@ export function stageIndexBoard(stage, lang) {
     label: developmentStageLabel(stage, lang)
   });
 }
+
+export function stagePercentBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, percent: 0, complete: false, label: null });
+  }
+  const progress = stageProgress(stage, lang);
+  return Object.freeze({
+    stage,
+    percent: progress.percent,
+    complete: progress.percent === 100,
+    label: developmentStageLabel(stage, lang)
+  });
+}

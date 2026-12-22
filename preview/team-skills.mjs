@@ -207,3 +207,16 @@ export function skillGapCountBoard(ids, lang){
     : (total === 0 ? 'No roles assessed' : `Gaps ${gaps}`);
   return Object.freeze({ total, known, gaps, label });
 }
+
+export function skillKnownBoard(ids, lang) {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  const board = ids.map(id => {
+    const skill = skillFor(id);
+    const known = skill !== null;
+    const label = known
+      ? (lang === 'ar' ? 'معرفة' : 'Known')
+      : (lang === 'ar' ? 'فجوة' : 'Gap');
+    return Object.freeze({ id, known, label });
+  });
+  return Object.freeze(board);
+}

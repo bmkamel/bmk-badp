@@ -196,3 +196,14 @@ export function skillCoverageBoard(ids, lang) {
     : (total === 0 ? 'No roles assessed' : `Coverage ${percent}%`);
   return Object.freeze({ total, known, percent, label });
 }
+
+export function skillGapCountBoard(ids, lang){
+  const arr = Array.isArray(ids) ? ids : [];
+  const total = arr.length;
+  const known = arr.filter(id=>skillFor(id) !== null).length;
+  const gaps = total - known;
+  const label = lang === 'ar'
+    ? (total === 0 ? 'لا توجد أدوار' : `فجوات ${gaps}`)
+    : (total === 0 ? 'No roles assessed' : `Gaps ${gaps}`);
+  return Object.freeze({ total, known, gaps, label });
+}

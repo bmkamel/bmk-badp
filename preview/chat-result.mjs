@@ -216,3 +216,13 @@ export function resultRunningBoard(metrics, lang) {
   const label = t('Result summary', 'ملخص النتائج');
   return Object.freeze({ running, review, active, label });
 }
+
+export function resultHaltedBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const paused = metrics && Number.isFinite(metrics.paused) ? metrics.paused : null;
+  const blocked = metrics && Number.isFinite(metrics.blocked) ? metrics.blocked : null;
+  const halted = (paused === null || blocked === null) ? null : paused + blocked;
+  const label = halted === null ? t('Unverified', 'غير مؤكد') : t('Halted', 'متوقف');
+  return Object.freeze({ paused, blocked, halted, label });
+}

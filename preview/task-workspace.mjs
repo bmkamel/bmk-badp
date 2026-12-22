@@ -256,3 +256,17 @@ export function workspaceVerifiedBoard(cards, lang) {
     : (total === 0 ? 'unverified' : `${verified} of ${total} verified`);
   return Object.freeze({ total, verified, percent, label });
 }
+
+export function workspacePendingBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
+    return Object.freeze({ total: 0, pending: 0, label });
+  }
+  const total = cards.length;
+  let pending = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state !== 'verified') pending++;
+  }
+  const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
+  return Object.freeze({ total, pending, label });
+}

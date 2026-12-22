@@ -239,3 +239,20 @@ export function workspaceStageBoard(cards, lang) {
     })
   );
 }
+
+export function workspaceVerifiedBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ total: 0, verified: 0, percent: null, label });
+  }
+  const total = cards.length;
+  let verified = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') verified++;
+  }
+  const percent = total === 0 ? null : Math.round((verified / total) * 100);
+  const label = lang === 'ar'
+    ? (total === 0 ? 'غير مُتحقق' : `${verified} من ${total} مُتحقق`)
+    : (total === 0 ? 'unverified' : `${verified} of ${total} verified`);
+  return Object.freeze({ total, verified, percent, label });
+}

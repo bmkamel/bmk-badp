@@ -228,3 +228,10 @@ export function stageProgressBoard(lang) {
     return Object.freeze({ stage, percent, label });
   }));
 }
+
+export function stageTerminalBoard(lang) {
+  const stages = ['pending', 'inspect', 'test', 'preview', 'done', 'failed'];
+  return Object.freeze(stages.map(stage => {
+    return Object.freeze({ stage, terminal: isTerminalStage(stage), label: developmentStageLabel(stage, lang) });
+  }));
+}

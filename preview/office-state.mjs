@@ -319,3 +319,19 @@ export function officeAttentionBoard(state, lang) {
     label,
   });
 }
+
+export function officeLoadBoard(state, lang) {
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const total = assignments.length;
+  const running = assignments.filter(a => a?.status === 'running').length;
+  const load = running > 0 ? 'busy' : 'idle';
+  const label = running > 0 
+    ? (lang === 'ar' ? 'مشغول' : 'Busy') 
+    : (lang === 'ar' ? 'خامل' : 'Idle');
+  return Object.freeze({
+    total,
+    running,
+    load,
+    label
+  });
+}

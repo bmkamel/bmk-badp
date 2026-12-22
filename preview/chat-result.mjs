@@ -169,3 +169,13 @@ export function resultSummaryBoard(metrics, lang) {
   const label = t('Result summary', 'ملخص النتائج');
   return Object.freeze({ total, active, verdict, label });
 }
+
+export function resultLoadBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const queued = metrics && Number.isFinite(metrics.queued) ? metrics.queued : null;
+  const review = metrics && Number.isFinite(metrics.review) ? metrics.review : null;
+  const load = (queued !== null && review !== null) ? queued + review : null;
+  const label = t('Load', 'الحمل');
+  return Object.freeze({ queued, review, load, label });
+}

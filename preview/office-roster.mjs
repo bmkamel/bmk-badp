@@ -172,3 +172,13 @@ export const teamLoadBoard = (assignments, lang) => {
     return Object.freeze({ team: w.team, total: w.total, load, label });
   }));
 };
+
+export const rosterAttentionSummary = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const teams = workload.length;
+  const attention = workload.filter(w => w.blocked > 0).length;
+  const label = lang === 'ar'
+    ? `الانتباه: ${attention} فريق محجوب`
+    : `Attention: ${attention} blocked team(s)`;
+  return Object.freeze({ teams, attention, label });
+};

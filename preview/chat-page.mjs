@@ -687,3 +687,13 @@ export function statusSummaryBoard(states, lang) {
   const label = ar ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total}` : `Total: ${total}`;
   return Object.freeze({ total, ready: count('ready'), working: count('working'), blocked: count('blocked'), paused: count('paused'), unverified, label });
 }
+
+export function statusLoadBoard(states, lang) {
+  const ar = lang === 'ar';
+  const arr = Array.isArray(states) ? states : [];
+  const working = arr.filter(s => s === 'working').length;
+  const ready = arr.filter(s => s === 'ready').length;
+  const load = working + ready;
+  const label = ar ? 'الحمل' : 'Load';
+  return Object.freeze({ working, ready, load, label });
+}

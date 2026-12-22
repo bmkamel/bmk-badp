@@ -337,3 +337,14 @@ export function queueNextAction(tasks, lang) {
   }
   return Object.freeze({ action: 'idle', label: lang === 'ar' ? 'خامل' : 'Idle' });
 }
+
+export function queueDoneBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ total: 0, done: 0, percent: null, label: lang === 'ar' ? 'لوحة الإنجاز' : 'Done Board' });
+  }
+  const total = tasks.length;
+  const done = tasks.filter(t => t && t.status === 'done').length;
+  const percent = total === 0 ? null : Math.round((done / total) * 100);
+  const label = lang === 'ar' ? 'لوحة الإنجاز' : 'Done Board';
+  return Object.freeze({ total, done, percent, label });
+}

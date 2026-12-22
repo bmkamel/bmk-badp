@@ -193,3 +193,14 @@ export const teamAttentionBoard = (assignments, lang) => {
     return Object.freeze({ team: w.team, total: w.total, blocked: w.blocked, attention, label });
   }));
 };
+
+export const rosterSummaryBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const total = workload.reduce((s, w) => s + w.total, 0);
+  const blocked = workload.reduce((s, w) => s + w.blocked, 0);
+  const teams = workload.length;
+  const label = lang === 'ar'
+    ? `الإجمالي: ${total}، المحجوب: ${blocked}`
+    : `Total: ${total}, Blocked: ${blocked}`;
+  return Object.freeze({ teams, total, blocked, label });
+};

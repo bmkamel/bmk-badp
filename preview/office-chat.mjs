@@ -220,3 +220,14 @@ export function chatRemainingBoard(history, lang) {
     : `Remaining: ${remaining}`;
   return Object.freeze({ total, remaining, full, label });
 }
+
+export function chatLimitBoard(history, lang) {
+  const limit = 4;
+  const total = Array.isArray(history) ? history.length : 0;
+  const remaining = Math.max(0, limit - total);
+  const verdict = total >= limit ? 'near-limit' : 'ok';
+  const label = lang === 'ar'
+    ? `الحد: ${limit}, الإجمالي: ${total}, المتبقي: ${remaining}, النتيجة: ${verdict}`
+    : `Limit: ${limit}, Total: ${total}, Remaining: ${remaining}, Verdict: ${verdict}`;
+  return Object.freeze({ limit, total, remaining, verdict, label });
+}

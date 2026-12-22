@@ -241,3 +241,10 @@ export function chatFullBoard(history, lang) {
     : `Remaining: ${remaining}`;
   return Object.freeze({ total, remaining, full, label });
 }
+
+export function chatStringsBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const strings = Array.isArray(history) ? history.filter(v => typeof v === 'string').length : 0;
+  const label = lang === 'ar' ? `الإجمالي: ${total}` : `Total: ${total}`;
+  return Object.freeze({ total, strings, label });
+}

@@ -415,3 +415,11 @@ export function promptMixedBoard(prompts, lang) {
   const label = lang === 'ar' ? `مطالبات مختلطة: ${mixed}` : `Mixed prompts: ${mixed}`;
   return Object.freeze({ total, mixed, label });
 }
+
+export function promptEditBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) return Object.freeze([]);
+  return Object.freeze(prompts.map((p, i) => {
+    const s = editSummary(p, lang);
+    return Object.freeze({ index: i, kind: s.kind, label: s.label });
+  }));
+}

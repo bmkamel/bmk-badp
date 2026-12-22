@@ -344,3 +344,12 @@ export function officeClearBoard(state, lang) {
   const label = board.label;
   return Object.freeze({ blocked, clear, label });
 }
+
+export function officePausedBoard(state, lang) {
+  const paused = (state && typeof state.paused === 'boolean') ? state.paused : null;
+  const verdict = officeHealth(state, lang).verdict;
+  const label = lang === 'ar'
+    ? (verdict === 'paused' ? 'متوقف' : verdict === 'unverified' ? 'غير موثق' : verdict === 'blocked' ? 'محظور' : verdict === 'active' ? 'نشط' : 'خامل')
+    : (verdict === 'paused' ? 'Paused' : verdict === 'unverified' ? 'Unverified' : verdict === 'blocked' ? 'Blocked' : verdict === 'active' ? 'Active' : 'Idle');
+  return Object.freeze({ paused, verdict, label });
+}

@@ -371,3 +371,25 @@ export function promptLengthBoard(prompts, lang) {
   const label = lang === 'ar' ? `إجمالي: ${total}` : `Total: ${total}`;
   return Object.freeze({ total, longest, label });
 }
+
+export function promptScriptBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) return Object.freeze([]);
+  const results = prompts.filter(p => typeof p === 'string').map((p, index) => {
+    const hasArabic = /[\u0600-\u06FF]/.test(p);
+    const hasLatin = /[a-zA-Z]/.test(p);
+    let script = 'none';
+    let label = '';
+    if (hasArabic && hasLatin) {
+      script = 'mixed';
+      label = lang === 'ar' ? 'مختلط/Mixed' : 'Mixed/مختلط';
+    } else if (hasArabic) {
+      script = 'arabic';
+      label = lang === 'ar' ? 'عربي' : 'Arabic';
+    } else if (hasLatin) {
+      script = 'latin';
+      label = lang === 'ar' ? 'لاتيني' : 'Latin';
+    }
+    return Object.freeze({ index, script, label });
+  });
+  return Object.freeze(results);
+}

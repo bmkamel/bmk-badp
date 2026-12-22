@@ -303,3 +303,19 @@ export function workspaceDeployedBoard(cards, lang) {
   return Object.freeze({ total, deployed, label });
 }
 
+export function workspaceBlockedBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'غير محظور' : 'unblocked';
+    return Object.freeze({ total: 0, blocked: 0, clear: null, label });
+  }
+  const total = cards.length;
+  let blocked = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'blocked') blocked++;
+  }
+  const clear = blocked === 0;
+  const label = lang === 'ar'
+    ? (clear ? 'غير محظور' : 'محظور')
+    : (clear ? 'unblocked' : 'blocked');
+  return Object.freeze({ total, blocked, clear, label });
+}

@@ -348,3 +348,14 @@ export function queueDoneBoard(tasks, lang) {
   const label = lang === 'ar' ? 'لوحة الإنجاز' : 'Done Board';
   return Object.freeze({ total, done, percent, label });
 }
+
+export function queueFailedBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ failed: null, blocked: null, attention: null, label: lang === 'ar' ? 'فشل' : 'Failed' });
+  }
+  const failed = tasks.filter(t => t && t.status === 'failed').length;
+  const blocked = tasks.filter(t => t && t.status === 'blocked').length;
+  const attention = failed > 0 || blocked > 0;
+  const label = lang === 'ar' ? 'فشل' : 'Failed';
+  return Object.freeze({ failed, blocked, attention, label });
+}

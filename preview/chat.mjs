@@ -393,3 +393,14 @@ export function promptScriptBoard(prompts, lang) {
   });
   return Object.freeze(results);
 }
+
+export function promptEmptyBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, empty: 0, label: lang === 'ar' ? 'إجمالي: 0، فارغة: 0' : 'Total: 0, Empty: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const empty = strings.filter(p => p.trim().length === 0).length;
+  const label = lang === 'ar' ? `إجمالي: ${total}، فارغة: ${empty}` : `Total: ${total}, Empty: ${empty}`;
+  return Object.freeze({ total, empty, label });
+}

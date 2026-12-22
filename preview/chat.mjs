@@ -360,3 +360,14 @@ export function promptSummaryBoard(prompts, lang) {
   const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
   return Object.freeze({ total, arabic, latin, label });
 }
+
+export function promptLengthBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, longest: 0, label: lang === 'ar' ? 'إجمالي: 0' : 'Total: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const longest = strings.reduce((max, s) => Math.max(max, s.length), 0);
+  const label = lang === 'ar' ? `إجمالي: ${total}` : `Total: ${total}`;
+  return Object.freeze({ total, longest, label });
+}

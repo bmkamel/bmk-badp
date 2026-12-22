@@ -278,3 +278,14 @@ export function queueLoadBoard(tasks, lang) {
   const label = lang === 'ar' ? 'الحمل' : 'Load';
   return Object.freeze({ queued, running, load, label });
 }
+
+export function queueClearBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    const label = lang === 'ar' ? 'لوحة الطابور الواضح' : 'Queue Clear Board';
+    return Object.freeze({ blocked: null, clear: null, label });
+  }
+  const blocked = tasks.filter(t => t && t.status === 'blocked').length;
+  const clear = blocked === 0;
+  const label = lang === 'ar' ? 'لوحة الطابور الواضح' : 'Queue Clear Board';
+  return Object.freeze({ blocked, clear, label });
+}

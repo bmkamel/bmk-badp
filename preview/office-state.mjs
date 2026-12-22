@@ -335,3 +335,12 @@ export function officeLoadBoard(state, lang) {
     label
   });
 }
+
+export function officeClearBoard(state, lang) {
+  const board = officeBoard(state, lang);
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const blocked = assignments.filter(a => a?.status === 'blocked').length;
+  const clear = blocked === 0 && state != null;
+  const label = board.label;
+  return Object.freeze({ blocked, clear, label });
+}

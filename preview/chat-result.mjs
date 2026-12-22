@@ -179,3 +179,13 @@ export function resultLoadBoard(metrics, lang) {
   const label = t('Load', 'الحمل');
   return Object.freeze({ queued, review, load, label });
 }
+
+export function resultClearBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const blocked = metrics && Number.isFinite(metrics.blocked) ? metrics.blocked : null;
+  const running = metrics && Number.isFinite(metrics.running) ? metrics.running : null;
+  const clear = blocked === null ? null : (blocked === 0 ? true : false);
+  const label = t('Clear board', 'لوحة واضحة');
+  return Object.freeze({ blocked, running, clear, label });
+}

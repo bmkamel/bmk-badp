@@ -194,3 +194,13 @@ export function chatHistoryBoard(history, lang) {
     : `Remaining: ${remaining}`;
   return Object.freeze({ total, remaining, nearLimit, label });
 }
+
+export function chatRemainingBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const remaining = Math.max(0, 4 - total);
+  const full = total >= 4;
+  const label = lang === 'ar'
+    ? `المتبقي: ${remaining}`
+    : `Remaining: ${remaining}`;
+  return Object.freeze({ total, remaining, full, label });
+}

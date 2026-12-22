@@ -145,3 +145,15 @@ export function skillBoard(ids, lang) {
   });
   return Object.freeze(board);
 }
+
+export function skillReadinessBoard(ids, lang) {
+  const arr = Array.isArray(ids) ? ids : [];
+  const total = arr.length;
+  const known = arr.filter(id => skillFor(id) !== null).length;
+  const gaps = total - known;
+  const ready = total > 0 && gaps === 0;
+  const label = lang === 'ar'
+    ? (total === 0 ? 'لا توجد أدوار' : gaps > 0 ? `جاهزية مع فجوات (${gaps})` : 'جاهزية كاملة')
+    : (total === 0 ? 'No roles assessed' : gaps > 0 ? `Readiness with gaps (${gaps})` : 'Fully ready');
+  return Object.freeze({ total, known, gaps, ready, label });
+}

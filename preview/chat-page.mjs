@@ -711,3 +711,15 @@ export function statusClearBoard(states, lang) {
     : (clear ? 'Board clear' : 'Board not clear');
   return Object.freeze({ blocked, paused, clear, label });
 }
+
+export function statusAttentionBoard(states, lang) {
+  const ar = lang === 'ar';
+  const label = ar ? 'انتباه' : 'Attention';
+  if (!Array.isArray(states)) {
+    return { attention: null, label };
+  }
+  const blockedCount = states.filter(s => s === 'blocked').length;
+  const pausedCount = states.filter(s => s === 'paused').length;
+  const attention = (blockedCount + pausedCount) > 0;
+  return { attention, label };
+}

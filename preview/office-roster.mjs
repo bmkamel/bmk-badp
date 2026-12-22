@@ -204,3 +204,13 @@ export const rosterSummaryBoard = (assignments, lang) => {
     : `Total: ${total}, Blocked: ${blocked}`;
   return Object.freeze({ teams, total, blocked, label });
 };
+
+export const teamBlockedBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  return Object.freeze(workload.map(w => {
+    const label = lang === 'ar'
+      ? `الفريق: ${w.team}، المحجوب: ${w.blocked}`
+      : `Team: ${w.team}, Blocked: ${w.blocked}`;
+    return Object.freeze({ team: w.team, blocked: w.blocked, label });
+  }));
+};

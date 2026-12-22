@@ -697,3 +697,17 @@ export function statusLoadBoard(states, lang) {
   const label = ar ? 'الحمل' : 'Load';
   return Object.freeze({ working, ready, load, label });
 }
+
+export function statusClearBoard(states, lang) {
+  const ar = lang === 'ar';
+  if (!Array.isArray(states)) {
+    return Object.freeze({ blocked: null, paused: null, clear: null, label: ar ? 'حالة غير صالحة' : 'Invalid state' });
+  }
+  const blocked = states.filter(s => s === 'blocked').length;
+  const paused = states.filter(s => s === 'paused').length;
+  const clear = blocked === 0 && paused === 0;
+  const label = ar
+    ? (clear ? 'اللوحة واضحة' : 'اللوحة غير واضحة')
+    : (clear ? 'Board clear' : 'Board not clear');
+  return Object.freeze({ blocked, paused, clear, label });
+}

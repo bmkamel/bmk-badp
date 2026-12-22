@@ -189,3 +189,20 @@ export function resultClearBoard(metrics, lang) {
   const label = t('Clear board', 'لوحة واضحة');
   return Object.freeze({ blocked, running, clear, label });
 }
+
+export function resultAttentionBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const blocked = metrics && Number.isFinite(metrics.blocked) ? metrics.blocked : null;
+  const paused = metrics && Number.isFinite(metrics.paused) ? metrics.paused : null;
+  let attention;
+  if (blocked === null || paused === null) {
+    attention = null;
+  } else if (blocked > 0 || paused > 0) {
+    attention = true;
+  } else {
+    attention = false;
+  }
+  const label = t('Result attention board', 'لوحة انتباه النتيجة');
+  return Object.freeze({ blocked, paused, attention, label });
+}

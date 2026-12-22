@@ -171,3 +171,17 @@ export function skillPracticeBoard(ids, lang) {
   });
   return Object.freeze(board);
 }
+
+export function skillGapBoard(ids, lang) {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  const board = ids.map(id => {
+    const skill = skillFor(id);
+    const known = skill !== null;
+    const action = known ? 'practice' : 'train';
+    const label = lang === 'ar'
+      ? (known ? 'تدريب عملي' : 'تدريب')
+      : (known ? 'Practice' : 'Train');
+    return Object.freeze({ id, known, action, label });
+  });
+  return Object.freeze(board);
+}

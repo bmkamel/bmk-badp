@@ -147,6 +147,10 @@ export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runT
   return Object.freeze({contract:contract.id,accepted,testDigest:locked.digest,
    baseFailed:!baseline.passed,candidatePassed:targeted.passed,suitePassed:includeSuite?suite.passed:null,suiteSkipped:!includeSuite,testUnchanged,
    candidateDigests:Object.fromEntries(Object.entries(candidate).map(([p,c])=>[p,sha256(c)])),
+   // Failing test names must survive into evidence/logs: output keeps only
+   // the last 1500 chars, which hid the one failing suite test behind
+   // 867 passing ones and stalled diagnosis on 2026-12-22.
+   suiteDiagnostics:suite.diagnostics??null,
    output:{baseline:baseline.output.slice(-1500),candidate:targeted.output.slice(-1500),suite:suite.output.slice(-1500)},
    candidate});
  }finally{rmSync(base,{recursive:true,force:true});rmSync(next,{recursive:true,force:true});}

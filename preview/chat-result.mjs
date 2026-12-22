@@ -206,3 +206,13 @@ export function resultAttentionBoard(metrics, lang) {
   const label = t('Result attention board', 'لوحة انتباه النتيجة');
   return Object.freeze({ blocked, paused, attention, label });
 }
+
+export function resultRunningBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const running = metrics && Number.isFinite(metrics.running) ? metrics.running : null;
+  const review = metrics && Number.isFinite(metrics.review) ? metrics.review : null;
+  const active = (running !== null && review !== null) ? running + review : null;
+  const label = t('Result summary', 'ملخص النتائج');
+  return Object.freeze({ running, review, active, label });
+}

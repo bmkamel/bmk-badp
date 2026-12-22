@@ -244,3 +244,14 @@ export function stageDoneBoard(stage, lang) {
   const label = developmentStageLabel(stage, lang);
   return Object.freeze({ stage, done, label });
 }
+
+export function stageIndexBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, index: -1, label: { en: 'Unknown', ar: 'غير معروف' } });
+  }
+  return Object.freeze({
+    stage,
+    index: developmentStageIndex(stage),
+    label: developmentStageLabel(stage, lang)
+  });
+}

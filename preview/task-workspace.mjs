@@ -270,3 +270,21 @@ export function workspacePendingBoard(cards, lang) {
   const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
   return Object.freeze({ total, pending, label });
 }
+
+export function workspaceBoard(cards, lang) {
+  if (!Array.isArray(cards) || cards.length === 0) {
+    const label = lang === 'ar' ? 'غير مُتحقق' : 'unverified';
+    return Object.freeze({ total: 0, verified: 0, percent: null, verdict: 'unverified', label });
+  }
+  const total = cards.length;
+  let verified = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') verified++;
+  }
+  const percent = Math.round((verified / total) * 100);
+  const verdict = verified === total ? 'ready' : 'pending';
+  const label = lang === 'ar'
+    ? (verdict === 'ready' ? 'جاهز' : verdict === 'pending' ? 'قيد الانتظار' : 'غير مُتحقق')
+    : verdict;
+  return Object.freeze({ total, verified, percent, verdict, label });
+}

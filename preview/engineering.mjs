@@ -289,3 +289,36 @@ export function queueClearBoard(tasks, lang) {
   const label = lang === 'ar' ? 'لوحة الطابور الواضح' : 'Queue Clear Board';
   return Object.freeze({ blocked, clear, label });
 }
+
+export function queueRisk(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({
+      verdict: 'unverified',
+      label: lang === 'ar' ? 'غير مُتحقق' : 'Unverified',
+      blocked: 0,
+      queued: 0,
+      running: 0
+    });
+  }
+  let blocked = 0, queued = 0, running = 0;
+  for (const t of tasks) {
+    if (t && typeof t.status === 'string') {
+      if (t.status === 'blocked') blocked++;
+      else if (t.status === 'queued') queued++;
+      else if (t.status === 'running') running++;
+    }
+  }
+  let verdict;
+  if (blocked > 0) verdict = 'critical';
+  else if (queued > running && queued > 0) verdict = 'watch';
+  else if (running > 0) verdict = 'flowing';
+  else verdict = 'idle';
+  const labels = {
+    critical: lang === 'ar' ? 'حرج' : 'Critical',
+    watch: lang === 'ar' ? 'مراقبة' : 'Watch',
+    flowing: lang === 'ar' ? 'سليم' : 'Flowing',
+    idle: lang === 'ar' ? 'خامل' : 'Idle',
+    unverified: lang === 'ar' ? 'غير مُتحقق' : 'Unverified'
+  };
+  return Object.freeze({ verdict, label: labels[verdict], blocked, queued, running });
+}

@@ -362,3 +362,13 @@ export function officeRunningBoard(state, lang) {
   const label = lang === 'ar' ? 'لوحة التشغيل · Running Board' : 'Running Board · لوحة التشغيل';
   return Object.freeze({ total, running, percent, label });
 }
+
+export function officeAssignmentBoard(state, lang) {
+  const board = officeBoard(state, lang);
+  const total = board.total ?? 0;
+  const blocked = board.blocked ?? 0;
+  const running = board.running ?? 0;
+  const clear = total > 0 && blocked === 0;
+  const label = board.label;
+  return Object.freeze({ total, blocked, running, clear, label });
+}

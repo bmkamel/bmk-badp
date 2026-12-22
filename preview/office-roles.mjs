@@ -249,3 +249,15 @@ export const roleReadyBoard = (ids, lang) => {
     : `Escalation Summary: ${ready}/${total} / ملخص التصعيد: ${ready}/${total}`;
   return Object.freeze({ total, ready, label });
 };
+
+export const roleDeepBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  return Object.freeze(ids.map(id => {
+    const depth = escalationPath(id).length;
+    const deep = depth >= 2;
+    const label = lang === 'ar'
+      ? `عمق: ${id} / Depth: ${id}`
+      : `Depth: ${id} / عمق: ${id}`;
+    return Object.freeze({ id, depth, deep, label });
+  }));
+};

@@ -353,3 +353,12 @@ export function officePausedBoard(state, lang) {
     : (verdict === 'paused' ? 'Paused' : verdict === 'unverified' ? 'Unverified' : verdict === 'blocked' ? 'Blocked' : verdict === 'active' ? 'Active' : 'Idle');
   return Object.freeze({ paused, verdict, label });
 }
+
+export function officeRunningBoard(state, lang) {
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const total = assignments.length;
+  const running = assignments.filter(a => a?.status === 'running').length;
+  const percent = total > 0 ? Math.round((running / total) * 100) : null;
+  const label = lang === 'ar' ? 'لوحة التشغيل · Running Board' : 'Running Board · لوحة التشغيل';
+  return Object.freeze({ total, running, percent, label });
+}

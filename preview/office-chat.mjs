@@ -10,6 +10,22 @@ function validText(value) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
 }
 // Model replies may be longer than an owner message; an over-long or empty one is not shown.
+
+export function chatUsageSummaryBoard(history, lang) {
+  const limit = 4;
+  const total = Array.isArray(history) ? history.length : 0;
+  const percent = Math.round((Math.min(total, limit) / limit) * 100);
+  const labels = {
+    en: `${percent}% used`,
+    ar: `تم استخدام ${percent}%`
+  };
+  return Object.freeze({
+    limit,
+    total,
+    percent,
+    label: labels[lang] || labels['en']
+  });
+}
 function validReply(value) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 6000;
 }

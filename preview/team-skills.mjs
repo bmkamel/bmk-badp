@@ -185,3 +185,14 @@ export function skillGapBoard(ids, lang) {
   });
   return Object.freeze(board);
 }
+
+export function skillCoverageBoard(ids, lang) {
+  const arr = Array.isArray(ids) ? ids : [];
+  const total = arr.length;
+  const known = arr.filter(id => skillFor(id) !== null).length;
+  const percent = total === 0 ? null : Math.round((known / total) * 100);
+  const label = lang === 'ar'
+    ? (total === 0 ? 'لا توجد أدوار' : `تغطية ${percent}٪`)
+    : (total === 0 ? 'No roles assessed' : `Coverage ${percent}%`);
+  return Object.freeze({ total, known, percent, label });
+}

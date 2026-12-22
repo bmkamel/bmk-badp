@@ -211,3 +211,19 @@ export const roleKnownBoard = (ids, lang) => {
   }));
 };
 
+export const roleEscalationSummary = (ids, lang) => {
+  if (!Array.isArray(ids)) {
+    const label = lang === 'ar'
+      ? 'ملخص التصعيد: 0 / Escalation Summary: 0'
+      : 'Escalation Summary: 0 / ملخص التصعيد: 0';
+    return Object.freeze({ total: 0, ready: 0, unverified: 0, label });
+  }
+  const total = ids.length;
+  const ready = ids.filter(id => escalationPath(id).length >= 1).length;
+  const unverified = total - ready;
+  const label = lang === 'ar'
+    ? `ملخص التصعيد: ${ready}/${total} / Escalation Summary: ${ready}/${total}`
+    : `Escalation Summary: ${ready}/${total} / ملخص التصعيد: ${ready}/${total}`;
+  return Object.freeze({ total, ready, unverified, label });
+};
+

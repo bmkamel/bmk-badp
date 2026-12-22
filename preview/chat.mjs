@@ -404,3 +404,14 @@ export function promptEmptyBoard(prompts, lang) {
   const label = lang === 'ar' ? `إجمالي: ${total}، فارغة: ${empty}` : `Total: ${total}, Empty: ${empty}`;
   return Object.freeze({ total, empty, label });
 }
+
+export function promptMixedBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, mixed: 0, label: lang === 'ar' ? 'مطالبات مختلطة: 0' : 'Mixed prompts: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const mixed = strings.filter(p => /[\u0600-\u06FF]/.test(p) && /[a-zA-Z]/.test(p)).length;
+  const label = lang === 'ar' ? `مطالبات مختلطة: ${mixed}` : `Mixed prompts: ${mixed}`;
+  return Object.freeze({ total, mixed, label });
+}

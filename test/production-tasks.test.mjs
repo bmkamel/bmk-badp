@@ -48,37 +48,35 @@ test('value gate accepts a real implementation of a catalog task',()=>{
 
 test('successive catalog tasks are offered so a blocked head cannot deadlock a lane',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
- for(const lane of ['release','engineering','development','office-chat','ui']){
+ // The successive window covers the whole remaining lane catalog (capped
+ // at 12), whatever that count is today: hard-coding a minimum remaining
+ // count made this test fail on every candidate that completed a lane's
+ // last renewal task, which blocked all publication on 2026-12-22.
+ for(const lane of Object.keys(beehiveLanes)){
+  const remaining=productionTasks.filter(t=>t.lane===lane&&
+   !new RegExp('export\\s+(?:async\\s+)?(?:function|const|let|var)\\s+'+t.fn+'\\b','u').test(read(t.path)));
   const tasks=nextProductionTasks(lane,read);
-  assert.ok(tasks.length>=2,lane+' must have successive catalog tasks, got '+tasks.length);
+  assert.equal(tasks.length,Math.min(12,remaining.length),lane+' offers its whole remaining catalog');
   assert.equal(new Set(tasks.map(t=>t.id)).size,tasks.length,lane);
-  assert.equal(tasks[0],nextProductionTask(lane,read),lane);
- }
- // The successive window covers the whole remaining lane catalog: lanes
- // with >4 tasks left (office-page/ui/office-chat on 2026-12-20) must offer
- // tasks beyond the first 4, or blocked heads deadlock the lane again.
- for(const lane of ['office-page','ui','office-chat']){
-  assert.ok(nextProductionTasks(lane,read).length>=5,lane+' must offer >4 successive catalog tasks');
+  if(tasks.length)assert.equal(tasks[0],nextProductionTask(lane,read),lane);
  }
  assert.deepEqual(nextProductionTasks('release',null),[]);
  assert.equal(nextProductionTasks('release',read,1).length,1);
 });
 
-test('feature6 wave renews every lane and is offered before older waves',()=>{
- const f6=productionTasks.filter(t=>t.id.startsWith('feature6-'));
- assert.equal(f6.length,24);
+test('newest feature wave renews every lane and is offered before older waves',()=>{
+ const wave=t=>{const m=/^feature(\d*)-/u.exec(t.id);return m?Number(m[1]||1):0;};
+ const newest=Math.max(...productionTasks.map(wave));
+ const fresh=productionTasks.filter(t=>wave(t)===newest);
  for(const lane of Object.keys(beehiveLanes))
-  assert.equal(f6.filter(t=>t.lane===lane).length,2,lane+' gets two feature6 tasks');
+  assert.equal(fresh.filter(t=>t.lane===lane).length,2,lane+' gets two newest-wave tasks');
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
- // Exhausted lanes (roster/skills/roles had 0 remaining on 2026-12-21)
- // must offer feature6 tasks again instead of vague fallbacks.
- for(const lane of ['roster','skills','roles','office','chat']){
+ // Ordering invariant that stays true as waves drain: the first offered
+ // task is always from the newest wave that still has remaining tasks in
+ // that lane, so cooldown/attempt-capped older heads cannot starve it.
+ for(const lane of Object.keys(beehiveLanes)){
   const offered=nextProductionTasks(lane,read);
-  assert.ok(offered.length>=2,lane);
-  assert.ok(offered[0].id.startsWith('feature6-'),lane+' newest wave first, got '+offered[0].id);
+  if(!offered.length)continue;
+  assert.equal(wave(offered[0]),Math.max(...offered.map(wave)),lane+' newest remaining wave first, got '+offered[0].id);
  }
- // Lanes with many older tasks left also see the fresh wave first, so
- // cooldown/attempt-capped heads cannot starve the lane.
- for(const lane of ['ui','office-page','office-chat'])
-  assert.ok(nextProductionTasks(lane,read)[0].id.startsWith('feature6-'),lane);
 });

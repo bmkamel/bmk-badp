@@ -157,3 +157,17 @@ export function skillReadinessBoard(ids, lang) {
     : (total === 0 ? 'No roles assessed' : gaps > 0 ? `Readiness with gaps (${gaps})` : 'Fully ready');
   return Object.freeze({ total, known, gaps, ready, label });
 }
+
+export function skillPracticeBoard(ids, lang) {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  const board = ids.map(id => {
+    const skill = skillFor(id);
+    const known = skill !== null;
+    const mode = known ? 'practice' : 'train';
+    const label = lang === 'ar'
+      ? (known ? 'تدريب عملي' : 'تدريب')
+      : (known ? 'Practice' : 'Train');
+    return Object.freeze({ id, known, mode, label });
+  });
+  return Object.freeze(board);
+}

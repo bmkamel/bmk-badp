@@ -238,3 +238,14 @@ export const roleAuthorityBoard = (ids, lang) => {
     return Object.freeze({ id, known, depth, label });
   }));
 };
+
+// Role ready board: counts total and ready (escalationPath length >= 2)
+export const roleReadyBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, ready: 0, label: lang === 'ar' ? 'ملخص التصعيد: 0/0 / Escalation Summary: 0/0' : 'Escalation Summary: 0/0 / ملخص التصعيد: 0/0' });
+  const total = ids.length;
+  const ready = ids.filter(id => escalationPath(id).length >= 2).length;
+  const label = lang === 'ar'
+    ? `ملخص التصعيد: ${ready}/${total} / Escalation Summary: ${ready}/${total}`
+    : `Escalation Summary: ${ready}/${total} / ملخص التصعيد: ${ready}/${total}`;
+  return Object.freeze({ total, ready, label });
+};

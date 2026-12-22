@@ -161,3 +161,14 @@ export const teamBoard = (assignments, lang) => {
     return Object.freeze({ team: w.team, total: w.total, blocked: w.blocked, label });
   }));
 };
+
+export const teamLoadBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  return Object.freeze(workload.map(w => {
+    const load = w.total > 0 ? 'busy' : 'idle';
+    const label = lang === 'ar'
+      ? `الحمل: ${w.total}، الحالة: ${load === 'busy' ? 'مشغول' : 'خامل'}`
+      : `Load: ${w.total}, Status: ${load === 'busy' ? 'busy' : 'idle'}`;
+    return Object.freeze({ team: w.team, total: w.total, load, label });
+  }));
+};

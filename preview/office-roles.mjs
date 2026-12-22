@@ -190,3 +190,13 @@ export const escalationBoard = (ids, lang) => {
 const bilingualInfo = L('Bilingual Labels', 'تسميات ثنائية اللغة');
 export const bilingualLabelElement = `<span data-badp-maintenance="bilingual-labels">${bilingualInfo.en} / ${bilingualInfo.ar}</span>`;
 
+export const roleDepthBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, maxDepth: 0, label: lang === 'ar' ? 'عمق: 0 / Depth: 0' : 'Depth: 0 / عمق: 0' });
+  const total = ids.length;
+  const maxDepth = Math.max(0, ...ids.map(id => escalationPath(id).length));
+  const label = lang === 'ar'
+    ? `عمق: ${maxDepth} / Depth: ${maxDepth}`
+    : `Depth: ${maxDepth} / عمق: ${maxDepth}`;
+  return Object.freeze({ total, maxDepth, label });
+};
+

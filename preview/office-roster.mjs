@@ -182,3 +182,14 @@ export const rosterAttentionSummary = (assignments, lang) => {
     : `Attention: ${attention} blocked team(s)`;
   return Object.freeze({ teams, attention, label });
 };
+
+export const teamAttentionBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  return Object.freeze(workload.map(w => {
+    const attention = w.blocked > 0;
+    const label = lang === 'ar'
+      ? `الفريق: ${w.team}، المحجوب: ${w.blocked}${attention ? '، يحتاج انتباه' : ''}`
+      : `Team: ${w.team}, Blocked: ${w.blocked}${attention ? ', Needs attention' : ''}`;
+    return Object.freeze({ team: w.team, total: w.total, blocked: w.blocked, attention, label });
+  }));
+};

@@ -227,3 +227,14 @@ export const roleEscalationSummary = (ids, lang) => {
   return Object.freeze({ total, ready, unverified, label });
 };
 
+export const roleAuthorityBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze([]);
+  return Object.freeze(ids.map(id => {
+    const depth = escalationPath(id).length;
+    const known = depth >= 1;
+    const label = lang === 'ar'
+      ? (known ? `معروف: ${id} / Known: ${id}` : `غير موثق: ${id} / Unverified: ${id}`)
+      : (known ? `Known: ${id} / معروف: ${id}` : `Unverified: ${id} / غير موثق: ${id}`);
+    return Object.freeze({ id, known, depth, label });
+  }));
+};

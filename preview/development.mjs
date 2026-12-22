@@ -235,3 +235,12 @@ export function stageTerminalBoard(lang) {
     return Object.freeze({ stage, terminal: isTerminalStage(stage), label: developmentStageLabel(stage, lang) });
   }));
 }
+
+export function stageDoneBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, done: false, label: 'Unverified / غير مؤكد' });
+  }
+  const done = stage === 'done';
+  const label = developmentStageLabel(stage, lang);
+  return Object.freeze({ stage, done, label });
+}

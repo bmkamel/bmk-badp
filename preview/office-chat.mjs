@@ -231,3 +231,13 @@ export function chatLimitBoard(history, lang) {
     : `Limit: ${limit}, Total: ${total}, Remaining: ${remaining}, Verdict: ${verdict}`;
   return Object.freeze({ limit, total, remaining, verdict, label });
 }
+
+export function chatFullBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const remaining = Math.max(0, 4 - total);
+  const full = total >= 4;
+  const label = lang === 'ar'
+    ? `المتبقي: ${remaining}`
+    : `Remaining: ${remaining}`;
+  return Object.freeze({ total, remaining, full, label });
+}

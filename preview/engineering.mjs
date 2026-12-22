@@ -267,3 +267,14 @@ export function queueSummaryBoard(tasks, lang) {
   const label = lang === 'ar' ? 'ملخص الطابور' : 'Queue Summary';
   return Object.freeze({ total, blocked, percentBlocked, label });
 }
+
+export function queueLoadBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ queued: 0, running: 0, load: 0, label: lang === 'ar' ? 'الحمل' : 'Load' });
+  }
+  const queued = tasks.filter(t => t && t.status === 'queued').length;
+  const running = tasks.filter(t => t && t.status === 'running').length;
+  const load = queued + running;
+  const label = lang === 'ar' ? 'الحمل' : 'Load';
+  return Object.freeze({ queued, running, load, label });
+}

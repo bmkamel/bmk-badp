@@ -774,3 +774,15 @@ export function statusBoard(states, lang) {
 
   return `<section dir="${ar ? 'rtl' : 'ltr'}">${items}</section>`;
 }
+
+export function statusBlockedBoard(states, lang) {
+  const ar = lang === 'ar';
+  if (!Array.isArray(states)) {
+    return Object.freeze({ total: 0, blocked: 0, percent: null, label: ar ? 'لا توجد حالات' : 'No states' });
+  }
+  const total = states.length;
+  const blocked = states.filter(s => s === 'blocked').length;
+  const percent = total === 0 ? null : Math.round((blocked / total) * 100);
+  const label = ar ? 'لوحة الحالات المحجوزة' : 'Blocked status board';
+  return Object.freeze({ total, blocked, percent, label });
+}

@@ -261,3 +261,13 @@ export const roleDeepBoard = (ids, lang) => {
     return Object.freeze({ id, depth, deep, label });
   }));
 };
+
+export const roleUnknownBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, unknown: 0, label: lang === 'ar' ? 'غير معروف: 0 / Unknown: 0' : 'Unknown: 0 / غير معروف: 0' });
+  const total = ids.length;
+  const unknown = ids.filter(id => escalationPath(id).length === 0).length;
+  const label = lang === 'ar'
+    ? `غير معروف: ${unknown}/${total} / Unknown: ${unknown}/${total}`
+    : `Unknown: ${unknown}/${total} / غير معروف: ${unknown}/${total}`;
+  return Object.freeze({ total, unknown, label });
+};

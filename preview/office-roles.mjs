@@ -271,3 +271,14 @@ export const roleUnknownBoard = (ids, lang) => {
     : `Unknown: ${unknown}/${total} / غير معروف: ${unknown}/${total}`;
   return Object.freeze({ total, unknown, label });
 };
+
+export const roleDepthShareBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, deep: 0, percent: null, label: lang === 'ar' ? 'عمق مشترك: 0% / Depth Share: 0%' : 'Depth Share: 0% / عمق مشترك: 0%' });
+  const total = ids.length;
+  const deep = ids.filter(id => escalationPath(id).length >= 2).length;
+  const percent = total === 0 ? null : Math.round((deep / total) * 100);
+  const label = lang === 'ar'
+    ? `عمق مشترك: ${percent}% / Depth Share: ${percent}%`
+    : `Depth Share: ${percent}% / عمق مشترك: ${percent}%`;
+  return Object.freeze({ total, deep, percent, label });
+};

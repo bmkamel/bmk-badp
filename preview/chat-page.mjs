@@ -745,3 +745,32 @@ export function statusWorkingBoard(states, lang) {
   const label = ar ? 'الحمل' : 'Load';
   return Object.freeze({ working, blocked, load, label });
 }
+
+// Status board component – lists states with bilingual labels and RTL/LTR direction
+export function statusBoard(states, lang) {
+  const ar = lang === 'ar';
+  const labels = {
+    ready:   { en: 'Ready',   ar: 'جاهز' },
+    working: { en: 'Working', ar: 'جاري العمل' },
+    blocked: { en: 'Blocked', ar: 'محجوز' },
+    paused:  { en: 'Paused',  ar: 'متوقف' }
+  };
+
+  // Helper to render a single label, falling back to "unverified"
+  const renderLabel = (key) => {
+    const entry = labels[key];
+    if (entry) return ar ? entry.ar : entry.en;
+    return ar ? 'غير مُتحقق' : 'unverified';
+  };
+
+  let items = '';
+  if (Array.isArray(states) && states.length) {
+    for (const s of states) {
+      items += `<li>${renderLabel(s)}</li>`;
+    }
+  } else {
+    items = `<li>${ar ? 'غير مُتحقق' : 'unverified'}</li>`;
+  }
+
+  return `<section dir="${ar ? 'rtl' : 'ltr'}">${items}</section>`;
+}

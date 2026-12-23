@@ -381,3 +381,13 @@ export function officeBlockedShareBoard(state, lang) {
   const label = lang === 'ar' ? 'لوحة الحصة المحظورة · Blocked Share Board' : 'Blocked Share Board · لوحة الحصة المحظورة';
   return Object.freeze({ total, blocked, percent, label });
 }
+
+export function officeClearShareBoard(state, lang) {
+  const board = officeBoard(state, lang);
+  const total = board.total ?? 0;
+  const blocked = board.blocked ?? 0;
+  const clear = total - blocked;
+  const percent = total > 0 ? Math.round((clear / total) * 100) : null;
+  const label = lang === 'ar' ? 'لوحة الحصة الواضحة · Clear Share Board' : 'Clear Share Board · لوحة الحصة الواضحة';
+  return Object.freeze({ total, clear, percent, label });
+}

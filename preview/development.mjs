@@ -268,3 +268,16 @@ export function stagePercentBoard(stage, lang) {
     label: developmentStageLabel(stage, lang)
   });
 }
+
+export function developmentBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, percent: null, terminal: false, next: null, label: null });
+  }
+  const percent = stageProgress(stage, lang).percent;
+  const terminal = isTerminalStage(stage);
+  const order = ['pending', 'inspect', 'test', 'preview', 'done'];
+  const idx = order.indexOf(stage);
+  const next = idx !== -1 && idx < order.length - 1 ? order[idx + 1] : null;
+  const label = developmentStageLabel(stage, lang);
+  return Object.freeze({ stage, percent, terminal, next, label });
+}

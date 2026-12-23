@@ -71,7 +71,9 @@ export function skillGapReport(ids, lang) {
 
   // Empty / no‑role case – must be honest and match the test regex.
   if (!Array.isArray(ids) || ids.length === 0) {
-    return `<p>No roles assessed</p>`;
+    const en = "No roles assessed — unverified";
+    const ar = "لم تُقيَّم أي أدوار — غير مُتحقَّق منها";
+    return `<section data-badp-maintenance="empty-state" dir="ltr"><p lang="en">${en}</p><p lang="ar" dir="rtl">${ar}</p></section>`;
   }
 
   const direction = lang === "ar" ? "rtl" : "ltr";

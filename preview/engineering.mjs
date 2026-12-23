@@ -370,3 +370,16 @@ export function queueRunningBoard(tasks, lang) {
   const label = lang === 'ar' ? 'لوحة الطابور' : 'Queue Board';
   return Object.freeze({ total, running, percent, label });
 }
+
+export function queueQueuedBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    const label = lang === 'ar' ? 'لوحة الطابور المنتظر' : 'Queue Queued Board';
+    return Object.freeze({ total: 0, queued: 0, waiting: 0, label });
+  }
+  const total = tasks.length;
+  const queued = tasks.filter(t => t && t.status === 'queued').length;
+  const blocked = tasks.filter(t => t && t.status === 'blocked').length;
+  const waiting = queued + blocked;
+  const label = lang === 'ar' ? 'لوحة الطابور المنتظر' : 'Queue Queued Board';
+  return Object.freeze({ total, queued, waiting, label });
+}

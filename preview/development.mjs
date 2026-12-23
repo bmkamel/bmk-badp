@@ -291,3 +291,12 @@ export function stageRemainingBoard(stage, lang) {
   const label = lang === 'ar' ? 'متبقٍ' : 'remaining';
   return Object.freeze({ stage, percent, remaining, label });
 }
+
+export function stageStartedBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, started: false, label: 'Unverified / غير مؤكد' });
+  }
+  const started = developmentStageIndex(stage) > 0;
+  const label = developmentStageLabel(stage, lang);
+  return Object.freeze({ stage, started, label });
+}

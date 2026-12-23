@@ -286,3 +286,12 @@ export function answerActions(message, lang) {
   // Freeze each action object and the array itself
   return Object.freeze(actions.map(a => Object.freeze(a)));
 }
+
+export function chatNonstringBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const nonstring = Array.isArray(history) ? history.filter(v => typeof v !== 'string').length : 0;
+  const label = lang === 'ar'
+    ? `غير نصي: ${nonstring} من ${total}`
+    : `Nonstring: ${nonstring} of ${total}`;
+  return Object.freeze({ total, nonstring, label });
+}

@@ -234,3 +234,13 @@ export const rosterIdleBoard = (assignments, lang) => {
     : `Idle: ${idle} of ${teams} teams`;
   return Object.freeze({ teams, idle, label });
 };
+
+export const teamTotalBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  return Object.freeze(workload.map(w => {
+    const label = lang === 'ar'
+      ? `الإجمالي: ${w.total}`
+      : `Total: ${w.total}`;
+    return Object.freeze({ team: w.team, total: w.total, label });
+  }));
+};

@@ -372,3 +372,12 @@ export function officeAssignmentBoard(state, lang) {
   const label = board.label;
   return Object.freeze({ total, blocked, running, clear, label });
 }
+
+export function officeBlockedShareBoard(state, lang) {
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const total = assignments.length;
+  const blocked = assignments.filter(a => a?.status === 'blocked').length;
+  const percent = total > 0 ? Math.round((blocked / total) * 100) : null;
+  const label = lang === 'ar' ? 'لوحة الحصة المحظورة · Blocked Share Board' : 'Blocked Share Board · لوحة الحصة المحظورة';
+  return Object.freeze({ total, blocked, percent, label });
+}

@@ -256,3 +256,33 @@ export function chatUsageBoard(history, lang) {
   const label = lang === 'ar' ? `المتبقي: ${remaining}` : `Remaining: ${remaining}`;
   return Object.freeze({ total, nearLimit, remaining, label });
 }
+
+/**
+ * Generate the list of answer actions for a given message.
+ * Always includes `retry` and `escalate`. Includes `copy` only when the
+ * message text is non‑empty. Labels are bilingual – Arabic when `lang` is
+ * `'ar'`, otherwise English. The returned array and its items are frozen.
+ */
+export function answerActions(message, lang) {
+  const actions = [
+    {
+      id: 'retry',
+      label: lang === 'ar' ? 'إعادة المحاولة' : 'Retry'
+    }
+  ];
+
+  if (message && typeof message.text === 'string' && message.text.trim().length > 0) {
+    actions.push({
+      id: 'copy',
+      label: lang === 'ar' ? 'نسخ' : 'Copy'
+    });
+  }
+
+  actions.push({
+    id: 'escalate',
+    label: lang === 'ar' ? 'تصعيد' : 'Escalate'
+  });
+
+  // Freeze each action object and the array itself
+  return Object.freeze(actions.map(a => Object.freeze(a)));
+}

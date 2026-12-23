@@ -226,3 +226,13 @@ export function resultHaltedBoard(metrics, lang) {
   const label = halted === null ? t('Unverified', 'غير مؤكد') : t('Halted', 'متوقف');
   return Object.freeze({ paused, blocked, halted, label });
 }
+
+export function resultQueuedBoard(metrics, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arText) => ar ? arText : en;
+  const queued = metrics && Number.isFinite(metrics.queued) ? metrics.queued : null;
+  const review = metrics && Number.isFinite(metrics.review) ? metrics.review : null;
+  const waiting = (queued !== null && review !== null) ? queued + review : null;
+  const label = waiting !== null ? t('Waiting', 'في الانتظار') : t('Unverified', 'غير مؤكد');
+  return Object.freeze({ queued, review, waiting, label });
+}

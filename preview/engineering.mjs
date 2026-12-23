@@ -359,3 +359,14 @@ export function queueFailedBoard(tasks, lang) {
   const label = lang === 'ar' ? 'فشل' : 'Failed';
   return Object.freeze({ failed, blocked, attention, label });
 }
+
+export function queueRunningBoard(tasks, lang) {
+  if (!Array.isArray(tasks)) {
+    return Object.freeze({ total: 0, running: 0, percent: null, label: lang === 'ar' ? 'لوحة الطابور' : 'Queue Board' });
+  }
+  const total = tasks.length;
+  const running = tasks.filter(t => t && t.status === 'running').length;
+  const percent = total === 0 ? null : Math.round((running / total) * 100);
+  const label = lang === 'ar' ? 'لوحة الطابور' : 'Queue Board';
+  return Object.freeze({ total, running, percent, label });
+}

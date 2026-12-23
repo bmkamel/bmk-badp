@@ -224,3 +224,13 @@ export const rosterBusyBoard = (assignments, lang) => {
     : `Busy: ${busy} of ${teams} teams`;
   return Object.freeze({ teams, busy, label });
 };
+
+export const rosterIdleBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const teams = workload.length;
+  const idle = workload.filter(w => w.total === 0).length;
+  const label = lang === 'ar'
+    ? `الخامل: ${idle} من ${teams} فريق`
+    : `Idle: ${idle} of ${teams} teams`;
+  return Object.freeze({ teams, idle, label });
+};

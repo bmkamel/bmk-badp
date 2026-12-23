@@ -423,3 +423,14 @@ export function promptEditBoard(prompts, lang) {
     return Object.freeze({ index: i, kind: s.kind, label: s.label });
   }));
 }
+
+export function promptLongBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, long: 0, label: lang === 'ar' ? 'المطالَبات الطويلة: 0 من 0' : 'Long prompts: 0 of 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const long = strings.filter(p => p.trim().length >= 80).length;
+  const label = lang === 'ar' ? `المطالَبات الطويلة: ${long} من ${total}` : `Long prompts: ${long} of ${total}`;
+  return Object.freeze({ total, long, label });
+}

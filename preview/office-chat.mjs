@@ -248,3 +248,11 @@ export function chatStringsBoard(history, lang) {
   const label = lang === 'ar' ? `الإجمالي: ${total}` : `Total: ${total}`;
   return Object.freeze({ total, strings, label });
 }
+
+export function chatUsageBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const nearLimit = total >= 4;
+  const remaining = Math.max(0, 4 - total);
+  const label = lang === 'ar' ? `المتبقي: ${remaining}` : `Remaining: ${remaining}`;
+  return Object.freeze({ total, nearLimit, remaining, label });
+}

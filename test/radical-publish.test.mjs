@@ -15,7 +15,7 @@ test('review reserve first: implement cannot burn last 35%',()=>{
  const dawn=Date.UTC(2026,11,17,0),night=Date.UTC(2026,11,17,23);
  assert.equal(capacityCeiling('review',dawn),1);
  assert.equal(capacityCeiling('implement',dawn),0.65);
- assert.equal(capacityCeiling('implement',night),0.9); // final UTC hour releases reserve, review keeps last 10%
+ assert.equal(capacityCeiling('implement',night),0.94); // final UTC hour releases reserve, review keeps last 6%
  assert.ok(capacityCeiling('propose',night)<=0.3);});
 test('review rescue after two keyed routes, still reaches keyless/local',async()=>{
  const routes=[{id:'groq'},{id:'cerebras'},{id:'ovh',keyless:true},{id:'llm7',keyless:true},{id:'local',provider:'local'}];

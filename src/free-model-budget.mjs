@@ -139,8 +139,14 @@ export function capacityCeiling(priority,nowMs=Date.now()){
   // from 08:45 UTC (last bot merge #575) while review still ran inside its
   // reserve, so a flat 0.65 ceiling until 21 UTC left capacity idle for
   // ~12h with no candidates to review. The ceiling now rises in steps and
-  // review always keeps the last 10% plus keyless/local rescue routes.
-  return hour>=23?0.9:hour>=22?0.88:hour>=21?0.85:hour>=18?0.82:hour>=14?0.78:hour>=10?0.72:0.65;
+  // review always keeps the last slice plus keyless/local rescue routes.
+  // 2026-12-23 evening (team #538-#541, no bot PR since #674 10:38 UTC):
+  // most lanes stopped implement free_capacity_exhausted at the 0.82
+  // ceiling while review still ran, so only one candidate per run reached
+  // verify and each was rejected/failed. The reserve was again trapping
+  // capacity review cannot spend alone; steps rise earlier, review keeps
+  // the last 6% in the final UTC hour plus keyless/local rescue routes.
+  return hour>=23?0.94:hour>=22?0.92:hour>=21?0.9:hour>=18?0.88:hour>=14?0.8:hour>=10?0.74:0.65;
  }
  if(priority==='critical')return 1;
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));

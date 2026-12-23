@@ -335,3 +335,20 @@ export function workspacePendingShareBoard(cards, lang) {
   const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
   return Object.freeze({ total, pending, percent, label });
 }
+
+export function workspaceDeployedShareBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'غير موزع' : 'not deployed';
+    return Object.freeze({ total: 0, deployed: 0, percent: null, label });
+  }
+  const total = cards.length;
+  let deployed = 0;
+  for (const c of cards) {
+    if (c?.deployment?.state === 'verified') deployed++;
+  }
+  const percent = total === 0 ? null : Math.round((deployed / total) * 100);
+  const label = lang === 'ar'
+    ? (total === 0 ? 'غير موزع' : `${deployed} من ${total} موزع`)
+    : (total === 0 ? 'not deployed' : `${deployed} of ${total} deployed`);
+  return Object.freeze({ total, deployed, percent, label });
+}

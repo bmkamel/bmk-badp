@@ -319,3 +319,19 @@ export function workspaceBlockedBoard(cards, lang) {
     : (clear ? 'unblocked' : 'blocked');
   return Object.freeze({ total, blocked, clear, label });
 }
+
+export function workspacePendingShareBoard(cards, lang) {
+  if (!Array.isArray(cards)) {
+    const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
+    return Object.freeze({ total: 0, pending: 0, percent: null, label });
+  }
+  const total = cards.length;
+  let pending = 0;
+  for (const c of cards) {
+    const state = c?.deployment?.state;
+    if (state !== 'verified' && state !== 'blocked') pending++;
+  }
+  const percent = total === 0 ? null : Math.round((pending / total) * 100);
+  const label = lang === 'ar' ? 'قيد الانتظار' : 'pending';
+  return Object.freeze({ total, pending, percent, label });
+}

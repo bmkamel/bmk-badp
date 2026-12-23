@@ -222,3 +222,14 @@ export function skillKnownBoard(ids, lang) {
   });
   return Object.freeze(board);
 }
+
+export function skillCoverageShareBoard(ids, lang) {
+  const arr = Array.isArray(ids) ? ids : [];
+  const total = arr.length;
+  const known = arr.filter(id => skillFor(id) !== null).length;
+  const percent = total === 0 ? null : Math.round((known / total) * 100);
+  const label = lang === 'ar'
+    ? (total === 0 ? 'غير مُتحقَّق' : `نسبة التغطية ${percent}٪`)
+    : (total === 0 ? 'Unverified' : `Coverage share ${percent}%`);
+  return Object.freeze({ total, known, percent, label });
+}

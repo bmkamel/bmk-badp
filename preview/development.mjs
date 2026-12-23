@@ -281,3 +281,13 @@ export function developmentBoard(stage, lang) {
   const label = developmentStageLabel(stage, lang);
   return Object.freeze({ stage, percent, terminal, next, label });
 }
+
+export function stageRemainingBoard(stage, lang) {
+  if (typeof stage !== 'string') {
+    return Object.freeze({ stage: null, percent: null, remaining: null, label: lang === 'ar' ? 'غير موثّق' : 'unverified' });
+  }
+  const percent = stageProgress(stage, lang).percent;
+  const remaining = 100 - percent;
+  const label = lang === 'ar' ? 'متبقٍ' : 'remaining';
+  return Object.freeze({ stage, percent, remaining, label });
+}

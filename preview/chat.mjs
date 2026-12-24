@@ -445,3 +445,13 @@ export function promptShortBoard(prompts, lang) {
   const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
   return Object.freeze({ total, short, label });
 }
+
+export function promptLatinBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) return Object.freeze({ total: 0, latin: 0, percent: null, label: lang === 'ar' ? 'إجمالي: 0، لاتينية: 0' : 'Total: 0, Latin: 0' });
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const latin = strings.filter(p => /[a-zA-Z]/.test(p) && !/[\u0600-\u06FF]/.test(p)).length;
+  const percent = total === 0 ? null : Math.round((latin / total) * 100);
+  const label = lang === 'ar' ? `إجمالي: ${total}، لاتينية: ${latin}` : `Total: ${total}, Latin: ${latin}`;
+  return Object.freeze({ total, latin, percent, label });
+}

@@ -434,3 +434,14 @@ export function promptLongBoard(prompts, lang) {
   const label = lang === 'ar' ? `المطالَبات الطويلة: ${long} من ${total}` : `Long prompts: ${long} of ${total}`;
   return Object.freeze({ total, long, label });
 }
+
+export function promptShortBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, short: 0, label: lang === 'ar' ? 'إجمالي المطالبات: 0' : 'Total prompts: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const short = strings.filter(p => p.trim().length < 20).length;
+  const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
+  return Object.freeze({ total, short, label });
+}

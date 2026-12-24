@@ -303,3 +303,12 @@ export const roleShallowBoard = (ids, lang) => {
     : `Shallow: ${shallow} / سطح: ${shallow}`;
   return Object.freeze({ total, shallow, label });
 };
+
+export const roleDuplicateBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, unique: 0, duplicates: 0, label: lang === 'ar' ? 'مكرر: 0 / Duplicates: 0' : 'Duplicates: 0 / مكرر: 0' });
+  const total = ids.length;
+  const unique = new Set(ids).size;
+  const duplicates = total - unique;
+  const label = lang === 'ar' ? `مكرر: ${duplicates} / Duplicates: ${duplicates}` : `Duplicates: ${duplicates} / مكرر: ${duplicates}`;
+  return Object.freeze({ total, unique, duplicates, label });
+};

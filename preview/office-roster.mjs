@@ -255,3 +255,14 @@ export const teamBlockedShareBoard = (assignments, lang) => {
     : `Total: ${total}, Blocked: ${blocked}`;
   return Object.freeze({ total, blocked, percent, label });
 };
+
+export const teamActiveShareBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const total = workload.reduce((s, w) => s + w.total, 0);
+  const active = workload.reduce((s, w) => s + w.active, 0);
+  const percent = total === 0 ? null : Math.round((active / total) * 100);
+  const label = lang === 'ar'
+    ? `الإجمالي: ${total}، النشط: ${active}`
+    : `Total: ${total}, Active: ${active}`;
+  return Object.freeze({ total, active, percent, label });
+};

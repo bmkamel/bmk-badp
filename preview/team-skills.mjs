@@ -233,3 +233,12 @@ export function skillCoverageShareBoard(ids, lang) {
     : (total === 0 ? 'Unverified' : `Coverage share ${percent}%`);
   return Object.freeze({ total, known, percent, label });
 }
+
+export function skillDuplicateBoard(ids, lang) {
+  const arr = Array.isArray(ids) ? ids : [];
+  const total = arr.length;
+  const unique = new Set(arr).size;
+  const duplicates = total - unique;
+  const label = lang === 'ar' ? `تكرارات: ${duplicates}` : `Duplicates: ${duplicates}`;
+  return Object.freeze({ total, unique, duplicates, label });
+}

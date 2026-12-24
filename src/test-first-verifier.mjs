@@ -151,6 +151,11 @@ export function verifyTestFirstCandidate({repoDir,contract:raw,test,patches,runT
    // the last 1500 chars, which hid the one failing suite test behind
    // 867 passing ones and stalled diagnosis on 2026-12-22.
    suiteDiagnostics:suite.diagnostics??null,
+   // When the targeted locked test fails the suite is skipped, so
+   // suiteDiagnostics is null and the failing test name was lost
+   // (2026-12-24 runs #622-#625: failedTests null on every verify).
+   targetedDiagnostics:targeted.diagnostics??null,
+   baselineDiagnostics:baseline.diagnostics??null,
    output:{baseline:baseline.output.slice(-1500),candidate:targeted.output.slice(-1500),suite:suite.output.slice(-1500)},
    candidate});
  }finally{rmSync(base,{recursive:true,force:true});rmSync(next,{recursive:true,force:true});}

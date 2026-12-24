@@ -132,12 +132,43 @@ export function decisions({opportunities,charter,base,openKinds,technicalCapacit
  });
 }
 
+// D1 rejects oversized bound values with HTTP 400. Director assign failed
+// every run from 2026-12-24 19:30 UTC (api_POST_400 in persist) as findings
+// grew with the catalog: sources excerpts, staffing and qualification detail
+// pushed the single JSON parameter past the limit, and the throw killed the
+// whole assign stage. Findings are evidence, not execution state, so bound
+// them deterministically: long strings and long arrays are truncated, then
+// bulky detail is dropped in stages until the payload fits. Decisions, gaps
+// and qualification outcomes (read back by later cycles) are preserved.
+export const FINDINGS_LIMIT=60000;
+const slim=(value,depth=0)=>{
+ if(typeof value==='string')return value.length>2000?value.slice(0,2000)+'…[truncated]':value;
+ if(Array.isArray(value))return value.slice(0,80).map(v=>slim(v,depth+1));
+ if(value&&typeof value==='object'){
+  if(depth>8)return '[truncated]';
+  return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,slim(v,depth+1)]));
+ }
+ return value;
+};
+export function boundedFindings({sources,goals,proposals}){
+ let findings=slim({sources,goals,proposals});
+ if(JSON.stringify(findings).length<=FINDINGS_LIMIT)return findings;
+ findings={...findings,sources:(findings.sources??[]).map(s=>({id:s.id,url:s.url,unavailable:s.unavailable??null}))};
+ if(JSON.stringify(findings).length<=FINDINGS_LIMIT)return findings;
+ findings={...findings,proposals:(findings.proposals??[]).map(p=>({gap:p.gap,decision:p.decision,priority:p.priority,title:p.title,reason:p.reason??null,origin:p.origin??null}))};
+ if(JSON.stringify(findings).length<=FINDINGS_LIMIT)return findings;
+ const {qualificationWork,staffing,teamChecks,hrStaffing,...restGoals}=findings.goals??{};
+ findings={...findings,goals:{...restGoals,qualificationWork:qualificationWork?{outcomes:qualificationWork.outcomes??[]}:undefined,
+  staffing:staffing?{outcomes:(staffing.outcomes??[]).map(o=>({role:o.role,passed:o.passed}))}:undefined,teamChecks,hrStaffing}};
+ if(JSON.stringify(findings).length<=FINDINGS_LIMIT)return findings;
+ return {sources:findings.sources,goals:{qualificationWork:findings.goals.qualificationWork},proposals:findings.proposals,truncated:true};
+}
 export async function persist(query,{proposals,sources,goals,base,run}){
  await query(`INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)
- ON CONFLICT(run_id) DO NOTHING`,run,base,JSON.stringify({sources,goals,proposals}));
+ ON CONFLICT(run_id) DO NOTHING`,run,base,JSON.stringify(boundedFindings({sources,goals,proposals})));
  for(const p of proposals)await query(`INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,?,?)
  ON CONFLICT(gap) DO UPDATE SET last_seen=unixepoch(),base_sha=excluded.base_sha,run_id=excluded.run_id,
- decision=excluded.decision,evidence=excluded.evidence`,p.gap,base,run,p.decision,JSON.stringify(p));
+ decision=excluded.decision,evidence=excluded.evidence`,p.gap,base,run,p.decision,JSON.stringify(slim(p)).slice(0,FINDINGS_LIMIT));
 }
 
 // A passing fixture resolves only these acceptance criteria on this revision.

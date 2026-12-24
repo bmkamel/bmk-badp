@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {discoverSources,compare,decisions,persist} from '../src/research-cycle.mjs';
+import {discoverSources,compare,decisions,persist,boundedFindings,FINDINGS_LIMIT} from '../src/research-cycle.mjs';
 import {controls} from '../src/research-controls.mjs';
 import {materializeDashboardCandidate,generateDashboardCandidate} from '../src/dashboard-task-engineering.mjs';
 import {rankRoutes} from '../preview/route-ranking.mjs';
@@ -173,4 +173,24 @@ test('official agent references are bounded, deduplicated and cannot authorize e
  });
  assert.equal(partial.find(s=>s.name==='openhands').unavailable,true);
  assert.deepEqual(partial.find(s=>s.name==='codex').features,['mcp']);
+});
+
+test('persist bounds oversized findings instead of dying on the D1 value limit',async()=>{
+ // Regression: Director assign failed every run from 2026-12-24 19:30 UTC
+ // with api_POST_400 in persist as findings outgrew the D1 bound-value limit.
+ const huge='x'.repeat(200000);
+ const goals={qualificationWork:{outcomes:[{role:'qa',passed:true}]},staffing:{outcomes:[{role:'hr',passed:true,detail:huge}]},blob:huge};
+ const proposals=[{gap:'g1',decision:'approved',priority:1,title:'t',evidence:[huge]}];
+ const bounded=boundedFindings({sources:[{id:'s',url:'u',excerpt:huge}],goals,proposals});
+ assert.ok(JSON.stringify(bounded).length<=FINDINGS_LIMIT);
+ assert.deepEqual(bounded.goals.qualificationWork.outcomes,[{role:'qa',passed:true}]);
+ assert.equal(bounded.proposals[0].gap,'g1');
+ assert.equal(bounded.proposals[0].decision,'approved');
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync('db/0024_research.sql','utf8'));
+ const query=(sql,...params)=>db.prepare(sql).all(...params);
+ await persist(query,{run:'9',base,goals,sources:[{id:'s',excerpt:huge}],proposals});
+ const [row]=query('select findings from research_cycles');
+ assert.ok(row.findings.length<=FINDINGS_LIMIT);
+ assert.equal(query('select * from research_proposals').length,1);
 });

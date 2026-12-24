@@ -39,7 +39,8 @@ const summary=line=>{console.log(line);if(process.env.GITHUB_STEP_SUMMARY)writeF
 async function request(url,token,method='GET',body){
  const r=await fetch(url,{method,redirect:'error',signal:AbortSignal.timeout(15000),
   headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
- if(!r.ok)throw Error('api_'+method+'_'+r.status);
+ if(!r.ok){const detail=(await r.text().catch(()=>'')).slice(0,300).replace(/\s+/g,' ');
+  throw Error('api_'+method+'_'+r.status+(detail?': '+detail:''));}
  return r.status===204?null:r.json();
 }
 const githubText=async endpoint=>{

@@ -293,3 +293,13 @@ export const roleKnownShareBoard = (ids, lang) => {
     : `Known Share: ${percent}% / معروف مشترك: ${percent}%`;
   return Object.freeze({ total, known, percent, label });
 };
+
+export const roleShallowBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, shallow: 0, label: lang === 'ar' ? `سطح: 0 / Shallow: 0` : `Shallow: 0 / سطح: 0` });
+  const total = ids.length;
+  const shallow = ids.filter(id => escalationPath(id).length === 1).length;
+  const label = lang === 'ar'
+    ? `سطح: ${shallow} / Shallow: ${shallow}`
+    : `Shallow: ${shallow} / سطح: ${shallow}`;
+  return Object.freeze({ total, shallow, label });
+};

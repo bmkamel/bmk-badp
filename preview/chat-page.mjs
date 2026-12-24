@@ -819,3 +819,16 @@ export function statusIdleBoard(states, lang) {
   const label = ar ? 'خامل' : 'Idle';
   return Object.freeze({ total, idle, label });
 }
+
+export function sessionBanner(state, lang) {
+  const rtl = lang === 'ar';
+  const dir = rtl ? 'rtl' : 'ltr';
+  const t = (en, ar) => rtl ? ar : en;
+  const label = {
+    connected: t('Connected', 'متصل'),
+    connecting: t('Connecting', 'جار الاتصال'),
+    offline: t('Offline', 'غير متصل')
+  }[state] || t('unverified', 'غير موثوق');
+  return `<section dir="${dir}">${label}</section>`;
+}
+

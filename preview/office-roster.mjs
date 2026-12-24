@@ -266,3 +266,13 @@ export const teamActiveShareBoard = (assignments, lang) => {
     : `Total: ${total}, Active: ${active}`;
   return Object.freeze({ total, active, percent, label });
 };
+
+export const teamDoneShareBoard = (assignments, lang) => {
+  const total = Array.isArray(assignments) ? assignments.length : 0;
+  const done = Array.isArray(assignments) ? assignments.filter(a => a.status === 'done').length : 0;
+  const percent = total === 0 ? null : Math.round((done / total) * 100);
+  const label = lang === 'ar'
+    ? `المنجز: ${done} من ${total}`
+    : `Done: ${done} of ${total}`;
+  return Object.freeze({ total, done, percent, label });
+};

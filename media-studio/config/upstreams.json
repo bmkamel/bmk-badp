@@ -1,0 +1,152 @@
+[
+  {
+    "id": "comfyui",
+    "url": "https://github.com/Comfy-Org/ComfyUI.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "moneyprinterturbo",
+    "url": "https://github.com/harry0703/MoneyPrinterTurbo.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "wan",
+    "url": "https://github.com/Wan-Video/Wan2.2.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "skyreels",
+    "url": "https://github.com/SkyworkAI/SkyReels-V2.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "hunyuanvideo",
+    "url": "https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "ltx",
+    "url": "https://github.com/Lightricks/LTX-Video.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "storydiffusion",
+    "url": "https://github.com/HVision-NKU/StoryDiffusion.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "liveportrait",
+    "url": "https://github.com/KwaiVGI/LivePortrait.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "musetalk",
+    "url": "https://github.com/TMElyralab/MuseTalk.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "chatterbox",
+    "url": "https://github.com/resemble-ai/chatterbox.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "whisper",
+    "url": "https://github.com/openai/whisper.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "ace-step",
+    "url": "https://github.com/ACE-Music/ACE-Step-1.5.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "moviepy",
+    "url": "https://github.com/Zulko/moviepy.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "ffmpeg",
+    "url": "https://github.com/FFmpeg/FFmpeg.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "postiz",
+    "url": "https://github.com/gitroomhq/postiz-app.git",
+    "profile": "service"
+  },
+  {
+    "id": "android",
+    "url": "https://github.com/budtmo/docker-android.git",
+    "profile": "service"
+  },
+  {
+    "id": "appium",
+    "url": "https://github.com/appium/appium.git",
+    "profile": "service"
+  },
+  {
+    "id": "activepieces",
+    "url": "https://github.com/activepieces/activepieces.git",
+    "profile": "service"
+  },
+  {
+    "id": "comfyui-workflows",
+    "url": "https://github.com/Comfy-Org/workflows.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "flux",
+    "url": "https://github.com/black-forest-labs/flux.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "sadtalker",
+    "url": "https://github.com/OpenTalker/SadTalker.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "ip-adapter",
+    "url": "https://github.com/tencent-ailab/IP-Adapter.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "controlnet",
+    "url": "https://github.com/lllyasviel/ControlNet.git",
+    "profile": "gpu"
+  },
+  {
+    "id": "piper",
+    "url": "https://github.com/OHF-Voice/piper1-gpl.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "audacity",
+    "url": "https://github.com/audacity/audacity.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "kdenlive",
+    "url": "https://github.com/KDE/kdenlive.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "blender",
+    "url": "https://github.com/blender/blender.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "opentimelineio",
+    "url": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO.git",
+    "profile": "cpu"
+  },
+  {
+    "id": "scrcpy",
+    "url": "https://github.com/Genymobile/scrcpy.git",
+    "profile": "service"
+  },
+  {
+    "id": "playwright",
+    "url": "https://github.com/microsoft/playwright.git",
+    "profile": "service"
+  }
+]

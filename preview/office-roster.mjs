@@ -244,3 +244,14 @@ export const teamTotalBoard = (assignments, lang) => {
     return Object.freeze({ team: w.team, total: w.total, label });
   }));
 };
+
+export const teamBlockedShareBoard = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const total = workload.reduce((s, w) => s + w.total, 0);
+  const blocked = workload.reduce((s, w) => s + w.blocked, 0);
+  const percent = total === 0 ? null : Math.round((blocked / total) * 100);
+  const label = lang === 'ar'
+    ? `الإجمالي: ${total}، المحجوب: ${blocked}`
+    : `Total: ${total}, Blocked: ${blocked}`;
+  return Object.freeze({ total, blocked, percent, label });
+};

@@ -798,3 +798,15 @@ export function statusWorkingShareBoard(states, lang) {
   const label = ar ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total} | \u0627\u0644\u062c\u0627\u0631\u064a: ${working}` : `Total: ${total} | Working: ${working}`;
   return Object.freeze({ total, working, percent, label });
 }
+
+export function statusReadyShareBoard(states, lang) {
+  const ar = lang === 'ar';
+  const arr = Array.isArray(states) ? states : [];
+  const total = arr.length;
+  const ready = arr.filter(s => s === 'ready').length;
+  const percent = total === 0 ? null : Math.round((ready / total) * 100);
+  const label = ar
+    ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total} | \u0627\u0644\u062c\u0627\u0647\u0632: ${ready}`
+    : `Total: ${total} | Ready: ${ready}`;
+  return Object.freeze({ total, ready, percent, label });
+}

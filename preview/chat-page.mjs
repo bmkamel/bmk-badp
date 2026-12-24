@@ -832,3 +832,15 @@ export function sessionBanner(state, lang) {
   return `<section dir="${dir}">${label}</section>`;
 }
 
+export function statusReadyPercentBoard(states, lang) {
+  const ar = lang === 'ar';
+  if (!Array.isArray(states)) {
+    return Object.freeze({ total: 0, ready: 0, percent: null, label: ar ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: 0 | \u0627\u0644\u062c\u0627\u0647\u0632: 0' : 'Total: 0 | Ready: 0' });
+  }
+  const total = states.length;
+  const ready = states.filter(s => s === 'ready').length;
+  const percent = total === 0 ? null : Math.round((ready / total) * 100);
+  const label = ar ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total} | \u0627\u0644\u062c\u0627\u0647\u0632: ${ready}` : `Total: ${total} | Ready: ${ready}`;
+  return Object.freeze({ total, ready, percent, label });
+}
+

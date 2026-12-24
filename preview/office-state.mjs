@@ -391,3 +391,12 @@ export function officeClearShareBoard(state, lang) {
   const label = lang === 'ar' ? 'لوحة الحصة الواضحة · Clear Share Board' : 'Clear Share Board · لوحة الحصة الواضحة';
   return Object.freeze({ total, clear, percent, label });
 }
+
+export function officeRunningShareBoard(state, lang) {
+  const assignments = Array.isArray(state?.assignments) ? state.assignments : [];
+  const total = assignments.length;
+  const running = assignments.filter(a => a?.status === 'running').length;
+  const percent = total > 0 ? Math.round((running / total) * 100) : null;
+  const label = lang === 'ar' ? 'لوحة المشاركة التشغيلية · Running Share Board' : 'Running Share Board · لوحة المشاركة التشغيلية';
+  return Object.freeze({ total, running, percent, label });
+}

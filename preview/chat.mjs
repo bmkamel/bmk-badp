@@ -455,3 +455,14 @@ export function promptLatinBoard(prompts, lang) {
   const label = lang === 'ar' ? `إجمالي: ${total}، لاتينية: ${latin}` : `Total: ${total}, Latin: ${latin}`;
   return Object.freeze({ total, latin, percent, label });
 }
+
+export function promptEmptyCountBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) {
+    return Object.freeze({ total: 0, empty: 0, label: lang === 'ar' ? 'إجمالي المطالبات: 0' : 'Total prompts: 0' });
+  }
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const empty = strings.filter(p => p.trim().length === 0).length;
+  const label = lang === 'ar' ? `إجمالي المطالبات: ${total}` : `Total prompts: ${total}`;
+  return Object.freeze({ total, empty, label });
+}

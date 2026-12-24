@@ -786,3 +786,15 @@ export function statusBlockedBoard(states, lang) {
   const label = ar ? 'لوحة الحالات المحجوزة' : 'Blocked status board';
   return Object.freeze({ total, blocked, percent, label });
 }
+
+export function statusWorkingShareBoard(states, lang) {
+  const ar = lang === 'ar';
+  if (!Array.isArray(states)) {
+    return Object.freeze({ total: 0, working: 0, percent: null, label: ar ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: 0 | \u0627\u0644\u062c\u0627\u0631\u064a: 0' : 'Total: 0 | Working: 0' });
+  }
+  const total = states.length;
+  const working = states.filter(s => s === 'working').length;
+  const percent = total === 0 ? null : Math.round((working / total) * 100);
+  const label = ar ? `\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${total} | \u0627\u0644\u062c\u0627\u0631\u064a: ${working}` : `Total: ${total} | Working: ${working}`;
+  return Object.freeze({ total, working, percent, label });
+}

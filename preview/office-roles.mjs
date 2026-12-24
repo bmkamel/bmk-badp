@@ -312,3 +312,14 @@ export const roleDuplicateBoard = (ids, lang) => {
   const label = lang === 'ar' ? `مكرر: ${duplicates} / Duplicates: ${duplicates}` : `Duplicates: ${duplicates} / مكرر: ${duplicates}`;
   return Object.freeze({ total, unique, duplicates, label });
 };
+
+export const roleUniqueShareBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, unique: 0, percent: null, label: lang === 'ar' ? 'مشاركة فريدة: 0% / Unique Share: 0%' : 'Unique Share: 0% / مشاركة فريدة: 0%' });
+  const total = ids.length;
+  const unique = new Set(ids).size;
+  const percent = total === 0 ? null : Math.round((unique / total) * 100);
+  const label = lang === 'ar'
+    ? `مشاركة فريدة: ${percent}% / Unique Share: ${percent}%`
+    : `Unique Share: ${percent}% / مشاركة فريدة: ${percent}%`;
+  return Object.freeze({ total, unique, percent, label });
+};

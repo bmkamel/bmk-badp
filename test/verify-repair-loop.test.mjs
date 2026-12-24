@@ -29,6 +29,20 @@ test('repeated append anchor is repaired to EOF instead of candidate_find_not_un
  assert.equal(source.includes('label'),false);
 });
 
+test('append-export patch with absent or repeated anchor without prefix is repaired to EOF',()=>{
+ const appendContract=validateTestFirstContract({id:'example-board',title:'Add board',objective:'In preview/example.mjs export board(x,lang): frozen {total,label}. Add export at top level.',allowedPaths:[path],acceptance:['board works'],risk:'low'});
+ const src='const a=1;\nconst a=1;\nexport const z=3;\n';
+ for(const patch of [
+  {path,find:'invented anchor line\n',replace:'export function board(x,lang){return Object.freeze({total:0,label:lang});}\n'},
+  {path,find:'const a=1;\n',replace:'export function board(x,lang){return Object.freeze({total:0,label:lang});}\n'},
+  {path,find:'const a=1;\n',replace:'const a=1;\nexport function board(x,lang){return Object.freeze({total:0,label:lang});}\n'}]){
+  const result=refineImplementation({patches:[patch],rationale:'Add board export'},appendContract,{[path]:src});
+  const applied=applyCandidatePatches(appendContract,{[path]:src},result.patches)[path];
+  assert.ok(applied.includes('export function board'));
+  assert.ok(applied.indexOf('export function board')>applied.indexOf('export const z'));
+ }
+});
+
 test('implementer repairs from isolated self-check feedback within one cycle',async()=>{
  const base='a'.repeat(40);
  const plan={id:'fixture-change',title:'Fixture change',objective:'Change greeting',allowedPaths:['preview/greeting.mjs'],acceptance:['Greeting changes'],risk:'low',searchTerms:['Hello']};

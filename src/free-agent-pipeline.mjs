@@ -94,17 +94,27 @@ export function refineImplementation(value,contract,files){
  for(const patch of checked.patches){
   const source=current[patch.path];
   let canonical=patch;
+  // Append-export contracts (the whole production catalog): weak/keyless
+  // routes invent anchors that are absent or repeated, and often return
+  // only the new export as replace without repeating the anchor first.
+  // Sustained watch 2026-12-24 01:37 Dubai: 4 of 11 implement attempts in
+  // team #547-#550 died candidate_find_not_unique on feature10 tasks.
+  // Repair deterministically to EOF; locked test + review still judge.
+  const appendIntent=/add export at top level/iu.test(contract.objective??'')&&/export\s+(?:async\s+)?(?:function|const)\s+\w+/u.test(patch.replace);
+  const appendRepair=()=>{
+   const added=patch.replace.startsWith(patch.find)?patch.replace.slice(patch.find.length)
+    :patch.replace.includes(patch.find)?patch.replace.slice(patch.replace.indexOf(patch.find)+patch.find.length)
+    :patch.replace;
+   const anchor=appendAnchor(source);
+   return added.trim()&&anchor&&!source.includes(added.trim().slice(0,120))
+    ?{path:patch.path,find:anchor,replace:anchor+(anchor.endsWith('\n')?'':'\n')+added.replace(/^\n+/,'')}:null;
+  };
   if(typeof source==='string'&&!source.includes(patch.find)){
    const repair=exactIndentationRepair(source,patch.find,patch.replace);
    if(repair)canonical={path:patch.path,...repair};
-  }else if(typeof source==='string'&&source.split(patch.find).length>2&&patch.replace.startsWith(patch.find)){
-   // Append intent with a repeated anchor: move the added block to EOF
-   // under the unique suffix anchor. Top-level exports keep semantics;
-   // the locked test and independent review still judge the result.
-   const added=patch.replace.slice(patch.find.length);
-   const anchor=appendAnchor(source);
-   if(added.trim()&&anchor&&!source.includes(added.trim().slice(0,120)))
-    canonical={path:patch.path,find:anchor,replace:anchor+(anchor.endsWith('\n')?'':'\n')+added.replace(/^\n+/,'')};
+   else if(appendIntent)canonical=appendRepair()??canonical;
+  }else if(typeof source==='string'&&source.split(patch.find).length>2&&(patch.replace.startsWith(patch.find)||appendIntent)){
+   canonical=appendRepair()??canonical;
   }
   current=applyCandidatePatches(contract,current,[canonical]);
   patches.push(canonical);
@@ -154,7 +164,7 @@ export async function proposeCandidate({base,editableFiles,readFile,sources=[],o
  if(prepareOnly)return Object.freeze({mode:'shadow-prepared',base,research,contract:{...contract,searchTerms},
   test:{path:test.value.path,content:test.value.content,digest:test.value.digest},squad:pick,stages,advice,published:false});
  const implementer=pick&&pick.implementer!=='frontend-engineer'?agentFor(pick.implementer):'implementer';
- const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,appendAnchors:appendAnchors(files),advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file using appendAnchors[path] verbatim as find and appendAnchors[path] plus your new code as replace. Include Arabic and English text wherever the objective requires it.',...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>refineImplementation(v,contract,files));
+ const impl=await ask(infer,implementer,{contract:{...contract},lockedTest:test.value.content,excerpts:context,appendAnchors:appendAnchors(files),advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file using appendAnchors[path] verbatim as find and appendAnchors[path] plus your new code as replace. Include Arabic and English text wherever the objective requires it; when lang is ar the label must contain Arabic script. For percent boards percent is Math.round(part/total*100), and null exactly when the objective says so (missing values or total 0), never 0 in that case.',...(repairFeedback?{previousAttemptFeedback:repairFeedback}:{})},v=>refineImplementation(v,contract,files));
  // Fail early on patches that cannot apply; the verifier repeats this independently.
  applyCandidatePatches(contract,files,impl.value.patches);
  record(pick?.implementer??'implementer',impl,{patches:impl.value.patches.length});
@@ -189,7 +199,7 @@ export async function implementPrepared({prepared,preflight,base,editableFiles,r
  // and remain the only publication evidence.
  let impl=null,feedback=repairFeedback,selfCheckAttempts=0;
  for(let attempt=0;attempt<3;attempt++){
-  impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,appendAnchors:appendAnchors(files),advice:prepared.advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file using appendAnchors[path] verbatim as find and appendAnchors[path] plus your new code as replace. Include Arabic and English text wherever the objective requires it.',
+  impl=await ask(infer,implementer,{contract:{...contract},lockedTest:locked.content,excerpts:context,appendAnchors:appendAnchors(files),advice:prepared.advice,implementationGuidance:'Implement exactly the contract objective and nothing else. Trace every locked-test assertion against your patch before replying. Copy each patch find string verbatim and uniquely from the excerpts; append new exports at end of file using appendAnchors[path] verbatim as find and appendAnchors[path] plus your new code as replace. Include Arabic and English text wherever the objective requires it; when lang is ar the label must contain Arabic script. For percent boards percent is Math.round(part/total*100), and null exactly when the objective says so (missing values or total 0), never 0 in that case.',
    ...(feedback?{previousAttemptFeedback:feedback}:{})},v=>refineImplementation(v,contract,files));
   if(typeof selfCheck!=='function')break;
   selfCheckAttempts++;

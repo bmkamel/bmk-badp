@@ -1,0 +1,160 @@
+{
+  "workflow_run": 50978905335,
+  "source_job": 157381974591,
+  "source_job_conclusion": "failure",
+  "cpu_smoke": "success",
+  "sources": [
+    {
+      "id": "comfyui",
+      "status": "source_checked_out",
+      "commit": "3e5ff5a1de4ba9e0718c35464f28e4093ae1f0c7"
+    },
+    {
+      "id": "moneyprinterturbo",
+      "status": "source_checked_out",
+      "commit": "f9262ee76670aa503b73369f83b4def8d9a8688c"
+    },
+    {
+      "id": "wan",
+      "status": "source_checked_out",
+      "commit": "1ea34ff48f87168174e12956e200b1d908b1c5ff"
+    },
+    {
+      "id": "skyreels",
+      "status": "source_checked_out",
+      "commit": "9351d13152207cc04de780e055346b08ade0b851"
+    },
+    {
+      "id": "hunyuanvideo",
+      "status": "source_checked_out",
+      "commit": "60783e704160023913bee78f0b47036d393d4dfa"
+    },
+    {
+      "id": "ltx",
+      "status": "source_checked_out",
+      "commit": "50f0aef1297574a4b29acbdb874e3a363a6d5f2e"
+    },
+    {
+      "id": "storydiffusion",
+      "status": "source_checked_out",
+      "commit": "8de45e424887766fdd84dc917436ff8605f00149"
+    },
+    {
+      "id": "liveportrait",
+      "status": "source_checked_out",
+      "commit": "9b294b3d0536135442ea73cb01e6cb3ca7029dd3"
+    },
+    {
+      "id": "musetalk",
+      "status": "source_checked_out",
+      "commit": "69963839c0cdb66f63a6530c98a329dc3015138b"
+    },
+    {
+      "id": "chatterbox",
+      "status": "source_checked_out",
+      "commit": "ab55923c27757c90cfcc407baa57dc25a7d25217"
+    },
+    {
+      "id": "whisper",
+      "status": "source_checked_out",
+      "commit": "86098128c0b4f24f0e2aa2994de830614b474227"
+    },
+    {
+      "id": "ace-step",
+      "status": "source_checked_out",
+      "commit": "2e59c9d00d62c86ddb3d3b779203a20663f001f7"
+    },
+    {
+      "id": "moviepy",
+      "status": "source_checked_out",
+      "commit": "211e4b15f6ce4f34a6a9efbfff40590e43a68f77"
+    },
+    {
+      "id": "ffmpeg",
+      "status": "source_checked_out",
+      "commit": "e33b59575e3da3b128f48198b67694e168a951d1"
+    },
+    {
+      "id": "postiz",
+      "status": "source_checked_out",
+      "commit": "88553bf54858e9281c8f9704cc2180f5e878e4ba"
+    },
+    {
+      "id": "android",
+      "status": "source_checked_out",
+      "commit": "0cffb85266f2ddc86fcdeb9bf7c5d98c1c4dedad"
+    },
+    {
+      "id": "appium",
+      "status": "source_checked_out",
+      "commit": "259772e3aa7ede51c6ea6f79d5f3f26893656376"
+    },
+    {
+      "id": "activepieces",
+      "status": "source_checked_out",
+      "commit": "c2a3d38e941483bbf8c26681023165d977f9ca06"
+    },
+    {
+      "id": "comfyui-workflows",
+      "status": "source_checked_out",
+      "commit": "41e2cefc5d8059378896d5796678ddbab9ad581c"
+    },
+    {
+      "id": "flux",
+      "status": "source_checked_out",
+      "commit": "802fb4713906133fcbd0d8dc5351620ca4773036"
+    },
+    {
+      "id": "sadtalker",
+      "status": "source_checked_out",
+      "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8"
+    },
+    {
+      "id": "ip-adapter",
+      "status": "source_checked_out",
+      "commit": "62e4af9d0c1ac7d5f8dd386a0ccf2211346af1a2"
+    },
+    {
+      "id": "controlnet",
+      "status": "source_checked_out",
+      "commit": "ed85cd1e25a5ed592f7d8178495b4483de0331bf"
+    },
+    {
+      "id": "piper",
+      "status": "source_checked_out",
+      "commit": "cb32f9bd2cbb308aa01bb2c5503190654d22641d"
+    },
+    {
+      "id": "audacity",
+      "status": "source_checked_out",
+      "commit": "9b40c5fb8c9c2a1186446fb3731b71bce175c017"
+    },
+    {
+      "id": "kdenlive",
+      "status": "source_checked_out",
+      "commit": "c6b4630a34153b42a6bb16b78aad8233283dec3d"
+    },
+    {
+      "id": "blender",
+      "status": "failed",
+      "commit": null
+    },
+    {
+      "id": "opentimelineio",
+      "status": "source_checked_out",
+      "commit": "8d601ce3c8591942306ffb65d46acddec9c6fb7b"
+    },
+    {
+      "id": "scrcpy",
+      "status": "source_checked_out",
+      "commit": "3d624f8bab1295f3e8afc104296024128f62189a"
+    },
+    {
+      "id": "playwright",
+      "status": "source_checked_out",
+      "commit": "3e38e4b306c5b944b6efe854ab6c9c9a2f94b52a"
+    }
+  ],
+  "verified_sources": 29,
+  "limitations": "Blender checkout failed; details in CI artifact. Source checkout is not runtime deployment. GPU, Android, and social publishing remain unverified."
+}

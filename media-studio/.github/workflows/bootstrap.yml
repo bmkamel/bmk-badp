@@ -1,0 +1,41 @@
+name: Studio bootstrap
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bootstrap.yml'
+      - 'scripts/**'
+      - 'config/upstreams.json'
+permissions:
+  contents: read
+jobs:
+  cpu-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python3 scripts/render_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cpu-smoke
+          path: artifacts/
+          retention-days: 3
+  source-checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/bootstrap.py --profile all
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-checkout-report
+          path: artifacts/upstreams.json
+          retention-days: 7

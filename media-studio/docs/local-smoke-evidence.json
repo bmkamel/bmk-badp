@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-22",
+  "environment": "temporary CPU workspace",
+  "ffmpeg": "7.1.6",
+  "fixture": "synthetic test pattern + sine tone (not realistic AI video)",
+  "status": "passed",
+  "width": 720,
+  "height": 1280,
+  "seconds": 30,
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "bytes": 23090637,
+  "sha256": "d87cfd39557e5c0274bd034263b8f2b4f5d104239ad684859bf09a829f87b912",
+  "constraints": [
+    "No Docker executable detected",
+    "No nvidia-smi detected",
+    "External Git checkout failed TLS certificate validation"
+  ],
+  "workflow_run": "https://github.com/bmkamel/bmk-ai-media-studio/actions/runs/50978639206"
+}

@@ -24,8 +24,9 @@ test('capacity pacing: unknown priority least privilege, implement reserve relea
  assert.equal(capacityCeiling('implement',dawn),0.65);
  // Gradual daytime release (2026-12-21 idle-reserve gap after #575):
  // implement ceiling rises through the day, review keeps the last slice.
- assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,12)),0.74);
- assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,16)),0.8);
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,8)),0.74); // 2026-12-24 morning trough: steps rise from 06 UTC
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,12)),0.8);
+ assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,16)),0.84);
  assert.equal(capacityCeiling('implement',Date.UTC(2026,11,21,19)),0.88);
  assert.equal(capacityCeiling('implement',late),0.92);
  assert.ok(capacityCeiling('implement',Date.UTC(2026,11,21,23))<capacityCeiling('review',late));

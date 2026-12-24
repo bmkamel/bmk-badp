@@ -146,7 +146,12 @@ export function capacityCeiling(priority,nowMs=Date.now()){
   // verify and each was rejected/failed. The reserve was again trapping
   // capacity review cannot spend alone; steps rise earlier, review keeps
   // the last 6% in the final UTC hour plus keyless/local rescue routes.
-  return hour>=23?0.94:hour>=22?0.92:hour>=21?0.9:hour>=18?0.88:hour>=14?0.8:hour>=10?0.74:0.65;
+  // 2026-12-24 morning Dubai (team 51521154512-51556023141, no bot PR
+  // since #691 05:36 UTC): implement free_capacity_exhausted 8x and review
+  // 4x at the flat 0.65 ceiling before 10 UTC while lanes sat on exhausted
+  // or repeatedly verify-rejected heads; steps now rise from 06 UTC, review
+  // keeps the last slice plus keyless/local rescue routes.
+  return hour>=23?0.94:hour>=22?0.92:hour>=21?0.9:hour>=18?0.88:hour>=14?0.84:hour>=10?0.8:hour>=6?0.74:0.65;
  }
  if(priority==='critical')return 1;
  if(priority==='propose')return Math.min(0.3,0.1+0.2*(hour/23));

@@ -319,3 +319,14 @@ export function chatFilledBoard(history, lang) {
     : `Filled: ${filled} of ${total}`;
   return Object.freeze({ total, filled, label });
 }
+
+export function chatEmptyBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const empty = Array.isArray(history) ? history.filter(entry => typeof entry === 'string' && entry.trim().length === 0).length : 0;
+  const percent = total === 0 ? null : Math.round((empty / total) * 100);
+  const remaining = total - empty;
+  const label = lang === 'ar'
+    ? `المتبقي: ${remaining}`
+    : `Remaining: ${remaining}`;
+  return Object.freeze({ total, empty, percent, label });
+}

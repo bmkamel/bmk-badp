@@ -303,3 +303,19 @@ export function chatStringShareBoard(history, lang) {
   const label = lang === 'ar' ? `الإجمالي: ${total}` : `Total: ${total}`;
   return Object.freeze({ total, strings, percent, label });
 }
+
+export function chatFilledBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  let filled = 0;
+  if (Array.isArray(history)) {
+    for (const entry of history) {
+      if (typeof entry === 'string' && entry.trim().length > 0) {
+        filled++;
+      }
+    }
+  }
+  const label = lang === 'ar'
+    ? `مملوء: ${filled} من ${total}`
+    : `Filled: ${filled} of ${total}`;
+  return Object.freeze({ total, filled, label });
+}

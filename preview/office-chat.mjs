@@ -295,3 +295,11 @@ export function chatNonstringBoard(history, lang) {
     : `Nonstring: ${nonstring} of ${total}`;
   return Object.freeze({ total, nonstring, label });
 }
+
+export function chatStringShareBoard(history, lang) {
+  const total = Array.isArray(history) ? history.length : 0;
+  const strings = Array.isArray(history) ? history.filter(v => typeof v === 'string').length : 0;
+  const percent = total === 0 ? null : Math.round(strings / total * 100);
+  const label = lang === 'ar' ? `الإجمالي: ${total}` : `Total: ${total}`;
+  return Object.freeze({ total, strings, percent, label });
+}

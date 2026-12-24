@@ -282,3 +282,14 @@ export const roleDepthShareBoard = (ids, lang) => {
     : `Depth Share: ${percent}% / عمق مشترك: ${percent}%`;
   return Object.freeze({ total, deep, percent, label });
 };
+
+export const roleKnownShareBoard = (ids, lang) => {
+  if (!Array.isArray(ids)) return Object.freeze({ total: 0, known: 0, percent: null, label: lang === 'ar' ? 'معروف مشترك: 0% / Known Share: 0%' : 'Known Share: 0% / معروف مشترك: 0%' });
+  const total = ids.length;
+  const known = ids.filter(id => escalationPath(id).length >= 1).length;
+  const percent = total === 0 ? null : Math.round((known / total) * 100);
+  const label = lang === 'ar'
+    ? `معروف مشترك: ${percent}% / Known Share: ${percent}%`
+    : `Known Share: ${percent}% / معروف مشترك: ${percent}%`;
+  return Object.freeze({ total, known, percent, label });
+};

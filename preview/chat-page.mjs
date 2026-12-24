@@ -810,3 +810,12 @@ export function statusReadyShareBoard(states, lang) {
     : `Total: ${total} | Ready: ${ready}`;
   return Object.freeze({ total, ready, percent, label });
 }
+
+export function statusIdleBoard(states, lang) {
+  const ar = lang === 'ar';
+  const arr = Array.isArray(states) ? states : [];
+  const total = arr.length;
+  const idle = arr.filter(s => !['ready', 'working', 'blocked'].includes(s)).length;
+  const label = ar ? 'خامل' : 'Idle';
+  return Object.freeze({ total, idle, label });
+}

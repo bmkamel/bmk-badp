@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 // A fixed read surface. No credentials, host configuration, auth code or live data.
-const paths=['preview/office-state.mjs','preview/office-page.mjs','preview/office-3d.mjs',
+const paths=['preview/office-state.mjs','preview/office-page.mjs','preview/office-client.mjs','preview/office-3d.mjs',
  'preview/task-workspace.mjs','preview/chat-page.mjs','src/company-roster.mjs',
  'src/research-cycle.mjs','src/qualification-review.mjs','src/research-controls.mjs',
  'src/dashboard-opportunity-discovery.mjs','src/director-assignment.mjs','preview/route-ranking.mjs',

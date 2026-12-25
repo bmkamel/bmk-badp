@@ -372,6 +372,16 @@ export function promptLengthBoard(prompts, lang) {
   return Object.freeze({ total, longest, label });
 }
 
+export function promptQuestionBoard(prompts, lang) {
+  if (!Array.isArray(prompts)) return Object.freeze({ total: 0, questions: 0, percent: null, label: lang === 'ar' ? 'إجمالي: 0' : 'Total: 0' });
+  const strings = prompts.filter(p => typeof p === 'string');
+  const total = strings.length;
+  const questions = strings.filter(p => p.includes('?')).length;
+  const percent = total === 0 ? null : Math.round((questions / total) * 100);
+  const label = lang === 'ar' ? `إجمالي: ${total}` : `Total: ${total}`;
+  return Object.freeze({ total, questions, percent, label });
+}
+
 export function promptScriptBoard(prompts, lang) {
   if (!Array.isArray(prompts)) return Object.freeze([]);
   const results = prompts.filter(p => typeof p === 'string').map((p, index) => {

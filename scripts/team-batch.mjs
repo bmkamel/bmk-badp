@@ -43,8 +43,10 @@ export async function runBatch(query,{base,run,execute=check,admitted=admissions
    SELECT role_id,?,json_extract(?, '$."' || role_id || '"'),'test','running',?
    FROM agent_roles r WHERE qualified=1 AND role_id IN (SELECT value FROM json_each(?))
    AND EXISTS(SELECT 1 FROM engineering_control WHERE id=1 AND paused=0)
-   AND NOT EXISTS(SELECT 1 FROM agent_activity a WHERE a.role_id=r.role_id AND
-    ((a.state='running' AND started_at>unixepoch()-2700) OR (a.route=? AND a.state='done')))
+   AND NOT EXISTS(SELECT 1 FROM agent_activity a WHERE a.role_id=r.role_id
+    AND a.state='running' AND a.started_at>unixepoch()-2700)
+   AND NOT EXISTS(SELECT 1 FROM agent_activity a WHERE a.role_id=r.role_id
+    AND a.route=? AND a.state='done')
    RETURNING id,role_id`,run,JSON.stringify(suites),route,JSON.stringify(ids),route);
   const outcomes=await Promise.all(claimed.map(async ({id,role_id})=>{
    try{

@@ -4,8 +4,10 @@
 // -> scaffold -> autonomous build -> gates -> dashboard. Free-first, isolated
 // per project, no public repo and no spending without explicit owner approval.
 const freeze=o=>Object.freeze(o);
-// Three candidate ideas ranked by value x feasibility for owner choice.
-// Scores are declared estimates with reasons, not measured market data.
+// Seed examples only (agent-authored, NOT team research and NOT an owner
+// choice list): owner order 2026-12-25 assigns the embedded BADP team itself
+// to research and propose NEW project ideas (ideaResearchIntake below). The
+// seeds stay as format examples until the team's ranked report lands.
 export const candidateIdeas=freeze([
  freeze({rank:1,id:'invoice-chaser-ar',name:'Invoice Chaser AR/EN',
   idea:'Bilingual overdue-invoice follow-up for small Gulf/Egypt firms: import invoices, polite Arabic/English reminder sequences, payment-status board, audit trail. No payment processing in v1.',
@@ -25,6 +27,47 @@ export const candidateIdeas=freeze([
 ]);
 export const factoryStages=freeze(['idea_intake','research','blueprint','owner_choice',
  'repo_creation','scaffold','autonomous_build','gates','dashboard','acceptance']);
+// Owner assignment 2026-12-25: the embedded BADP team itself researches and
+// proposes NEW project ideas — the agent does not choose. Pickup is the
+// normal autonomous cycle only (scheduled/bot-dispatched research lanes
+// claiming the feature13 catalog tasks); a manual workflow dispatch never
+// counts as autonomy and must not be used to start this work.
+export const ideaResearchIntake=freeze({
+ id:'owner-idea-research-2026-12-25',assignedTo:'embedded-badp-team',
+ pickup:'normal_autonomous_cycle_only_no_manual_dispatch',
+ scopes:freeze(['gulf','arab','global']),
+ fields:'any field; out-of-box tools and games explicitly allowed',
+ ranking:'fast build and fast sell first: demand evidence strength, gap, MVP days, first-customer reachability, free-first feasibility',
+ sourceRule:'every demand claim needs a real public source (https URL, publisher, accessed date, exact claim); invented market numbers, prices-as-facts or sources are rejected — price is a labelled hypothesis only',
+ requiredPerIdea:freeze(['rank','name','field','market','demand','gap','mvp','price','customers','risks','freeFirst','licence','buildDays','score','sources']),
+ minIdeasPerScope:3,minSourcesPerIdea:2,maxBuildDays:30,
+ deliverable:'one ranked report per scope published by the team through the normal lane gates (locked test, independent review, CI green on exact head), then owner choice',
+ guardrails:freeze(['pause gate preserved','least privilege','protected paths unchanged','free-only routes, zero spend','no public repo or spending without owner approval'])});
+// Deterministic report validator: structure and sourcing only — it cannot
+// prove a claim true, so independent review still checks sources resolve and
+// say what the idea claims they say.
+export function validateIdeaResearchReport(ideas){
+ const bad=reason=>freeze({ok:false,reason});
+ if(!Array.isArray(ideas)||ideas.length<ideaResearchIntake.minIdeasPerScope||ideas.length>10)return bad('idea_count');
+ const text=v=>typeof v==='string'&&v.trim().length>=3;
+ for(const [i,idea] of ideas.entries()){
+  if(!idea||typeof idea!=='object')return bad('idea_shape');
+  if(idea.rank!==i+1)return bad('rank_sequence');
+  if(i&&!(idea.score<=ideas[i-1].score))return bad('score_not_descending');
+  for(const f of ['name','field','demand','gap','mvp','price','customers','freeFirst','licence'])
+   if(!text(idea[f]))return bad('missing_'+f);
+  if(!ideaResearchIntake.scopes.includes(idea.market))return bad('market_scope');
+  if(!/hypothesis/iu.test(idea.price))return bad('price_must_be_hypothesis');
+  if(!Array.isArray(idea.risks)||!idea.risks.length||!idea.risks.every(text))return bad('risks');
+  if(!Number.isFinite(idea.buildDays)||idea.buildDays<1||idea.buildDays>ideaResearchIntake.maxBuildDays)return bad('build_days');
+  if(!Number.isFinite(idea.score))return bad('score');
+  if(!Array.isArray(idea.sources)||idea.sources.length<ideaResearchIntake.minSourcesPerIdea)return bad('sources_count');
+  for(const s of idea.sources){
+   if(!s||!/^https:\/\/[^\s]+$/u.test(s.url??'')||!text(s.publisher)||!text(s.claim)||!/^\d{4}-\d{2}-\d{2}$/u.test(s.accessed??''))return bad('source_shape');
+  }
+ }
+ return freeze({ok:true,count:ideas.length,markets:freeze([...new Set(ideas.map(x=>x.market))])});
+}
 // Intake validation: a new project, private by default, zero spend.
 export function validateIdeaIntake(input){
  if(!input||typeof input!=='object')return freeze({ok:false,reason:'invalid_input'});
@@ -47,13 +90,15 @@ export function repoCreationGate({ownerApproved=false,appAdministration=false,ap
 }
 export function newProjectDashboard(choice=null){
  return freeze({primary:'create_new_project',stages:factoryStages,
-  candidates:candidateIdeas,choice:choice??'awaiting_owner_choice',
+  seedExamples:candidateIdeas,seedExamplesOnly:true,
+  researchIntake:ideaResearchIntake,
+  choice:choice??'awaiting_team_idea_research_then_owner_choice',
   repoCreation:repoCreationGate(),freeFirst:true,publicRepo:false,spendingUsd:0});
 }
 export function newProjectSection(lang='en'){
  const ar=lang==='ar',t=(en,a)=>ar?a:en;
  const items=candidateIdeas.map(c=>`<li><strong>${c.rank}. ${c.name}</strong> — ${t('value','القيمة')} ${c.value}/10 · ${t('feasibility','الجدوى')} ${c.feasibility}/10</li>`).join('');
  return `<section dir="${ar?'rtl':'ltr'}"><h2>${t('New project factory','مصنع المشروع الجديد')}</h2>`+
-  `<p>${t('Idea → research → blueprint → private repo (gated) → scaffold → autonomous build. Awaiting owner choice:',
-          'فكرة ← بحث ← مخطط ← مستودع خاص (ببوابة) ← هيكل ← بناء ذاتي. بانتظار اختيار المالك:')}</p><ol>${items}</ol></section>`;
+  `<p>${t('The embedded BADP team is assigned to research and propose new project ideas (any field, tools/games allowed; Gulf/Arab/global; sourced demand, ranked fast-build/fast-sell). Seed examples only, not the team report:',
+          'الفريق المدمج مكلَّف بالبحث واقتراح أفكار مشاريع جديدة (أي مجال، الأدوات والألعاب مسموحة؛ خليجي/عربي/عالمي؛ طلب موثّق بالمصادر وترتيب بالأسرع بناءً وبيعاً). أمثلة أولية فقط وليست تقرير الفريق:')}</p><ol>${items}</ol></section>`;
 }

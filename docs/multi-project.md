@@ -1,6 +1,29 @@
 # New project first (owner correction 2026-12-25)
 
-Primary target: BADP creates/develops a NEW project (src/new-project.mjs + existing src/project-factory/*): idea intake, public-source research, blueprint, gated private repo creation, scaffold, autonomous build under locked tests/independent review/quorum/CI gates, evidence dashboard. Free-first, isolated, no public repo or spending without owner approval. Candidates ranked for owner choice: 1) Invoice Chaser AR/EN (value 8, feasibility 9), 2) Tender Watch Gulf (8/7), 3) Owner Manual Assistant (6/8). Repo creation blocked dry-run until owner grants BMK BADP Engineering Administration:write + Contents:write and adds the new repo to the installation.
+## Team idea research assignment (owner order 2026-12-25)
+The embedded BADP team itself is assigned to research and propose NEW
+project ideas — the agent does not choose. Intake contract:
+`ideaResearchIntake` + `validateIdeaResearchReport` in `src/new-project.mjs`.
+Pickup is the normal autonomous cycle only: 24 feature13 catalog tasks
+(`feature13-idea-research-<lane>-<scope>-<n>`, two scope x field slices per
+lane across all 12 lanes) head their lanes, so scheduled/bot-dispatched research
+lanes claim them (team schedule 17/47 + bot dispatch, 30-minute lane-slot
+rotation, every lane within ~2h). No manual workflow dispatch; manual
+dispatch never counts as autonomy. When a lane claims an idea-research task,
+`scripts/free-agent-shadow.mjs` fetches real public demand sources free
+(Hacker News Show HN, GitHub Arabic/SaaS-tools/games search) for the
+researcher role, and sourced findings reach the implementer.
+Requirements per ranked idea (any field, out-of-box tools/games allowed;
+Gulf/Arab/global): real market-demand evidence with >=2 https sources
+(publisher, accessed date, exact claim — invented numbers/sources rejected),
+gap, MVP scope, price hypothesis (labelled hypothesis only), first
+customers, risks, free-first build feasibility, licence constraints,
+buildDays <= 30, ranked fast-build/fast-sell. Deliverable: ranked
+reports per scope/field slice through the normal gates (locked test, independent review,
+CI green on exact head), then owner choice. Pause gate, least privilege,
+protected paths and free-only routes unchanged.
+
+Primary target: BADP creates/develops a NEW project (src/new-project.mjs + existing src/project-factory/*): idea intake, public-source research, blueprint, gated private repo creation, scaffold, autonomous build under locked tests/independent review/quorum/CI gates, evidence dashboard. Free-first, isolated, no public repo or spending without owner approval. Seed examples only (agent-authored, not a choice list): Invoice Chaser AR/EN, Tender Watch Gulf, Owner Manual Assistant. Repo creation blocked dry-run until owner grants BMK BADP Engineering Administration:write + Contents:write and adds the new repo to the installation.
 
 ---
 

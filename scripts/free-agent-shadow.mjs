@@ -59,9 +59,18 @@ const researchSources=Object.freeze([
  ['wcag-focus-visible','https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html'],
  ['mdn-reduced-motion','https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion'],
 ]);
-async function fetchSources(){
+// Owner idea-research assignment (feature13): real public demand signals,
+// fetched free with no key, only when a lane claims an idea-research task —
+// other lanes keep sources=[] and spend no extra researcher call.
+const marketSources=Object.freeze([
+ ['hn-show-demand','https://hn.algolia.com/api/v1/search?tags=show_hn&hitsPerPage=8'],
+ ['github-arabic-demand','https://api.github.com/search/repositories?q=arabic+stars:%3E100&sort=updated&per_page=5'],
+ ['github-saas-tools-demand','https://api.github.com/search/repositories?q=topic:saas+stars:%3E1000&sort=updated&per_page=5'],
+ ['github-games-demand','https://api.github.com/search/repositories?q=topic:game+stars:%3E1000&sort=updated&per_page=5'],
+]);
+async function fetchSources(list=researchSources){
  const out=[];
- for(const [id,url] of researchSources){
+ for(const [id,url] of list){
   try{
    const r=await fetch(url,{redirect:'follow',signal:AbortSignal.timeout(9000)});
    if(!r.ok)continue;
@@ -170,7 +179,7 @@ if(mode==='propose'){
   }
   else{
    if(claim)activity.setTask(claim.gap);
-   const sources=automated?[]:await fetchSources();
+   const sources=automated?(claim?.gap?.startsWith('production-feature13-idea-research')?await fetchSources(marketSources):[]):await fetchSources();
    const guardedInfer=claim?async request=>{
     const control=await statement('SELECT paused FROM engineering_control WHERE id=1');
     if(control.results[0]?.paused!==0)throw Error('emergency_stop');

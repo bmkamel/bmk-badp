@@ -352,3 +352,14 @@ export function workspaceDeployedShareBoard(cards, lang) {
     : (total === 0 ? 'not deployed' : `${deployed} of ${total} deployed`);
   return Object.freeze({ total, deployed, percent, label });
 }
+
+export function workspaceVerifiedShareBoard(cards, lang) {
+  const total = cards?.length ?? 0;
+  let verified = 0;
+  for (const c of cards ?? []) {
+    if (c?.deployment?.state === 'verified') verified++;
+  }
+  const percent = total === 0 ? null : Math.round((verified / total) * 100);
+  const label = lang === 'ar' ? `${verified} من ${total}` : `${verified} of ${total}`;
+  return Object.freeze({ total, verified, percent, label });
+}

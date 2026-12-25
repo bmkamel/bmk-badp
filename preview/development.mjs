@@ -300,3 +300,14 @@ export function stageStartedBoard(stage, lang) {
   const label = developmentStageLabel(stage, lang);
   return Object.freeze({ stage, started, label });
 }
+
+/**
+ * Returns an HTML section containing the development timeline with a bilingual heading.
+ * @param {string} stage - Current stage.
+ * @param {string} lang - Language code.
+ * @returns {string} HTML string.
+ */
+export function timelinePanel(stage, lang) {
+  const heading = developmentStageLabel(stage, lang);
+  return `<section><h2>${heading}</h2>${developmentTimeline(stage, lang)}</section>`;
+}

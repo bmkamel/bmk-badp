@@ -59,10 +59,11 @@ export function createActivityRecorder({db, runId = null, onError = () => {}} = 
    };
   },
   // Mirror the admitted roster so the office can tell qualified from in-training.
+  // Only changed rows are written (D1 write economy, 2026-12-25).
   async syncQualified(qualified) {
    const ids = roleActivation.map(r => r.id);
    const values = ids.map(() => '(?,?,unixepoch())').join(',');
-   await exec('INSERT INTO agent_roles(role_id,qualified,updated_at) VALUES ' + values + ' ON CONFLICT(role_id) DO UPDATE SET qualified=excluded.qualified,updated_at=excluded.updated_at',
+   await exec('INSERT INTO agent_roles(role_id,qualified,updated_at) VALUES ' + values + ' ON CONFLICT(role_id) DO UPDATE SET qualified=excluded.qualified,updated_at=excluded.updated_at WHERE agent_roles.qualified<>excluded.qualified',
     ...ids.flatMap(id => [id, qualified.includes(id) ? 1 : 0]));
   },
   // Passed but not yet admitted needs the owner; a failure is shown as stuck.

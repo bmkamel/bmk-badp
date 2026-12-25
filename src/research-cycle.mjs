@@ -163,12 +163,18 @@ export function boundedFindings({sources,goals,proposals}){
  if(JSON.stringify(findings).length<=FINDINGS_LIMIT)return findings;
  return {sources:findings.sources,goals:{qualificationWork:findings.goals.qualificationWork},proposals:findings.proposals,truncated:true};
 }
+// D1 write economy (2026-12-25): the director re-persists the same proposals
+// every 10 minutes on an unchanged base; the conflict WHERE below makes an
+// unchanged proposal a no-op instead of a row+index write. last_seen only
+// orders the office list, so not refreshing it for identical evidence is safe.
 export async function persist(query,{proposals,sources,goals,base,run}){
  await query(`INSERT INTO research_cycles(run_id,base_sha,outcome,findings) VALUES (?,?,'research-only',?)
  ON CONFLICT(run_id) DO NOTHING`,run,base,JSON.stringify(boundedFindings({sources,goals,proposals})));
  for(const p of proposals)await query(`INSERT INTO research_proposals(gap,base_sha,run_id,decision,evidence) VALUES (?,?,?,?,?)
  ON CONFLICT(gap) DO UPDATE SET last_seen=unixepoch(),base_sha=excluded.base_sha,run_id=excluded.run_id,
- decision=excluded.decision,evidence=excluded.evidence`,p.gap,base,run,p.decision,JSON.stringify(slim(p)).slice(0,FINDINGS_LIMIT));
+ decision=excluded.decision,evidence=excluded.evidence
+ WHERE excluded.base_sha<>research_proposals.base_sha OR excluded.decision<>research_proposals.decision
+ OR excluded.evidence<>research_proposals.evidence`,p.gap,base,run,p.decision,JSON.stringify(slim(p)).slice(0,FINDINGS_LIMIT));
 }
 
 // A passing fixture resolves only these acceptance criteria on this revision.

@@ -12,7 +12,7 @@ import {controls} from '../src/research-controls.mjs';
 const read=p=>readFileSync(p,'utf8'),base='e'.repeat(40);
 test('revision-scoped file access returns numbered excerpts locally and bounded redacted code context to role chat',()=>{
  const index=indexProject(base,path=>read(path)+'\nsecret: example-value');
- assert.equal(index.files.length,15);
+ assert.equal(index.files.length,16);
  const view=(message,sha=base)=>projectContext(sha,message,'browser-qa','ar',index);
  assert.match(view('ملفات المشروع').reply,/preview\/office-state/);
  assert.match(view('اقرأ preview/office-state.mjs 1').reply,/1 import/);

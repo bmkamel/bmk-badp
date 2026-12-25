@@ -22,6 +22,7 @@ export const MIGRATIONS=[
  {file:'db/0026_d1_read_indexes.sql'},
  {file:'db/0027_reliability.sql'},
  {file:'db/0028_d1_final_economy.sql'},
+ {file:'db/0029_agent_activity_read_indexes.sql'},
 ];
 const bodyText=body=>typeof body==='string'?body:JSON.stringify(body??{});
 export const sanitizeD1Body=body=>bodyText(body)

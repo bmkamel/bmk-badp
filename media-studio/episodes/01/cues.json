@@ -1,0 +1,2986 @@
+{
+  "schema": "recorded-dialogue/1",
+  "id": "bmk-nexus-01",
+  "version": "1.0.0",
+  "review": "draft",
+  "publicationAllowed": false,
+  "asOf": "2026-12-25",
+  "registryVersion": "2026.12.25.1",
+  "authorship": "original",
+  "wpm": 105,
+  "words": {
+    "expert": 2521,
+    "cohost": 850
+  },
+  "targetMs": 2020138,
+  "readings": {
+    "BMK Nexus": "بي إم كيه نِكسَس",
+    "Career Simulation": "كارير سيميوليشن",
+    "IFRS": "آي إف آر إس",
+    "IAS": "آي إيه إس",
+    "IPSAS": "إِبْسَس",
+    "IPSASB": "إِبْسَس بي",
+    "IASB": "آي إيه إس بي",
+    "خدمية": "خِدْمِيّة",
+    "المقرض": "المُقْرِض",
+    "المساءلة": "المُسَاءَلَة",
+    "الاستحقاق": "الاِسْتِحْقَاق",
+    "إهلاك": "إِهْلَاك"
+  },
+  "refs": {
+    "BRAND": {
+      "scope": "owner brief",
+      "locator": "PR 713 opening update"
+    },
+    "CASE": {
+      "scope": "original illustration",
+      "locator": "fictional assumptions only"
+    },
+    "F0": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/",
+      "locator": "IASB Framework 2018, Status and purpose",
+      "scope": "metadata"
+    },
+    "F1": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/",
+      "locator": "IASB Framework 2018 §§1.2–1.5, primary users and decisions",
+      "scope": "paragraph"
+    },
+    "F2": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/",
+      "locator": "IASB Framework 2018 §§2.24–2.25, comparability",
+      "scope": "paragraph"
+    },
+    "F4": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/",
+      "locator": "IASB Framework 2018 §§4.3–4.4, asset and right",
+      "scope": "paragraph"
+    },
+    "F5": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/",
+      "locator": "IASB Framework 2018 chapter 5, recognition",
+      "scope": "chapter"
+    },
+    "POLICY": {
+      "url": "https://www.ifrs.org/content/dam/ifrs/news/2019/november/guide-to-selecting-and-applying-accounting-policies-ias-8.pdf?la=en#page=7",
+      "locator": "IAS 8 §§10–11, official implementation guide p.7",
+      "scope": "metadata"
+    },
+    "P0": {
+      "url": "https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023",
+      "locator": "IPSASB Framework 2023, scope and purpose",
+      "scope": "metadata"
+    },
+    "P2": {
+      "url": "https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023",
+      "locator": "IPSASB Framework ch.2, objectives and users",
+      "scope": "chapter-review"
+    },
+    "P5": {
+      "url": "https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023",
+      "locator": "IPSASB Framework ch.5, elements and service potential, 2023 update",
+      "scope": "chapter-review"
+    },
+    "PPE": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/",
+      "locator": "IAS 16 §§43, 50, 55, components and depreciation",
+      "scope": "paragraph"
+    },
+    "PUBPPE": {
+      "url": "https://www.ipsasb.org/publications/ipsas-45-property-plant-and-equipment",
+      "locator": "IPSAS 45, check detailed requirements before release",
+      "scope": "chapter-review"
+    },
+    "IAS1": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/",
+      "locator": "IAS 1 title and history",
+      "scope": "metadata"
+    },
+    "IFRS18": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/",
+      "locator": "IFRS 18 effective date and replacement",
+      "scope": "metadata"
+    },
+    "IAS2": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/",
+      "locator": "IAS 2 title",
+      "scope": "metadata"
+    },
+    "IFRS1": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ifrs-1-first-time-adoption-of-ifrs/",
+      "locator": "IFRS 1 title",
+      "scope": "metadata"
+    },
+    "IFRS2": {
+      "url": "https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/",
+      "locator": "IFRS 2 title",
+      "scope": "metadata"
+    },
+    "INDEX": {
+      "url": "https://www.ipsasb.org/publications/2025-handbook-international-public-sector-accounting-pronouncements",
+      "locator": "2025 handbook index, IPSAS 1 and IPSAS 2 titles only",
+      "scope": "index-review"
+    }
+  },
+  "boards": [
+    {
+      "id": "01",
+      "title": "BMK Nexus • Career Simulation",
+      "sources": [
+        "BRAND"
+      ],
+      "action": "لقطة ثنائية جلوسًا، الاسمان واضحان على الشاشة خلفهما",
+      "entry": null
+    },
+    {
+      "id": "02",
+      "title": "عيادتان متنقلتان • ١٢٠ ألف لكل واحدة • ما القرار؟",
+      "sources": [
+        "CASE"
+      ],
+      "action": "لقطة قريبة للمحاورة، ثم يلتفت الاثنان إلى صورتين تخطيطيتين",
+      "entry": null
+    },
+    {
+      "id": "03",
+      "title": "الجهة ← أساس التقرير ← الفترة ← المصدر",
+      "sources": [
+        "F0",
+        "P0"
+      ],
+      "action": "لقطة واسعة متصلة، يقوم الخبير أولًا وتتبع المحاورة بعده بخطوتين إلى جانبي الشاشة",
+      "entry": null
+    },
+    {
+      "id": "04",
+      "title": "الإطار يفسّر المفاهيم • المعيار يعالج موضوعًا محددًا",
+      "sources": [
+        "F0",
+        "POLICY",
+        "P0"
+      ],
+      "action": "الخبير يشير إلى عمود المفاهيم والمحاورة إلى عمود المعايير",
+      "entry": null
+    },
+    {
+      "id": "05",
+      "title": "الشركة • مستثمر، مُقرِض، دائن آخر • قرار توفير موارد",
+      "sources": [
+        "F1"
+      ],
+      "action": "لقطة فوق كتف المحاورة إلى ثلاث بطاقات، تضيء بطاقة المقرض",
+      "entry": null
+    },
+    {
+      "id": "06",
+      "title": "المركز العام • متلقّو الخدمات ومقدّمو الموارد وممثلوهم",
+      "sources": [
+        "P0",
+        "P2"
+      ],
+      "action": "لقطة ثنائية وقوفًا، المحاورة تفتح بطاقة القرية والخبير يتابعها",
+      "entry": null
+    },
+    {
+      "id": "07",
+      "title": "سؤالان مشتركان • ما الذي نملكه أو نسيطر عليه؟ وما الذي علينا؟",
+      "sources": [
+        "F1",
+        "P2"
+      ],
+      "action": "قطع متبادل بين المتحدثين، إظهار صف واحد مشترك أسفل العمودين",
+      "entry": null
+    },
+    {
+      "id": "08",
+      "title": "الأصل • حقّ حالي، سيطرة، حدث سابق • قدرة على تقديم خدمة",
+      "sources": [
+        "F4",
+        "P5"
+      ],
+      "action": "الخبير يحدد مفتاح العيادة ثم جدول الرحلات، الكاميرا تقترب من الشاشة",
+      "entry": null
+    },
+    {
+      "id": "09",
+      "title": "اختبار المستندات • عرض سعر، عقد، استلام، جاهزية",
+      "sources": [
+        "F4",
+        "F5",
+        "PPE",
+        "PUBPPE"
+      ],
+      "action": "المحاورة ترتب أربع بطاقات، ترك خمس ثوانٍ للمشاهد قبل الإجابة",
+      "entry": null
+    },
+    {
+      "id": "10",
+      "title": "١ يناير ٢٠٢٦ • التكلفة ١٢٠٬٠٠٠ • نقدًا ٤٠٬٠٠٠ • آجل ٨٠٬٠٠٠",
+      "sources": [
+        "CASE",
+        "PPE",
+        "PUBPPE"
+      ],
+      "action": "تثبيت لقطة واسعة، تظهر المبالغ بالتتابع من اليمين",
+      "entry": null
+    },
+    {
+      "id": "11",
+      "title": "قيد الشراء لكل جهة • مدين معدات ١٢٠٬٠٠٠ • دائن بنك ٤٠٬٠٠٠ ومورد ٨٠٬٠٠٠",
+      "sources": [
+        "CASE",
+        "F4",
+        "P5"
+      ],
+      "action": "انتظار ست ثوانٍ، ثم كشف صفوف القيد والإشارة إلى المجموعين",
+      "entry": [
+        [
+          "معدات",
+          120000,
+          0
+        ],
+        [
+          "البنك",
+          0,
+          40000
+        ],
+        [
+          "المورد",
+          0,
+          80000
+        ]
+      ]
+    },
+    {
+      "id": "12",
+      "title": "بعد ٣٠ يومًا • مدين المورد ٨٠٬٠٠٠ • دائن البنك ٨٠٬٠٠٠",
+      "sources": [
+        "CASE",
+        "F1"
+      ],
+      "action": "المحاورة تضع علامة سداد على الفاتورة، قطع إلى الخبير",
+      "entry": [
+        [
+          "المورد",
+          80000,
+          0
+        ],
+        [
+          "البنك",
+          0,
+          80000
+        ]
+      ]
+    },
+    {
+      "id": "13",
+      "title": "إهلاك سنة كاملة • ١٢٠٬٠٠٠ ÷ ٥ = ٢٤٬٠٠٠ • صافي ٩٦٬٠٠٠",
+      "sources": [
+        "CASE",
+        "PPE",
+        "PUBPPE"
+      ],
+      "action": "الخبير يرسم خمس مساحات متساوية ثم يحدد الأولى",
+      "entry": [
+        [
+          "مصروف إهلاك",
+          24000,
+          0
+        ],
+        [
+          "مجمع الإهلاك",
+          0,
+          24000
+        ]
+      ]
+    },
+    {
+      "id": "14",
+      "title": "راجع بنفسك • نقد خارج ١٢٠ ألف • مصروف ٢٤ ألف • مورد مستحق صفر",
+      "sources": [
+        "CASE"
+      ],
+      "action": "لقطة ثنائية، المحاورة تمسك ورقة المراجعة ويظهر كل جواب بعد وقفة",
+      "entry": null
+    },
+    {
+      "id": "15",
+      "title": "الشركة • ١٬٢٠٠ فحص × ٨٠ = ٩٦٬٠٠٠ • تحصيل ٧٢٬٠٠٠",
+      "sources": [
+        "CASE",
+        "F1"
+      ],
+      "action": "انتقال إلى عمود الشركة، تحديد خانتي الإيراد والتحصيل بلونين",
+      "entry": null
+    },
+    {
+      "id": "16",
+      "title": "المركز • ٩٠٠ فحص • تكلفة مفترضة ٨٤٬٠٠٠ • متوسط ٩٣٫٣٣",
+      "sources": [
+        "CASE",
+        "P2"
+      ],
+      "action": "المحاورة تنتقل نصف خطوة إلى عمود المركز وتترك الأرقام مكشوفة",
+      "entry": null
+    },
+    {
+      "id": "17",
+      "title": "٧٠ مقابل ٩٣٫٣٣ • هل الفحصان متكافئان؟",
+      "sources": [
+        "CASE",
+        "P2",
+        "F2"
+      ],
+      "action": "لقطة على المحاورة، إظهار خريطة افتراضية بخطّي سير بلا أسماء حقيقية",
+      "entry": null
+    },
+    {
+      "id": "18",
+      "title": "١٢ قرية مستهدفة • ٩ تمت زيارتها • تغطية المواقع ٧٥٪",
+      "sources": [
+        "CASE",
+        "P2"
+      ],
+      "action": "تظهر شبكة من اثنتي عشرة نقطة، تضاء تسع نقاط ثم تثبت الصورة",
+      "entry": null
+    },
+    {
+      "id": "19",
+      "title": "مذكّرة من ثلاثة أسطر • حقيقة، قيد على التفسير، خطوة تالية",
+      "sources": [
+        "CASE",
+        "F2",
+        "P2"
+      ],
+      "action": "رجوع إلى لقطة مشتركة، تظهر ثلاثة أسطر فارغة ويُمنح المشاهد عشر ثوانٍ",
+      "entry": null
+    },
+    {
+      "id": "20",
+      "title": "IAS 1 العرض • IAS 2 المخزون • IFRS 1 التطبيق لأول مرة • IFRS 2 الدفع على أساس الأسهم",
+      "sources": [
+        "IAS1",
+        "IAS2",
+        "IFRS1",
+        "IFRS2",
+        "IFRS18"
+      ],
+      "action": "تتسع الكاميرا للوحة، الخبير يشير إلى الحروف قبل الأرقام",
+      "entry": null
+    },
+    {
+      "id": "21",
+      "title": "IPSAS 1 عرض القوائم • IPSAS 2 التدفقات النقدية • الحلقة التالية قراءة القوائم",
+      "sources": [
+        "INDEX",
+        "IAS1",
+        "IFRS18"
+      ],
+      "action": "لقطة متوسطة للمحاورة ثم عودة هادئة للاثنين أمام اسمي العلامتين",
+      "entry": null
+    }
+  ],
+  "turns": [
+    {
+      "id": "T001",
+      "atMs": 0,
+      "speechMs": 1800,
+      "targetMs": 37143,
+      "words": 65,
+      "text": "أهلاً وسهلاً بيكم في بي إم كيه نِكسَس. في السلسلة دي هناخد موقف من شغل المحاسب، ونبني مع بعض طريق من أول سؤال بيتسأل في المكتب، لحد المعلومة اللي محتاجين نوصلها في التقرير. ومعانا على الشاشة اسم كارير سيميوليشن، منصة للتدريب العملي على مهارات المحاسبة والمالية. وهنستخدم فكرة المحاكاة هنا بطريقة بسيطة. هنحط قدامك مستندات وأرقام افتراضية، ونسيب لك وقت تفكر، وبعدها نراجع القرار سوا.",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "camera",
+        "slideId": 1,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T001",
+        "boardId": "01",
+        "display": "BMK Nexus • Career Simulation",
+        "action": "لقطة ثنائية جلوسًا، الاسمان واضحان على الشاشة خلفهما",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T001",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "BRAND"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T002",
+      "atMs": 38943,
+      "speechMs": 39593,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "أنا عايزة أمثّل الشخص اللي لسه بيتعلم. لو أنا طالبة ومش حافظة أرقام المعايير، هقدر أتابع؟ ولو اتخرجت وعندي مقابلة شغل، إيه اللي ممكن آخده من الحلقة وأستخدمه وأنا بشرح طريقة تفكيري؟",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "camera",
+        "slideId": 1,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T002",
+        "boardId": "01",
+        "display": "BMK Nexus • Career Simulation",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T002",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "BRAND"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T003",
+      "atMs": 57879,
+      "speechMs": 58529,
+      "targetMs": 36000,
+      "words": 63,
+      "text": "لو بتدرس، هتربط بين معنى الأصل وبين القيد اللي بتكتبه. لو بتستعد لمقابلة، هتتدرب تسأل عن المعلومة الناقصة قبل ما تستعجل بالإجابة. ولو بتشتغل بالفعل، جرّب تراجع معانا مذكرة محاسب تاني وتحدد إيه اللي محتاج دليل. وفي الآخر هنرجع لنفس السؤال ونشوف إجابتك اتغيّرت إزاي. موضوعنا النهارده الإطار المفاهيمي للتقرير المالي، وإزاي تختلف احتياجات قارئ التقرير بين منشأة تجارية وجهة بتقدم خدمة عامة.",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "camera",
+        "slideId": 1,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T003",
+        "boardId": "01",
+        "display": "BMK Nexus • Career Simulation",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T003",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "BRAND"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T004",
+      "atMs": 94529,
+      "speechMs": 96329,
+      "targetMs": 21143,
+      "words": 37,
+      "text": "قدامي صورتين لعربيتين متجهزين كعيادتين متنقلتين. نفس الشكل ونفس الإمكانيات ونفس السعر. الأولى لشركة بتقدم فحوصات بمقابل، والتانية لمركز صحة عامة بيزور مناطق بعيدة مجانًا. لو شلت اسم كل جهة من الفاتورة، إيه اللي يفرق مع المحاسب؟",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "camera",
+        "slideId": 2,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T004",
+        "boardId": "02",
+        "display": "عيادتان متنقلتان • ١٢٠ ألف لكل واحدة • ما القرار؟",
+        "action": "لقطة قريبة للمحاورة، ثم يلتفت الاثنان إلى صورتين تخطيطيتين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T004",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T005",
+      "atMs": 117472,
+      "speechMs": 118122,
+      "targetMs": 34857,
+      "words": 61,
+      "text": "خلينا نعمل تجربة. كل عيادة تكلفتها مية وعشرين ألف وحدة نقدية. مسؤول التمويل في الشركة بيسأل، لو موّلنا عيادة تالتة، هل الشركة هتقدر تسدد الأقساط في مواعيدها؟ وفي المركز الصحي، ممثل عن الأهالي بيسأل، إحنا دفعنا تكلفة التجهيز، فليه فيه قرية لسه مستنية أول زيارة؟ السؤالين مشروعين. والفاتورة الواحدة، حتى لو كانت سليمة ومختومة، ما بتجاوبش على أي واحد فيهم لوحدها.",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "camera",
+        "slideId": 2,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T005",
+        "boardId": "02",
+        "display": "عيادتان متنقلتان • ١٢٠ ألف لكل واحدة • ما القرار؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T005",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T006",
+      "atMs": 152979,
+      "speechMs": 153629,
+      "targetMs": 28000,
+      "words": 49,
+      "text": "اكتب دلوقتي على ورقة عنوانين. تحت الأول، إيه اللي حصل؟ وتحت التاني، مين محتاج يعرف وليه؟ سيب مساحة تحت كل عنوان. في آخر الحلقة هتكون كتبت قيد، وعملت مقارنة، وجهزت جملة تقدر تقولها للمسؤول من غير ما توعده بحاجة الأرقام ما تثبتهاش. خلي الورقة معاك، وتعالوا نقرب من الشاشة.",
+      "cue": {
+        "sceneId": "desk",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "camera",
+        "slideId": 2,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T006",
+        "boardId": "02",
+        "display": "عيادتان متنقلتان • ١٢٠ ألف لكل واحدة • ما القرار؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T006",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T007",
+      "atMs": 181629,
+      "speechMs": 189629,
+      "targetMs": 30857,
+      "words": 54,
+      "text": "أول خانة عندنا اسم الجهة اللي بنعد عنها التقرير وحدودها. المركز الصحي ده بيطلع قوائم مستقلة؟ ولا هو برنامج داخل جهة أكبر؟ لو المخزن والمواصلات تابعين للجهة الأكبر، ممكن سجلات المركز لوحدها ما تظهرش كل الموارد المستخدمة. عشان كده قبل مقارنة أي رقمين، حدّد مين داخل الحساب ومين خارجه، وإيه الفترة اللي الرقم بيغطيها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 3,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T007",
+        "boardId": "03",
+        "display": "الجهة ← أساس التقرير ← الفترة ← المصدر",
+        "action": "لقطة واسعة متصلة، يقوم الخبير أولًا وتتبع المحاورة بعده بخطوتين إلى جانبي الشاشة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 8000,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T007",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T008",
+      "atMs": 220486,
+      "speechMs": 221136,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "كنت هابتدي من الاسم. أقول شركة يبقى آي إف آر إس، وجهة مملوكة للحكومة يبقى إبسَس. هل الملكية كفاية؟ خصوصًا لو عندي شركة بتقدم خدمات بمقابل وفي نفس الوقت مملوكة لجهة عامة؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 3,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T008",
+        "boardId": "03",
+        "display": "الجهة ← أساس التقرير ← الفترة ← المصدر",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T008",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T009",
+      "atMs": 239422,
+      "speechMs": 240072,
+      "targetMs": 37714,
+      "words": 66,
+      "text": "هنا نطلب الأساس المعتمد لإعداد القوائم، ونراجع متطلبات الجهة المنظمة والنظام المطبّق في البلد والفترة. الملكية لوحدها ما تحسمش الإجابة. في تدريبنا هنفترض إن الشركة بتطبق معايير آي إف آر إس للمحاسبة الصادرة عن مجلس معايير المحاسبة الدولية، وإن المركز وحدة تقرير مستقلة بتطبّق معايير المحاسبة الدولية للقطاع العام على أساس الاستحقاق. دي فروض الحالة، ما تنقلهاش لجهة حقيقية من غير ما تراجع سند التطبيق عندها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 3,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T009",
+        "boardId": "03",
+        "display": "الجهة ← أساس التقرير ← الفترة ← المصدر",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T009",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T010",
+      "atMs": 277786,
+      "speechMs": 279586,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "خليني أتأكد إني فاهمة كلمة إطار. لو أنا فتحت الإطار ولقيت تعريف الأصل، هل أقدر أخد التعريف ده وأعمل منه سياسة محاسبية لكل حاجة بنشتريها؟ ولا لسه مطلوب مني أدور على معيار؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 4,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T010",
+        "boardId": "04",
+        "display": "الإطار يفسّر المفاهيم • المعيار يعالج موضوعًا محددًا",
+        "action": "الخبير يشير إلى عمود المفاهيم والمحاورة إلى عمود المعايير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T010",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "POLICY",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T011",
+      "atMs": 297872,
+      "speechMs": 298522,
+      "targetMs": 28000,
+      "words": 49,
+      "text": "تخيلي إن قدامنا تلات أوراق. الأولى فيها مفاهيم زي المورد والسيطرة والالتزام، والهدف من التقرير. التانية فيها متطلبات موضوع بعينه، زي الممتلكات والآلات والمعدات. والتالتة فيها وقائع الحالة، من عقد الشراء لحد تاريخ جاهزية العيادة. عشان توصلي لمعالجة سليمة، محتاجة تربطي الوقائع بنطاق المعيار ومتطلباته، وتفهمي المفاهيم اللي وراها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 4,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T011",
+        "boardId": "04",
+        "display": "الإطار يفسّر المفاهيم • المعيار يعالج موضوعًا محددًا",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T011",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "POLICY",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T012",
+      "atMs": 326522,
+      "speechMs": 327172,
+      "targetMs": 40571,
+      "words": 71,
+      "text": "الإطار بيساعد المجلس وهو بيطوّر المعايير، وبيساعد القارئ يفهمها. وفي منظومة آي إف آر إس، لما مفيش معيار بينطبق بشكل مباشر على المعاملة، فيه خطوات لاختيار السياسة المحاسبية. ساعتها المفاهيم لها دور، بعد النظر في المتطلبات اللي بتعالج مسائل مشابهة ومرتبطة. إنما لو فيه متطلب محدد منطبق، ما ينفعش ألغيه لأن قراءتي الشخصية لتعريف عام عجبتني أكتر. في ورقة العمل اكتب اسم المعيار، وسبب انطباقه، والافتراض اللي لسه محتاج تتأكد منه.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 4,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T012",
+        "boardId": "04",
+        "display": "الإطار يفسّر المفاهيم • المعيار يعالج موضوعًا محددًا",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T012",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F0",
+            "POLICY",
+            "P0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T013",
+      "atMs": 367743,
+      "speechMs": 369543,
+      "targetMs": 34286,
+      "words": 60,
+      "text": "نفتح أول ملف. مستثمر بيدرس يشتري حصة في الشركة. بنك بيدرس يمنحها تمويل. ومورّد بيفكر يديها مهلة أطول للسداد. دول أمثلة لمستخدمين أساسيين للتقارير المالية ذات الغرض العام في إطار آي إف آر إس. من ضمنهم ناس بتتعامل مع المنشأة بالفعل وناس بتفكر تتعامل معاها. وغالبًا مش كل واحد فيهم يقدر يطلب من الإدارة تقرير مخصوص بالمعلومات اللي هو عايزها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 5,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T013",
+        "boardId": "05",
+        "display": "الشركة • مستثمر، مُقرِض، دائن آخر • قرار توفير موارد",
+        "action": "لقطة فوق كتف المحاورة إلى ثلاث بطاقات، تضيء بطاقة المقرض",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T013",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T014",
+      "atMs": 403829,
+      "speechMs": 404479,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "طب لو الشركة بتكسب، مش ده خبر كفاية للتلاتة؟ أنا لو مورّدة يهمني إن العميل شغله ناجح. إيه اللي ممكن يخلّيني أتردّد في منحه مهلة رغم إن قائمة الدخل بتقول إنه كسبان؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 5,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T014",
+        "boardId": "05",
+        "display": "الشركة • مستثمر، مُقرِض، دائن آخر • قرار توفير موارد",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T014",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T015",
+      "atMs": 422765,
+      "speechMs": 423415,
+      "targetMs": 37143,
+      "words": 65,
+      "text": "ممكن تكون الشركة قدّمت فحوصات لعملاء بيدفعوا بعد ثلاثة شهور، وفي نفس الوقت أجور الطاقم مستحقة آخر الأسبوع. عندها نشاط وربح، لكن توقيت التحصيل مختلف عن توقيت السداد. المورّد هيهتم بالنقد المتاح وبالمبالغ اللي منتظرين تحصيلها واحتمال تأخرها والالتزامات القريبة. والمستثمر كمان هيسأل عن كفاءة الإدارة في استخدام الموارد اللي تحت إيدها. يبقى فيه اهتمام بالتدفقات النقدية المستقبلية وبطريقة رعاية الإدارة للموارد، والاتنين مرتبطين ببعض.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 5,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T015",
+        "boardId": "05",
+        "display": "الشركة • مستثمر، مُقرِض، دائن آخر • قرار توفير موارد",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T015",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T016",
+      "atMs": 460558,
+      "speechMs": 462358,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "نروح للقرية اللي لسه مستنية الزيارة. افترض معايا إني واحدة من الأهالي. أنا ما اشتريتش سهم، وما أقرضتش المركز، ومش بدفع تمن الكشف. هل معنى كده إن التقرير المالي مالوش علاقة بيا؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 6,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T016",
+        "boardId": "06",
+        "display": "المركز العام • متلقّو الخدمات ومقدّمو الموارد وممثلوهم",
+        "action": "لقطة ثنائية وقوفًا، المحاورة تفتح بطاقة القرية والخبير يتابعها",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T016",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "P0",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T017",
+      "atMs": 480644,
+      "speechMs": 481294,
+      "targetMs": 30857,
+      "words": 54,
+      "text": "بالعكس، إنتِ من الناس اللي الخدمة معمولة علشانهم. في إطار القطاع العام بنفكر في متلقّي الخدمات ومقدمي الموارد وممثلي الفئتين. واحد ممكن يكون بيساهم في تمويل الخدمات عن طريق الضرائب، وفي نفس الوقت بيستفيد منها. وممكن عضو في مجلس منتخب يراجع التقرير نيابة عن مجموعة كبيرة ما تقدرش تطلب من الإدارة كل التفاصيل بنفسها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 6,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T017",
+        "boardId": "06",
+        "display": "المركز العام • متلقّو الخدمات ومقدّمو الموارد وممثلوهم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T017",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "P0",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T018",
+      "atMs": 512151,
+      "speechMs": 512801,
+      "targetMs": 41714,
+      "words": 73,
+      "text": "هنا عندنا هدفين مرتبطين. المساءلة، بمعنى إن الجهة تشرح إزاي استخدمت الموارد اللي اتعهدت بإدارتها، واتخاذ القرارات، زي هل نحتاج نعدّل مسار الزيارات أو نوفر تمويل للصيانة السنة الجاية؟ الأرقام المالية جزء أساسي من الصورة. ولتقييم تقديم الخدمة ممكن نحتاج كمان بيانات عن حجمها وتكلفتها وجودتها، والمناطق اللي وصلنا لها. ونوضّح مصدر كل بيان وحدوده. ما ينفعش أقدّم عدد زيارات من جدول تشغيل على إنه بند راجعه المدقق ضمن القوائم من غير دليل.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 6,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T018",
+        "boardId": "06",
+        "display": "المركز العام • متلقّو الخدمات ومقدّمو الموارد وممثلوهم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T018",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "P0",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T019",
+      "atMs": 554515,
+      "speechMs": 556315,
+      "targetMs": 19429,
+      "words": 34,
+      "text": "طيب أنا خايفة نكون عملنا تقسيمة مريحة بس زيادة عن اللزوم. كأن الشركة كل همّها الفلوس، والمركز العام كل همّه عدد الناس. ما المركز برضه عنده وقود وأجور وفواتير، والشركة مسؤولة عن جودة الفحص.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 7,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T019",
+        "boardId": "07",
+        "display": "سؤالان مشتركان • ما الذي نملكه أو نسيطر عليه؟ وما الذي علينا؟",
+        "action": "قطع متبادل بين المتحدثين، إظهار صف واحد مشترك أسفل العمودين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T019",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T020",
+      "atMs": 575744,
+      "speechMs": 576394,
+      "targetMs": 29714,
+      "words": 52,
+      "text": "بالضبط. لو المركز ما عندوش سيولة كفاية يدفع للمورّد، الزيارات ممكن تقف حتى مع وجود عيادة ممتازة. ولو الشركة أهملت جودة الفحص، ممكن تفقد عملاء وتواجه التزامات. الفرق اللي بنتكلم عنه هو نقطة البداية في احتياجات المستخدمين والقرارات اللي بيدعموها. فيه مساحة مشتركة كبيرة، وفيه أسئلة بتاخد وزن مختلف حسب طبيعة الجهة.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 7,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T020",
+        "boardId": "07",
+        "display": "سؤالان مشتركان • ما الذي نملكه أو نسيطر عليه؟ وما الذي علينا؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T020",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T021",
+      "atMs": 606108,
+      "speechMs": 606758,
+      "targetMs": 34286,
+      "words": 60,
+      "text": "جرّب تبدّل السؤالين. اسأل مدير المركز عن مواعيد دفع الديون، واسأل مدير الشركة عن عدد الأيام اللي العيادة كانت فيها خارج الخدمة. هتلاقي كل سؤال مفيد لو اتحط في سياقه. الخطر يبدأ لما أختار مؤشر واحد وأخلّيه يختصر كل حاجة. فائض المركز لوحده ما يقوليش هل وصل للناس. وعدد الفحوصات في الشركة لوحده ما يقوليش هل الإيراد اتحصّل ولا لسه.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 7,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T021",
+        "boardId": "07",
+        "display": "سؤالان مشتركان • ما الذي نملكه أو نسيطر عليه؟ وما الذي علينا؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T021",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F1",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T022",
+      "atMs": 641044,
+      "speechMs": 642844,
+      "targetMs": 29143,
+      "words": 51,
+      "text": "دلوقتي بصوا على المفتاح اللي في الصورة. لو اديت المفتاح للسائق عشان يبدأ الجولة الصبح، هل العيادة بقت أصل عند السائق؟ طبعًا تسليم المفتاح في حد ذاته ما يثبتش كده. محتاجين نفهم مين له الحق يوجّه الاستخدام، ومين يقدر يستفيد من المورد ويمنع غيره من استخدامه بالشكل اللي يتعارض مع حقوقه.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 8,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T022",
+        "boardId": "08",
+        "display": "الأصل • حقّ حالي، سيطرة، حدث سابق • قدرة على تقديم خدمة",
+        "action": "الخبير يحدد مفتاح العيادة ثم جدول الرحلات، الكاميرا تقترب من الشاشة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T022",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T023",
+      "atMs": 671987,
+      "speechMs": 672637,
+      "targetMs": 20000,
+      "words": 35,
+      "text": "يعني وجود الشيء قدامي مش هو كل القصة. طيب في الشركة أنا شايفة العائد من الفحوصات. عند المركز مفيش إيراد من المريض. إزاي أشرح لزميل جديد إن العيادة ليها قيمة رغم إننا مش بنبيع الخدمة؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 8,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T023",
+        "boardId": "08",
+        "display": "الأصل • حقّ حالي، سيطرة، حدث سابق • قدرة على تقديم خدمة",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T023",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T024",
+      "atMs": 692637,
+      "speechMs": 693287,
+      "targetMs": 44000,
+      "words": 77,
+      "text": "في إطار آي إف آر إس بنبص لمورد اقتصادي حالي بتسيطر عليه المنشأة نتيجة أحداث سابقة. والمورد هنا حق عنده إمكانية يحقق منافع اقتصادية. مش شرط المنفعة تكون بيع مباشر، ممكن تكون توفير تكلفة. وفي إطار القطاع العام، المورد ممكن تكون عنده قدرة على تقديم خدمة تساهم في تحقيق أهداف الجهة، أو توليد منافع اقتصادية. العيادة بتوصل الفحص لمكان ما فيهوش مبنى مجهز. ده يشرح فكرة القدرة الخدمية. ولسه لازم نراجع متطلبات الاعتراف والقياس في المعيار المنطبق.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 8,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T024",
+        "boardId": "08",
+        "display": "الأصل • حقّ حالي، سيطرة، حدث سابق • قدرة على تقديم خدمة",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T024",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T025",
+      "atMs": 737287,
+      "speechMs": 742287,
+      "targetMs": 19429,
+      "words": 34,
+      "text": "عندي أربع تواريخ. عرض السعر في أكتوبر، توقيع أمر الشراء في نوفمبر، الاستلام في ديسمبر، وانتهاء اختبار الأجهزة في يناير. زميلي قال نختار أقرب تاريخ للدفع ونريح نفسنا. تختاروا معانا أي مستند تفتحوه الأول؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 9,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T025",
+        "boardId": "09",
+        "display": "اختبار المستندات • عرض سعر، عقد، استلام، جاهزية",
+        "action": "المحاورة ترتب أربع بطاقات، ترك خمس ثوانٍ للمشاهد قبل الإجابة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 5000,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T025",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "F5",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T026",
+      "atMs": 761716,
+      "speechMs": 762366,
+      "targetMs": 30857,
+      "words": 54,
+      "text": "أنا هابدأ بالعقد وشروط التسليم، وأطابقها بمحضر الاستلام وتقرير الفحص. عرض السعر يشرح التفاوض. توقيع العقد ممكن ينشئ حقوق والتزامات محتاجة دراسة، لكنه ما يقوليش بمفرده إن العيادة بقت متاحة للاستخدام. ومحضر الاستلام ممكن يكون استلام مبدئي مع وجود حق رفض لو الاختبار فشل. محتاج أقرأ التفاصيل بدل ما أعمل قاعدة من اسم المستند.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 9,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T026",
+        "boardId": "09",
+        "display": "اختبار المستندات • عرض سعر، عقد، استلام، جاهزية",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T026",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "F5",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T027",
+      "atMs": 793223,
+      "speechMs": 793873,
+      "targetMs": 38857,
+      "words": 68,
+      "text": "وخلوا بالكم إن تحديد توقيت الاعتراف بالأصل وتحديد بداية إهلاكه سؤالين منفصلين. ممكن يبقى فيه أصل تحت التجهيز قبل ما يكون جاهز للغرض المقصود. في المسألة اللي هنحلها هنغيّر التواريخ عمدًا ونجمع الاستلام والسيطرة والجاهزية في يوم واحد، علشان نعزل أثر التمويل عن أثر التجهيز. لو بتراجع ورقة شغل حد تاني، اسأله سؤال بسيط، فين الدليل على إن الجهاز كان قادر يشتغل بالطريقة المطلوبة في التاريخ اللي اخترته؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 9,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T027",
+        "boardId": "09",
+        "display": "اختبار المستندات • عرض سعر، عقد، استلام، جاهزية",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T027",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "F4",
+            "F5",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T028",
+      "atMs": 832730,
+      "speechMs": 834530,
+      "targetMs": 35429,
+      "words": 62,
+      "text": "نبدأ الحالة بالأرقام. في أول يناير سنة ألفين وستة وعشرين، كل جهة استلمت عيادة جاهزة، وانتقلت لها السيطرة، وبدأت تستخدمها في نفس اليوم. اتأكدنا لأغراض التدريب إن شروط الاعتراف مستوفاة، وإن المبلغ اللي هيدخل في تكلفة الأصل هو مية وعشرين ألف وحدة نقدية لكل جهة. دفعنا أربعين ألف من البنك، والمورّد وافق إن الباقي يتسدد بعد تلاتين يوم ضمن شروط الائتمان العادية.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 10,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T028",
+        "boardId": "10",
+        "display": "١ يناير ٢٠٢٦ • التكلفة ١٢٠٬٠٠٠ • نقدًا ٤٠٬٠٠٠ • آجل ٨٠٬٠٠٠",
+        "action": "تثبيت لقطة واسعة، تظهر المبالغ بالتتابع من اليمين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T028",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T029",
+      "atMs": 869959,
+      "speechMs": 870609,
+      "targetMs": 18857,
+      "words": 33,
+      "text": "قبل ما نكتب، هل المية وعشرين ألف دي للعيادتين مع بعض؟ وهل محتاجين نفصل تمن العربية عن الأجهزة الطبية؟ أنا متخيلة إن جهاز الفحص ممكن نغيّره أكتر من مرة والعربية نفسها لسه شغالة.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 10,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T029",
+        "boardId": "10",
+        "display": "١ يناير ٢٠٢٦ • التكلفة ١٢٠٬٠٠٠ • نقدًا ٤٠٬٠٠٠ • آجل ٨٠٬٠٠٠",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T029",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T030",
+      "atMs": 889466,
+      "speechMs": 890116,
+      "targetMs": 41143,
+      "words": 72,
+      "text": "ملاحظتك في محلها. كل جهة عندها عيادة واحدة بمية وعشرين ألف في دفاتر مستقلة. وفي المثال هنفترض إن مفيش أجزاء مهمة ليها أعمار أو أنماط استهلاك مختلفة تستدعي فصلها، ومفيش ضرائب أو خصومات أو مصاريف إضافية، ولا عنصر تمويل جوهري. في ملف حقيقي راجع المكونات بدل ما تفترض إن فاتورة واحدة تساوي أصل واحد. دلوقتي غطّي الجزء السفلي من الشاشة وجاوب، كام أصل زاد عندي؟ وكام نقد خرج؟ والفرق ده حق لمين؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 10,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T030",
+        "boardId": "10",
+        "display": "١ يناير ٢٠٢٦ • التكلفة ١٢٠٬٠٠٠ • نقدًا ٤٠٬٠٠٠ • آجل ٨٠٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T030",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T031",
+      "atMs": 931259,
+      "speechMs": 937259,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "هاجرب. هحط العيادة في الجانب المدين بمية وعشرين ألف. البنك دائن بأربعين ألف، والمورّد دائن بتمانين ألف. كده جمعت الأربعين والتمانين وطلعوا مية وعشرين. لو القيد اتزن، أقدر أعتبر إن المراجعة خلصت؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 11,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T031",
+        "boardId": "11",
+        "display": "قيد الشراء لكل جهة • مدين معدات ١٢٠٬٠٠٠ • دائن بنك ٤٠٬٠٠٠ ومورد ٨٠٬٠٠٠",
+        "action": "انتظار ست ثوانٍ، ثم كشف صفوف القيد والإشارة إلى المجموعين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 6000,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T031",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T032",
+      "atMs": 955545,
+      "speechMs": 956195,
+      "targetMs": 38286,
+      "words": 67,
+      "text": "القيد اللي قلتيه صحيح تحت الفروض اللي اتفقنا عليها. لكن خليني أوريكي قيد تاني متزن هو كمان. لو حد كتب مصروف تشغيل بمية وعشرين ألف في المدين وخلّى البنك والمورّد زي ما هم، الطرفين لسه متساويين. المشكلة هنا في التصنيف. في حالتنا العيادة مورد هنستخدمه على أكتر من فترة، وافترضنا تحقق شروط إثباته كأصل. تحميل المبلغ كله على التشغيل في أول يوم هيغيّر نتيجة الفترة وقيمة الأصول.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 11,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T032",
+        "boardId": "11",
+        "display": "قيد الشراء لكل جهة • مدين معدات ١٢٠٬٠٠٠ • دائن بنك ٤٠٬٠٠٠ ومورد ٨٠٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T032",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T033",
+      "atMs": 994481,
+      "speechMs": 995131,
+      "targetMs": 34857,
+      "words": 61,
+      "text": "عندك اختبار إضافي من غير ما تعيدي القيد. الأصل الجديد زاد مية وعشرين ألف، والنقد اللي هو أصل تاني قل أربعين ألف. صافي زيادة الأصول تمانين ألف. وفي الناحية التانية زاد التزام للمورّد بتمانين ألف. أثر عملية الشراء نفسها على صافي الأصول يساوي صفر في اللحظة دي. اكتبي تحت الحل إن ده تحليل للتغيّر فقط، مش قائمة مركز مالي كاملة للجهة.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 11,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T033",
+        "boardId": "11",
+        "display": "قيد الشراء لكل جهة • مدين معدات ١٢٠٬٠٠٠ • دائن بنك ٤٠٬٠٠٠ ومورد ٨٠٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T033",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F4",
+            "P5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T034",
+      "atMs": 1029988,
+      "speechMs": 1031788,
+      "targetMs": 22286,
+      "words": 39,
+      "text": "وصل كشف البنك وفيه تحويل بتمانين ألف للمورّد. لو أنا براجع المصروفات من كشف البنك بس، ممكن أسجل التمانين ألف مصروف الشهر. إيه الخطوة اللي تمنعني أسجل العملية مرتين؟ وخصوصًا لو اللي عمل التحويل زميل غير اللي سجل الشراء؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 12,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T034",
+        "boardId": "12",
+        "display": "بعد ٣٠ يومًا • مدين المورد ٨٠٬٠٠٠ • دائن البنك ٨٠٬٠٠٠",
+        "action": "المحاورة تضع علامة سداد على الفاتورة، قطع إلى الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T034",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T035",
+      "atMs": 1054074,
+      "speechMs": 1054724,
+      "targetMs": 33714,
+      "words": 59,
+      "text": "أربط رقم التحويل برقم الفاتورة وحساب المورّد. هتلاقي الرصيد الدائن القديم بتمانين ألف. عند السداد بنخفض الالتزام، المورد مدين بتمانين ألف والبنك دائن بتمانين ألف. راجعي كشف حساب المورد بعد القيد. المفروض الفاتورة دي تحديدًا بقت مسدّدة، حتى لو للمورّد نفسه فواتير تانية مفتوحة. وخدي بالك، ما زودناش تكلفة الأصل مرة تانية، وما سجّلناش مصروف جديد لمجرد خروج الفلوس.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 12,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T035",
+        "boardId": "12",
+        "display": "بعد ٣٠ يومًا • مدين المورد ٨٠٬٠٠٠ • دائن البنك ٨٠٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T035",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T036",
+      "atMs": 1088438,
+      "speechMs": 1089088,
+      "targetMs": 32000,
+      "words": 56,
+      "text": "لو جمعتي حركة البنك من يوم الاستلام لحد السداد، هتلاقي أربعين ألف ثم تمانين ألف. الإجمالي مية وعشرين ألف. لكن لو وقفنا بعد أسبوع من الاستلام، كنا هنشوف بس أربعين ألف خارجة، ومعاها التزام بتمانين ألف. ده مثال صغير على ليه توقيت إعداد التقرير بيفرق، وليه ما ينفعش نستنتج كل الحقوق والالتزامات من حركة الحساب البنكي.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 12,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T036",
+        "boardId": "12",
+        "display": "بعد ٣٠ يومًا • مدين المورد ٨٠٬٠٠٠ • دائن البنك ٨٠٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T036",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T037",
+      "atMs": 1121088,
+      "speechMs": 1122888,
+      "targetMs": 35429,
+      "words": 62,
+      "text": "خلّينا نفترض إن العمر النافع المتوقع خمس سنين، والقيمة المتبقية في نهايته صفر، وإن استهلاك المنفعة أو القدرة الخدمية منتظم. هنستخدم القسط الثابت، وهنفترض القياس اللاحق بالتكلفة في المثال، من غير انخفاض في القيمة أو استبعاد أو تغيير في التقديرات. العيادة جاهزة من أول يناير، والفترة بتنتهي آخر ديسمبر. اقسموا المية وعشرين ألف على خمسة. هنوصل لأربعة وعشرين ألف عن سنة كاملة.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 13,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T037",
+        "boardId": "13",
+        "display": "إهلاك سنة كاملة • ١٢٠٬٠٠٠ ÷ ٥ = ٢٤٬٠٠٠ • صافي ٩٦٬٠٠٠",
+        "action": "الخبير يرسم خمس مساحات متساوية ثم يحدد الأولى",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T037",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T038",
+      "atMs": 1158317,
+      "speechMs": 1158967,
+      "targetMs": 21714,
+      "words": 38,
+      "text": "يبقى عندي مصروف السنة أربعة وعشرين ألف، رغم إن البنك خرج منه مية وعشرين ألف. طب الفرق اللي هو ستة وتسعين ألف، أقدر أقول للمدير إن ده المبلغ اللي نقدر نبيع بيه العيادة لو قررنا نوقف النشاط بكرة؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 13,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T038",
+        "boardId": "13",
+        "display": "إهلاك سنة كاملة • ١٢٠٬٠٠٠ ÷ ٥ = ٢٤٬٠٠٠ • صافي ٩٦٬٠٠٠",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T038",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T039",
+      "atMs": 1180681,
+      "speechMs": 1181331,
+      "targetMs": 39429,
+      "words": 69,
+      "text": "ما نقدرش نستنتج سعر البيع من الرقم ده. إحنا وزّعنا المبلغ القابل للإهلاك على العمر النافع وفق الافتراضات. القيد في كل جهة، مصروف الإهلاك مدين بأربعة وعشرين ألف، ومجمع إهلاك العيادة دائن بأربعة وعشرين ألف. لما نطرح المجمع من التكلفة يبقى عندي قيمة دفترية ستة وتسعين ألف. لو طلبتِ تقدير سعر بيع، محتاجة أدلة مناسبة عن السوق وحالة التجهيزات. ولو سألتي عن تكلفة استبدالها، يبقى فتحنا سؤال قياس مختلف.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 13,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T039",
+        "boardId": "13",
+        "display": "إهلاك سنة كاملة • ١٢٠٬٠٠٠ ÷ ٥ = ٢٤٬٠٠٠ • صافي ٩٦٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T039",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "PPE",
+            "PUBPPE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T040",
+      "atMs": 1220760,
+      "speechMs": 1225760,
+      "targetMs": 26857,
+      "words": 47,
+      "text": "أنا هاعكس الأدوار دقيقة. هاقرأ لكم تلات ملاحظات كتبها محاسب تحت التدريب، وحاولوا تكتشفوا الخطأ. أولًا، العيادة اتسددت بالكامل، يبقى رصيدها في سجل الأصول صفر. ثانيًا، الإهلاك مبلغ لازم يتحوّل لحساب بنك منفصل كل سنة. ثالثًا، طالما المبالغ في الجهتين متساوية، يبقى أداؤهم واحد. مين فيهم صح؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 14,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T040",
+        "boardId": "14",
+        "display": "راجع بنفسك • نقد خارج ١٢٠ ألف • مصروف ٢٤ ألف • مورد مستحق صفر",
+        "action": "لقطة ثنائية، المحاورة تمسك ورقة المراجعة ويظهر كل جواب بعد وقفة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 5000,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T040",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T041",
+      "atMs": 1252617,
+      "speechMs": 1253267,
+      "targetMs": 32571,
+      "words": 57,
+      "text": "ناخد نفس قصير ونراجع. في الجملة الأولى خلطنا بين رصيد المورد وبين القيمة الدفترية للعيادة. اللي وصل لصفر هو المبلغ المستحق على الفاتورة. في الجملة التانية، قيد الإهلاك مفيهوش بنك أصلًا. الإدارة ممكن تقرر تخصّص سيولة للاستبدال، لكن ده قرار مختلف عن إثبات الإهلاك. وفي الجملة التالتة، إحنا لسه ما شفناش نتائج التشغيل علشان نحكم على الأداء.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 14,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T041",
+        "boardId": "14",
+        "display": "راجع بنفسك • نقد خارج ١٢٠ ألف • مصروف ٢٤ ألف • مورد مستحق صفر",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T041",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T042",
+      "atMs": 1285838,
+      "speechMs": 1286488,
+      "targetMs": 28571,
+      "words": 50,
+      "text": "جربي كمان تطابقي الأثر المتراكم في نهاية السنة بمعزل عن كل العمليات التانية. النقد قل مية وعشرين ألف، وصافي القيمة الدفترية للمعدات زاد ستة وتسعين ألف. الفرق انخفاض أربعة وعشرين ألف في صافي الأصول، وهو أثر مصروف الإهلاك تحت فروضنا. دي طريقة تانية لاكتشاف غلط زي تكرار تسجيل السداد كمصروف.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 14,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T042",
+        "boardId": "14",
+        "display": "راجع بنفسك • نقد خارج ١٢٠ ألف • مصروف ٢٤ ألف • مورد مستحق صفر",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T042",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T043",
+      "atMs": 1315059,
+      "speechMs": 1316859,
+      "targetMs": 23429,
+      "words": 41,
+      "text": "أخيرًا هنشوف نتيجة التشغيل. عندي تقرير بيقول إن الشركة نفذت ألف ومتين فحص خلال السنة، والمقابل تمانين وحدة لكل فحص. لو ضربت العدد في السعر يطلع ستة وتسعين ألف. لكن التحصيل اتنين وسبعين ألف بس. هل الأربعة وعشرين ألف الباقيين خسارة؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 15,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T043",
+        "boardId": "15",
+        "display": "الشركة • ١٬٢٠٠ فحص × ٨٠ = ٩٦٬٠٠٠ • تحصيل ٧٢٬٠٠٠",
+        "action": "انتقال إلى عمود الشركة، تحديد خانتي الإيراد والتحصيل بلونين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T043",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T044",
+      "atMs": 1340288,
+      "speechMs": 1340938,
+      "targetMs": 44000,
+      "words": 77,
+      "text": "في السيناريو ده، هنفترض إن كل الخدمات اتقدمت، وإن شروط الاعتراف بالإيراد اتحققت، وإن للشركة حق غير مشروط في تحصيل الباقي، ومفيش رصيد افتتاحي للعملاء أو مرتجعات. يبقى الفرق رصيد مستحق على العملاء قبل تقييم أي خسائر ائتمانية. مش هنفترض إن التأخير وحده يساوي خسارة بالكامل، ومش هنضمن إن كل الرصيد قابل للتحصيل. نحتاج تفاصيل آجال الدين ومخاطر عدم السداد. لاحظي كمان إن رقم أربعة وعشرين ألف ظهر هنا بالصدفة زي مبلغ الإهلاك. مفيش علاقة سببية بينهم.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 15,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T044",
+        "boardId": "15",
+        "display": "الشركة • ١٬٢٠٠ فحص × ٨٠ = ٩٦٬٠٠٠ • تحصيل ٧٢٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T044",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T045",
+      "atMs": 1384938,
+      "speechMs": 1385588,
+      "targetMs": 25143,
+      "words": 44,
+      "text": "لو مصروفات التشغيل الأخرى الخاصة بالعيادة ستين ألف، يبقى الإيراد ستة وتسعين ألف ناقص ستين ألف، وناقص أربعة وعشرين ألف إهلاك، يتبقى اتناشر ألف. ده ناتج مبسّط للنشاط قبل أي بنود تانية. ما نقدرش نقدّمه كصافي ربح نهائي للشركة ولا كرصيد متاح في البنك.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 15,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T045",
+        "boardId": "15",
+        "display": "الشركة • ١٬٢٠٠ فحص × ٨٠ = ٩٦٬٠٠٠ • تحصيل ٧٢٬٠٠٠",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T045",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T046",
+      "atMs": 1410731,
+      "speechMs": 1412531,
+      "targetMs": 20000,
+      "words": 35,
+      "text": "المركز قدّم تسعمية فحص مجاني، ومصاريف التشغيل التانية عنده ستين ألف هو كمان. أول ما شفت إن مفيش إيراد من الفحوصات، كنت هكتب إن المركز خسر أربعة وتمانين ألف. إيه اللي ناقص في الجملة دي؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 16,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T046",
+        "boardId": "16",
+        "display": "المركز • ٩٠٠ فحص • تكلفة مفترضة ٨٤٬٠٠٠ • متوسط ٩٣٫٣٣",
+        "action": "المحاورة تنتقل نصف خطوة إلى عمود المركز وتترك الأرقام مكشوفة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T046",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T047",
+      "atMs": 1432531,
+      "speechMs": 1433181,
+      "targetMs": 37714,
+      "words": 66,
+      "text": "ناقص إننا نعرف باقي موارد المركز وإيراداته ومصروفاته وحدود التقرير. ما عندناش هنا بيانات كافية عن تمويله أو إيراداته المعترف بيها. اللي نعرفه إن مجموع المصروفات المحددة للنشاط أربعة وتمانين ألف، ستين ألف تشغيل زائد أربعة وعشرين ألف إهلاك. تحت افتراض إننا حمّلنا النشاط بالتكاليف المقصودة في التمرين، نقسم المجموع على تسعمية فحص. يطلع متوسط حوالي تلاتة وتسعين وحدة وتلاتة وتلاتين جزء من المية لكل فحص.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 16,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T047",
+        "boardId": "16",
+        "display": "المركز • ٩٠٠ فحص • تكلفة مفترضة ٨٤٬٠٠٠ • متوسط ٩٣٫٣٣",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T047",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T048",
+      "atMs": 1470895,
+      "speechMs": 1471545,
+      "targetMs": 34857,
+      "words": 61,
+      "text": "اكتبي اسم المؤشر كامل، متوسط المصروفات اللي شملها المثال لكل فحص منفّذ. لو فيه معامل مركزية أو خدمات مساندة ما اتحمّلتش، هتختلف النتيجة بعد إدراجها. ولو نفس المريض اتفحص أكتر من مرة، عدد الفحوصات مش بالضرورة عدد الأشخاص. قبل نشر المؤشر، اتفقي على تعريف الوحدة اللي بتعدّيها، وإلا هتلاقي فريقين عاملين حساب صحيح لكن كل واحد فيهم بيجاوب على سؤال مختلف.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 16,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T048",
+        "boardId": "16",
+        "display": "المركز • ٩٠٠ فحص • تكلفة مفترضة ٨٤٬٠٠٠ • متوسط ٩٣٫٣٣",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T048",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T049",
+      "atMs": 1506402,
+      "speechMs": 1508202,
+      "targetMs": 21714,
+      "words": 38,
+      "text": "أنا حسبت متوسط الشركة بنفس الطريقة. أربعة وتمانين ألف على ألف ومتين، يطلع سبعين للفحص. لو أنا مسؤولة عن المراجعة، أقدر أقول إن المركز أقل كفاءة بحوالي تلاتة وعشرين وحدة وثلث للفحص؟ ولا فيه احتمال إني بظلم الفريق؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 17,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T049",
+        "boardId": "17",
+        "display": "٧٠ مقابل ٩٣٫٣٣ • هل الفحصان متكافئان؟",
+        "action": "لقطة على المحاورة، إظهار خريطة افتراضية بخطّي سير بلا أسماء حقيقية",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T049",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2",
+            "F2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T050",
+      "atMs": 1529916,
+      "speechMs": 1530566,
+      "targetMs": 37143,
+      "words": 65,
+      "text": "الفرق في المتوسط الحسابي موجود. تفسيره هو اللي محتاج شغل. تخيلي عيادة الشركة واقفة في مجمع فيه عدد كبير من الموظفين، بينما عيادة المركز بتقطع مسافة طويلة بين تجمعات صغيرة. ساعة الطريق دي بتقلل عدد الفحوصات اللي الفريق يقدر يعملها، لكنها ممكن تكون الوسيلة الوحيدة للوصول لعدد من المستفيدين. قبل الحكم، اسألي عن مسافة الرحلات ونوع الفحص والوقت المطلوب لكل حالة ومؤهلات الفريق وساعات التعطل.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 17,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T050",
+        "boardId": "17",
+        "display": "٧٠ مقابل ٩٣٫٣٣ • هل الفحصان متكافئان؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T050",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2",
+            "F2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T051",
+      "atMs": 1567709,
+      "speechMs": 1568359,
+      "targetMs": 14857,
+      "words": 26,
+      "text": "ولو اكتشفت إن الفحص في جهة بيشمل قراءة النتيجة ومكالمة متابعة، وفي الجهة التانية مجرد أخذ العينة، يبقى المقارنة نفسها محتاجة تتظبط حتى لو المسافات متساوية؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 17,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T051",
+        "boardId": "17",
+        "display": "٧٠ مقابل ٩٣٫٣٣ • هل الفحصان متكافئان؟",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T051",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2",
+            "F2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T052",
+      "atMs": 1583216,
+      "speechMs": 1583866,
+      "targetMs": 19429,
+      "words": 34,
+      "text": "بالضبط. وحّدي تعريف الخدمة، وقارني حالات متقاربة، وافصلي تكلفة الانتقال لو ده يخدم القرار، واذكري الافتراضات. قابلية المقارنة معناها إن القارئ يقدر يشوف الشبه والاختلاف الحقيقيين. استخدام نفس عنوان العمود فوق رقمين مش كفاية.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 17,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T052",
+        "boardId": "17",
+        "display": "٧٠ مقابل ٩٣٫٣٣ • هل الفحصان متكافئان؟",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T052",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2",
+            "F2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T053",
+      "atMs": 1603295,
+      "speechMs": 1605095,
+      "targetMs": 22286,
+      "words": 39,
+      "text": "دلوقتي عندنا معلومة جديدة. خطة المركز بتستهدف اتناشر قرية خلال السنة. سجلات الرحلات بتأكد وصول الفريق لتسع قرى مختلفة على الأقل مرة واحدة. اقسمي تسعة على اتناشر. النتيجة خمسة وسبعين في المية. لو هنكتب الرقم في تقرير، هنسميه إيه؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 18,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T053",
+        "boardId": "18",
+        "display": "١٢ قرية مستهدفة • ٩ تمت زيارتها • تغطية المواقع ٧٥٪",
+        "action": "تظهر شبكة من اثنتي عشرة نقطة، تضاء تسع نقاط ثم تثبت الصورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T053",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T054",
+      "atMs": 1627381,
+      "speechMs": 1628031,
+      "targetMs": 21143,
+      "words": 37,
+      "text": "هاقول نسبة القرى المستهدفة اللي زارتها العيادة مرة على الأقل خلال السنة. كنت هاقول نسبة السكان اللي استفادوا، بس ما عنديش عدد السكان، وما عنديش حتى عدد المرضى المختلفين. كده فيه تلات قرى لسه محتاجين نسأل عنهم.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 18,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T054",
+        "boardId": "18",
+        "display": "١٢ قرية مستهدفة • ٩ تمت زيارتها • تغطية المواقع ٧٥٪",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T054",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T055",
+      "atMs": 1649174,
+      "speechMs": 1649824,
+      "targetMs": 44571,
+      "words": 78,
+      "text": "ممتاز. افترضي بقى إننا أضفنا مية فحص في قرية زرناها قبل كده. عدد الفحوصات هيزيد لألف، ولو فضلت التكلفة ثابتة في الفرض ده، المتوسط هينزل لأربعة وتمانين. لكن تغطية القرى هتفضل خمسة وسبعين في المية. ولو بدل كده زرنا قرية جديدة ضمن الخطة، التغطية تبقى عشرة من اتناشر، يعني حوالي تلاتة وتمانين وتلاتة من عشرة في المية. ده يوضح ليه اختيار المؤشر بيأثر على القرار. ولسه ما قسناش تحسن صحة الناس، لأنه محتاج متابعة وبيانات من نوع تاني.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 18,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T055",
+        "boardId": "18",
+        "display": "١٢ قرية مستهدفة • ٩ تمت زيارتها • تغطية المواقع ٧٥٪",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T055",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T056",
+      "atMs": 1694395,
+      "speechMs": 1696195,
+      "targetMs": 20571,
+      "words": 36,
+      "text": "عايزة أطلع بحاجة أقدر أعملها في التدريب بكرة. لو المدير بعت لي رسالة بيقول فيها، اختصري لي نتيجة المقارنة من غير مصطلحات صعبة، هارد عليه بإيه؟ وهل لازم أديله توصية نهائية يزوّد عدد العيادات أو يقلّلها؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 19,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T056",
+        "boardId": "19",
+        "display": "مذكّرة من ثلاثة أسطر • حقيقة، قيد على التفسير، خطوة تالية",
+        "action": "رجوع إلى لقطة مشتركة، تظهر ثلاثة أسطر فارغة ويُمنح المشاهد عشر ثوانٍ",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T056",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F2",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T057",
+      "atMs": 1716766,
+      "speechMs": 1717416,
+      "targetMs": 24000,
+      "words": 42,
+      "text": "خدي عشر ثواني واكتبي تلات سطور. السطر الأول حقيقة تقدري تثبتيها. التاني حد من حدود التفسير. والتالت خطوة تالية. جرّبي تقري اللي كتبتيه بصوت مسموع. لو لقيتي نفسك استخدمتي تعبير زي بالتأكيد أو من الواضح، راجعي هل الأدلة تسمح بالثقة دي فعلًا.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 19,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T057",
+        "boardId": "19",
+        "display": "مذكّرة من ثلاثة أسطر • حقيقة، قيد على التفسير، خطوة تالية",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 10000,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T057",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F2",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T058",
+      "atMs": 1751416,
+      "speechMs": 1752066,
+      "targetMs": 20571,
+      "words": 36,
+      "text": "هاقرأ مذكرتي. المركز نفذ تسعمية فحص ووصل لتسع من اتناشر قرية مستهدفة. عدد الفحوصات ما يوضحش عدد الأفراد ولا سبب عدم زيارة القرى التلاتة. أقترح نطابق خطط الرحلات بسجل التنفيذ وأسباب إلغاء الزيارات قبل تغيير الميزانية.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 19,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T058",
+        "boardId": "19",
+        "display": "مذكّرة من ثلاثة أسطر • حقيقة، قيد على التفسير، خطوة تالية",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T058",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F2",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T059",
+      "atMs": 1772637,
+      "speechMs": 1773287,
+      "targetMs": 25714,
+      "words": 45,
+      "text": "دي مذكرة مفيدة. ولو هتكتبي للمقرض، ابدئي بإن المتحصل اتنين وسبعين ألف من إيراد ستة وتسعين ألف في المثال. وضّحي إن نتيجة النشاط وحدها ما تثبتش القدرة على السداد. واطلبي جدول التحصيل ومواعيد الالتزامات وتوقعات السيولة. نفس أسلوب التفكير، لكن السؤال اختلف، فاختلف الدليل المطلوب.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 19,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T059",
+        "boardId": "19",
+        "display": "مذكّرة من ثلاثة أسطر • حقيقة، قيد على التفسير، خطوة تالية",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T059",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "CASE",
+            "F2",
+            "P2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T060",
+      "atMs": 1799001,
+      "speechMs": 1800801,
+      "targetMs": 22286,
+      "words": 39,
+      "text": "وأنا بدوّر على المصادر لقيت أكتر من معيار رقمه واحد وأكتر من معيار رقمه اتنين. لو حد قال لي افتحي المعيار الأول، هل يقصد عرض القوائم؟ ولا التطبيق لأول مرة؟ وليه موجود اختصارين في نفس عائلة معايير التقرير المالي؟",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 20,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T060",
+        "boardId": "20",
+        "display": "IAS 1 العرض • IAS 2 المخزون • IFRS 1 التطبيق لأول مرة • IFRS 2 الدفع على أساس الأسهم",
+        "action": "تتسع الكاميرا للوحة، الخبير يشير إلى الحروف قبل الأرقام",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T060",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "IAS1",
+            "IAS2",
+            "IFRS1",
+            "IFRS2",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T061",
+      "atMs": 1823087,
+      "speechMs": 1823737,
+      "targetMs": 46286,
+      "words": 81,
+      "text": "اتعودي تقري الحروف والرقم والعنوان والفترة مع بعض. ضمن منظومة معايير المحاسبة الصادرة دوليًا هتلاقي معايير بتبدأ بآي إيه إس، ومعايير بتبدأ بآي إف آر إس. الأرقام بتتكرر بين السلسلتين، ومجرد إن الاسم يبدأ بآي إيه إس ما يقولش لوحده إن المعيار انتهى. آي إيه إس واحد عن عرض القوائم المالية، وآي إيه إس اتنين عن المخزون. أما آي إف آر إس واحد، فبيتعامل مع تطبيق معايير التقرير المالي لأول مرة، وآي إف آر إس اتنين عن الدفع على أساس الأسهم.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 20,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T061",
+        "boardId": "20",
+        "display": "IAS 1 العرض • IAS 2 المخزون • IFRS 1 التطبيق لأول مرة • IFRS 2 الدفع على أساس الأسهم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T061",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "IAS1",
+            "IAS2",
+            "IFRS1",
+            "IFRS2",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T062",
+      "atMs": 1870023,
+      "speechMs": 1870673,
+      "targetMs": 36571,
+      "words": 64,
+      "text": "وفيه انتقال مهم في العرض. آي إف آر إس تمنتاشر بيحل محل آي إيه إس واحد للفترات السنوية اللي بتبدأ في أول يناير ألفين وسبعة وعشرين أو بعده، والتطبيق المبكر مسموح. لو الفترة بدأت في يوليو ألفين وستة وعشرين وخلصت في يونيو السنة اللي بعدها، ما تحكميش من تاريخ النهاية وحده. راجعي بداية الفترة وهل الجهة طبقت المعيار الجديد مبكرًا، وإيه متطلبات التطبيق عندها.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 20,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T062",
+        "boardId": "20",
+        "display": "IAS 1 العرض • IAS 2 المخزون • IFRS 1 التطبيق لأول مرة • IFRS 2 الدفع على أساس الأسهم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T062",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "IAS1",
+            "IAS2",
+            "IFRS1",
+            "IFRS2",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T063",
+      "atMs": 1907244,
+      "speechMs": 1909044,
+      "targetMs": 23429,
+      "words": 41,
+      "text": "خليني أكمّل الخريطة. في القطاع العام، إبسَس واحد عن عرض القوائم المالية، وإبسَس اتنين عن قوائم التدفقات النقدية. يعني لو حد طلب مني أقارن المعيار اتنين في كل مجموعة، أول حاجة أعملها إني أرجع له وأسأله عن الموضوع اللي عايز يقارنه.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 21,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T063",
+        "boardId": "21",
+        "display": "IPSAS 1 عرض القوائم • IPSAS 2 التدفقات النقدية • الحلقة التالية قراءة القوائم",
+        "action": "لقطة متوسطة للمحاورة ثم عودة هادئة للاثنين أمام اسمي العلامتين",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 1800,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T063",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "INDEX",
+            "IAS1",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T064",
+      "atMs": 1932473,
+      "speechMs": 1933123,
+      "targetMs": 38286,
+      "words": 67,
+      "text": "مضبوط. والخطوة اللي جاية هتكون قراءة مجموعة قوائم من منظور المستخدم. هنبدأ في الحلقة الجاية بسؤال، فين ألاقي العيادة وفين ألاقي الالتزام وفين أشوف أثر التشغيل؟ هنفتح موضوع العرض في آي إيه إس واحد وإبسَس واحد، ونحدّد مكان آي إف آر إس تمنتاشر حسب الفترة. وبعدها نخصص حلقة للتدفقات النقدية، وحلقة مستقلة للمخزون. أما التحول لأول مرة والدفع على أساس الأسهم فكل واحد محتاج حالة خاصة بيه.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "expert-medium",
+        "gestureTarget": "screen",
+        "slideId": 21,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T064",
+        "boardId": "21",
+        "display": "IPSAS 1 عرض القوائم • IPSAS 2 التدفقات النقدية • الحلقة التالية قراءة القوائم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T064",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "INDEX",
+            "IAS1",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T065",
+      "atMs": 1971409,
+      "speechMs": 1972059,
+      "targetMs": 18286,
+      "words": 32,
+      "text": "قبل ما نقفل، ارجعوا للورقة اللي بدأنا بيها. لو اتسألتوا دلوقتي، هل نفس ثمن العيادتين معناه نفس التقرير، إيه الجملة اللي هتكتبوها؟ حاولوا تضيفوا مثال لرقم واحد ممكن يضلّلنا لو قريناه لوحده.",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "cohost-medium",
+        "gestureTarget": "screen",
+        "slideId": 21,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "cohost",
+        "listenerId": "expert",
+        "turnId": "T065",
+        "boardId": "21",
+        "display": "IPSAS 1 عرض القوائم • IPSAS 2 التدفقات النقدية • الحلقة التالية قراءة القوائم",
+        "action": "تواصل بصري مع الخبير",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T065",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "INDEX",
+            "IAS1",
+            "IFRS18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "T066",
+      "atMs": 1990345,
+      "speechMs": 1990995,
+      "targetMs": 29143,
+      "words": 51,
+      "text": "إجابتي إن قيد الشراء ممكن يتطابق في الحالتين، لكن تقييم النتيجة محتاج نفهم مين بيستخدم التقرير، وإيه القرار، وإيه الدليل المتاح. خدوا معاكم السؤال ده في أي حالة جديدة. لما تشوف رقم صحيح، اسأل كمان، هو صحيح كإجابة عن أنهي سؤال؟ شكرًا لوقتكم، ونشوفكم في الحلقة الجاية. تابعونا على BMK Nexus",
+      "cue": {
+        "sceneId": "board",
+        "wardrobeId": "formal",
+        "format": "16:9",
+        "cameraId": "two-shot",
+        "gestureTarget": "screen",
+        "slideId": 21,
+        "phase": "lesson",
+        "rendererStatus": "PENDING_NEURAL_RENDERER",
+        "speakerId": "expert",
+        "listenerId": "cohost",
+        "turnId": "T066",
+        "boardId": "21",
+        "display": "IPSAS 1 عرض القوائم • IPSAS 2 التدفقات النقدية • الحلقة التالية قراءة القوائم",
+        "action": "إشارة قصيرة للشاشة ثم عودة للمحاورة",
+        "listener": "استماع طبيعي بلا نطق أو تحريك شفاه",
+        "holdMs": 650,
+        "pauseMs": 0,
+        "lesson": {
+          "id": "bmk-nexus-01",
+          "version": "1.0.0",
+          "part": "T066",
+          "review": "draft",
+          "registryVersion": "2026.12.25.1",
+          "periodStart": "2026-01-01",
+          "evidence": [
+            "INDEX",
+            "IAS1",
+            "IFRS18"
+          ]
+        }
+      }
+    }
+  ]
+}

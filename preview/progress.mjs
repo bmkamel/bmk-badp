@@ -1,6 +1,8 @@
 import {reliabilityMetrics,lessonPromptBlock} from '../src/reliability.mjs';
 import {knownBotPublications} from '../src/progress-data.mjs';
 import {growthReport,eventsFromEvidence} from '../src/growth-report.mjs';
+import {multiProjectDashboard,multiProjectSection} from '../src/multi-project.mjs';
+import {newProjectDashboard,newProjectSection} from '../src/new-project.mjs';
 
 // Visible progress: merged bot work, funnel, cycle time, stalls, lessons.
 // Read-only GET, authenticated by the worker route. D1 economy: three
@@ -30,7 +32,7 @@ export async function progressData(env={}){
  for(const p of [...publications,...knownBotPublications]){
   if(p?.pr!=null){if(seen.has(p.pr))continue;seen.add(p.pr);}pubs.push(p);}
  const growth=growthReport(eventsFromEvidence({publications:pubs,attempts}));
- const data={...metrics,growth,lessons:lessons.map(l=>({category:l.category,type:l.task_type,occurrences:Number(l.occurrences)||1})),
+ const data={...metrics,growth,multiProject:multiProjectDashboard(),newProject:newProjectDashboard(),lessons:lessons.map(l=>({category:l.category,type:l.task_type,occurrences:Number(l.occurrences)||1})),
   lessonPrompt:lessonPromptBlock(lessons),sourceSha:env.SOURCE_SHA??null};
  if(key)cache={key,at:Date.now(),data};
  return data;
@@ -57,6 +59,8 @@ export async function progressPage(env={},lang='en'){
 <section><h2>${t('Daily growth evidence','أدلة النمو اليومي')}</h2>
 <p>${t('Verdict','الحكم')}: ${esc(d.growth?.verdict??'no_evidence')} · ${t('Merged bot publications','منشورات البوت المدمجة')}: ${d.growth?.value?.publications??0} · ${t('Daily value','القيمة اليومية')}: ${d.growth?.value?.value??0}/${d.growth?.value?.target??'—'} · ${t('Curriculum','المنهج')}: L${d.growth?.curriculum?.level??1} · ${t('Sustained days','أيام مستدامة')}: ${d.growth?.growth?.sustainedDays??0} · ${t('Next focus','التركيز التالي')}: ${esc(d.growth?.nextFocus??'collect_first_evidence')}</p>
 <ul>${(d.growth?.lines??[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>
+${newProjectSection(ar?'ar':'en')}
+${multiProjectSection(ar?'ar':'en')}
 <section><h2>${t('Reliability funnel','قمع الاعتمادية')}</h2>
 <p>${t('Claimed','المُطالب بها')}: ${d.funnel.claimed} · ${t('Terminal','المنتهية')}: ${d.funnel.terminal} · handoff_ready: ${d.funnel.handoffReady} (${d.funnel.terminalSuccessPercent}%) · ${t('Merged/deployed','مدمج/منشور')}: ${d.funnel.mergedOrDeployed}</p>
 <p>${t('Cycle time median / p90 (seconds)','زمن الدورة الوسيط / p90 (ثانية)')}: ${d.cycleTimeSeconds.median??'—'} / ${d.cycleTimeSeconds.p90??'—'} (${d.cycleTimeSeconds.samples} ${t('samples','عينة')})</p>

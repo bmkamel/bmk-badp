@@ -17,7 +17,13 @@ export async function officeRoute(request, env, headers) {
  const first = async (sql, ...params) => { try { return await db.prepare(sql).bind(...params).first(); } catch { return null; } };
  const [qualifiedRows, activity, control, intake, tasks, budget, cycles, proposals, direct, proof, requests, staffing, publications] = await Promise.all([
   all('SELECT role_id,qualified FROM agent_roles'),
-  all('SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 80'),
+  // Control-room truth: live/blocked rows first, then recent history. A plain
+  // latest-80 window lets qualify/check chatter push running lanes out, so the
+  // room showed 0 running while team runs were publishing (2026-12-25).
+  all(`SELECT id,role_id,run_id,task,phase,state,summary,route,tokens,started_at,ended_at FROM agent_activity
+   WHERE id IN (SELECT id FROM agent_activity WHERE state IN ('running','needs_owner') ORDER BY started_at DESC,id DESC LIMIT 40)
+      OR id IN (SELECT id FROM agent_activity ORDER BY started_at DESC,id DESC LIMIT 60)
+   ORDER BY started_at DESC,id DESC LIMIT 80`),
   first('SELECT paused FROM engineering_control WHERE id=1'),
   // Every open item is included so owner-action counts stay exact; closed history is capped.
   all(`SELECT id,command,status,run_id,requested_at FROM engineering_intake WHERE owner=? AND (status<>'inspected' OR id IN

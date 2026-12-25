@@ -83,34 +83,96 @@ index 0000000..c05a49e
 +Earlier 300 s run during development (other tests overlapped) drew 5978/6000, skipped 22, encoded 5845 video packets, span difference +7 ms, largest gap 319 ms. One concurrent 10 s smoke stopped after 35 pairs and failed its count assertion. Cause not isolated. Retry drew 198/200, span difference -46 ms. Avoid concurrent runs when benchmarking.
 +
 +Final standalone 300 s input took 302.07 s wall. From Start, presenter 399.7 ms, program tone 423.6 ms, firstProgram 433.9 ms. Renderer request to draw 360 ms. Drew 5989, skipped 11 of 6000. Peak queue 10, nodes 10, lead 450 ms, draw lateness 49.57 ms, outstanding chunks 2. Sampled receiver 5852 callbacks. FFmpeg wrote 5889 video and 14106 audio packets. PTS seconds video 0 to 302.066 and audio 0.012 to 302.058, span difference +20 ms. Max video gap 238 ms. Decoded red/blue counts 2924/2947 and mono s16 peak 9063. Gaps and timing variation remain. No production readiness claim.
+diff --git a/REFERENCES.md b/REFERENCES.md
+new file mode 100644
+index 0000000..42a84f6
+--- /dev/null
++++ b/REFERENCES.md
+@@ -0,0 +1,16 @@
++# Reference registry v2026.12.25.1
++
++Snapshot checked 2026-12-25 UTC. Discovery input was the metadata index in bmkamel/bmk-badp PR #714 at 208b42d. No local library paths, protected texts or private downloads are included. Import registry from dist/references.mjs and serialize with JSON.stringify for data exchange. Null dates mean unverified. Partial issue dates preserve the precision of the source. The IFRS 16 original issue date differs from the 2022 evidence edition.
++
++The [IFRS 16 overview](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/) supports issuance and mandatory application. The pack uses original explanations and fictional numbers. Only paragraph identifiers and links are recorded for the [2022 issued edition](https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on). Source groups cover commencement 22–24, discounting 26–27, depreciation 31–32, subsequent liability 36–37 and effective date C1. The example assumes a lease with no exemption. A verified locator does not establish a complete current consolidated standard, permission to redistribute, or expert review.
++
++[IAS 1 history](https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/) and paragraph 139 of the 2007 revision anchor that revision. [IFRS 18 issuance](https://www.ifrs.org/supporting-implementation/supporting-materials-by-ifrs-standards/ifrs-18/) was 9 April 2024. [IFRS 18 applicability](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/) turns on the annual period start. Absent explicit early adoption, IAS 1 remains the presentation standard for periods beginning in 2026 even if reporting takes place in 2027. From 2027-01-01 starts, apply IFRS 18. This selector is metadata only. Neither standard is authorized as teaching evidence here. No jurisdictional adoption inference. IFRS 16 early adoption is outside this pack.
++
++The framework summary and IPSAS and ISA handbook discovery records remain pending. Local holdings reported by Muse do not establish evidence, access rights or a right to publish. Other standards absent from the registry are denied.
++
++## Review boundaries
++
++1. validatePack checks the structured metadata, claim-to-source assignments and period. sectionSlide and retrieve recheck references. The versioned lesson is bound to five exact locators. Muse receives the section ID, source ID and paragraph list as cue metadata, without the reference files.
++2. gate defaults to publication. Its publication allowlist is empty. The browser explicitly requests private rehearsal of one pinned draft. Secure-context Web Crypto checks both registry and normalized content snapshots. A missing or modified pack disables that lesson and its legacy IFRS 16 reference route. Other legacy lessons are outside the reviewed pack system. Do not infer general approval.
++3. Before source export run node check_reference_source.mjs in the isolated worktree after staging. It compares the cumulative changed-file list against an allowlist and checks exact registry and lesson source bytes. Review the diff as well. Hashes detect change, not truth, authorship or legal permission. Human review of originality, evidence, dates and rights remains necessary. Do not regenerate pins automatically. Revisions need a new evidence map and deliberate approval of the corresponding snapshot. No protected text, local files or credentials belong in this patch.
++4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
+diff --git a/check_reference_source.mjs b/check_reference_source.mjs
+new file mode 100644
+index 0000000..fea16eb
+--- /dev/null
++++ b/check_reference_source.mjs
+@@ -0,0 +1,22 @@
++// Run in the isolated checkout before exporting the cumulative source patch.
++import {execFileSync} from 'node:child_process'
++import {createHash} from 'node:crypto'
++import {readFileSync} from 'node:fs'
++import assert from 'node:assert/strict'
++const allowed=new Set(('LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const git=(...args)=>execFileSync('git',args)
++const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
++for(const file of paths){
++ assert.ok(allowed.has(file),'unexpected file in patch')
++ const bytes=git('show',':'+file)
++ assert.deepEqual(bytes,readFileSync(file))
++ assert.ok(!bytes.includes(0)&&!bytes.includes(Buffer.from([37,80,68,70,45])),'unexpected binary')
++}
++for(const [file,expected] of Object.entries({
++ 'dist/lease16.mjs':'dad0f17bcfe230ce3bbf82ebfba4747d25d6982954b4e91fba6ac8ed262cd02f',
++ 'dist/references.mjs':'29e172e437a35f93436a19e0d29624a7d3e548b46b32a1643612740512fd4f75'
++})){
++ assert.ok(paths.includes(file))
++ assert.equal(createHash('sha256').update(git('show',':'+file)).digest('hex'),expected)
++}
++console.log('Source-only allowlist and exact reference files passed:',paths.length)
 diff --git a/dist/app.mjs b/dist/app.mjs
-index 4f00d73..7ac46f1 100644
+index 4f00d73..af918a6 100644
 --- a/dist/app.mjs
 +++ b/dist/app.mjs
 @@ -0,0 +1,2 @@
-+import {lease} from './lease16.mjs'
++import {gate} from './reference-gate.mjs'
 +import {sectionSlide,retrieve} from './lesson-pack.mjs'
-@@ -6,0 +9,9 @@ import{PrivateProgramMonitor}from './program-output.mjs';
-+const catalog=[...lessons,{title:lease.title+' · مسودة تدريبية · استرجاع محدد من المصادر',pack:lease,steps:lease.sections.map(s=>s.text)}]
+@@ -6,0 +9,21 @@ import{PrivateProgramMonitor}from './program-output.mjs';
++const catalog=[...lessons]
++let lease
++try{
++ lease=await gate((await import('./lease16.mjs')).lease,'rehearsal')
++ catalog.push({title:lease.title+' · مسودة تدريبية · استرجاع محدد من المصادر',pack:lease,steps:lease.sections.map(s=>s.text)})
++}catch{
++ const blocked=new Option('درس الإيجار موقوف · مراجعة المراجع والمحتوى مطلوبة','blocked')
++ blocked.disabled=true
++ document.getElementById('lesson').append(blocked)
++}
 +function showLesson(index){
 + return current.pack?sectionSlide(current.pack,index):lessonSlide(+el('lesson').value,index,current.steps[index])
 +}
 +function cueForSpeech(part){
 + if(!current.pack)return studio.cue
 + const p=current.pack
-+ return {...studio.cue,lesson:{id:p.id,version:p.version,review:p.review,part}}
++ const source=studio.slide?.source
++ return {...studio.cue,lesson:{id:p.id,version:p.version,review:p.review,part,
++  registryVersion:p.registryVersion,periodStart:p.periodStart,
++  evidence:source?{id:source.id,paragraphs:source.paragraphs}:null}}
 +}
-@@ -18 +29 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
+@@ -18 +41 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
 -el('showCurrentSlide').onclick=()=>studio.setSlide(lessonSlide(+el('lesson').value,Math.max(0,step-1),current.steps[Math.max(0,step-1)]));
 +el('showCurrentSlide').onclick=()=>studio.setSlide(showLesson(Math.max(0,step-1)));
-@@ -27,3 +38,3 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
+@@ -27,3 +50,3 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
 -function stopVoice(){voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
 -function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
 - const finish=()=>{if(finished||token!==voiceToken)return;finished=true;active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
 +function stopVoice(){if(renderer.stream)el('museStatus').textContent='تم الإلغاء · بانتظار محرك معتمد';voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
 +function say(txt,done,key=null,part=null){const began=performance.now();stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
 + const finish=()=>{if(finished||token!==voiceToken)return;finished=true;if(part)addLog(part+' · زمن التشغيل شاملاً الانتظار '+Math.round(performance.now()-began)+' ms');active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
-@@ -31,0 +43,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
+@@ -31,0 +55,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
 + if(el('muse').checked){
 +  status('في انتظار الصوت والصورة من Muse')
 +  el('museStatus').textContent='بانتظار المحرك الخارجي'
@@ -129,12 +191,22 @@ index 4f00d73..7ac46f1 100644
 +  })
 +  return
 + }
-@@ -38,2 +67,2 @@ async function respond(id){
+@@ -38,2 +79,10 @@ async function respond(id){
 - let a=respondLocal(q.text,knowledge,q.name,lastAnswer);
 - if(isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
 + let a=current.pack?retrieve(current.pack,q.text):respondLocal(q.text,knowledge,q.name,lastAnswer);
 + if(!current.pack&&isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
-@@ -41,0 +71,14 @@ async function respond(id){
++ if(!current.pack&&a.source==='ifrs16'){
++  if(!lease){
++   responding=false
++   status('المرجع موقوف للمراجعة البشرية')
++   return
++  }
++  a={...a,text:lease.answers.find(item=>item.id==='open').text,reference:lease.sources.initial}
++ }
+@@ -42,2 +91,16 @@ async function respond(id){
+- const voiceKey=voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
+- addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:['IFRS 16 — Leases','https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/'],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide(answerSlide(reply));say(reply,resume,voiceKey);
 + if(current.pack){
 +  if(!a.known){
 +   addMessage('للمراجعة البشرية · تعليق '+q.id+' · لم يُرسل للمحرك',reply,true)
@@ -149,13 +221,15 @@ index 4f00d73..7ac46f1 100644
 +  say(reply,resume,null,'answer:'+a.kind)
 +  return
 + }
-@@ -46,2 +89,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
++ const voiceKey=a.reference?null:voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
++ addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:[a.reference?.label,a.reference?.url],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide({...answerSlide(reply),source:a.reference});say(reply,resume,voiceKey);
+@@ -46,2 +109,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
 - if(running&&step>=current.steps.length){qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 - if(running&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
 + if(running&&step>=current.steps.length){if(current.pack){pollOpen=true;drawPoll()}qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 + if(running&&current.pack?.sections[step-1]?.breakAfter){setQA(true,true);return}
 + if(running&&!current.pack&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
-@@ -50,0 +95,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
+@@ -50,0 +115,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
 + if(current.pack){
 +  const s=current.pack.sections[idx]
 +  studio.setPhase('lesson')
@@ -166,25 +240,25 @@ index 4f00d73..7ac46f1 100644
 +  refresh()
 +  return
 + }
-@@ -55 +109 @@ function submit(text){
+@@ -55 +129 @@ function submit(text){
 - addMessage(name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
 + addMessage(current.pack?name+' · '+(seq+1):name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
-@@ -59 +113,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
+@@ -59 +133,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
 -lessons.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;current=lessons[+el('lesson').value];studio.setPhase('ready');studio.setSlide(lessonSlide(+el('lesson').value,0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
 +catalog.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;const previous=current;current=catalog[+el('lesson').value];clearTimeout(breakTimer);qaOpen=true;manualQA=false;updateQA()
 + if(current.pack||previous.pack){pollChoices=current.pack?.poll||defaultPoll;pollOpen=false;votes={};drawPoll()}
 + el('breakEvery').disabled=!!current.pack
 + if(current.pack){el('scene').value='board';el('auto').checked=false;addLog('مسودة غير مراجعة بشرياً · استرجاع محدد من المصادر · لا يوجد توليد حر')}
 + studio.setPhase('ready');studio.setSlide(showLesson(0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
-@@ -62 +120 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
+@@ -62 +140 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
 -el('start').onclick=()=>{stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
 +el('start').onclick=()=>{if(current.pack){pollOpen=false;votes={};drawPoll()}stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
-@@ -69,2 +127,2 @@ updateQA();
+@@ -69,2 +147,2 @@ updateQA();
 -const pollChoices=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 -let pollOpen=false,votes={};
 +const defaultPoll=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 +let pollChoices=defaultPoll,pollOpen=false,votes={};
-@@ -82 +140,3 @@ drawPoll();
+@@ -82 +160,3 @@ drawPoll();
 -const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:renderer.status==='EXTERNAL_UNVERIFIED'?renderer.canvas:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +el('muse').onchange=()=>{stopVoice();el('museStatus').textContent='بانتظار محرك معتمد'}
@@ -198,30 +272,30 @@ index 07d1a8f..cb10bc5 100644
 +<div class="section"><details><summary>مراجع المحتوى الأكاديمي</summary><p class="small">مراجع عامة فقط، بلا بيانات جهة عمل أو ملفات سرية. الأمثلة تعليمية افتراضية، وتحتاج مراجعة علمية قبل النشر العام.</p><ul><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS — Conceptual Framework (2018)</a></li><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS 16 — Leases</a></li><li><a href="https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023" target="_blank" rel="noopener" style="color:#8cd1ff">IPSASB — Conceptual Framework 2023</a></li><li><a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html" target="_blank" rel="noopener" style="color:#8cd1ff">SAP Help — Create Supplier Invoice</a></li></ul></details><div class="program-box"><h3>إخراج البرنامج · اختبار الاتصال الخاص</h3><p class="small">معاينة مباشرة للفيديو والصوت داخل المتصفح، مع اختبار WebRTC اختياري لم يتصل في بيئة الاختبار الحالية وقد يختلف حسب الجهاز. لتغيير مقاس المعاينة، أوقفها أولاً. لا يتصل بأي منصة أو يطلب ميكروفوناً. الصوت من المقاطع المحلية فقط؛ صوت الجهاز غير مدمج. عند المعاينة المباشرة لا توجد حزم شبكة، ومؤشر الصوت يقيس أعلى طاقة للمصدر.</p><div class="controls"><label><input type="checkbox" id="muse"> إرسال نص المذيع لمحرك Muse الخاص على نفس الموقع</label><output id="museStatus">بانتظار محرك معتمد</output><button id="startProgram" type="button" class="primary">بدء المعاينة المحلية</button><button id="startRTC" type="button">اختبار WebRTC</button><button id="stopProgram" type="button" disabled>إيقاف الاتصال</button></div><p id="programStatus" class="small program-state" data-state="idle" aria-live="polite">غير متصل</p><canvas id="programCanvas" class="program-canvas" width="540" height="960"></canvas><video id="programReceiver" class="program-receiver" autoplay muted playsinline aria-label="استقبال البرنامج داخل المتصفح"></video><div class="metric-grid"><div class="metric">الإطارات المستقبلة<b id="programFrames">0</b></div><div class="metric">بايتات الفيديو<b id="programVideoBytes">0</b></div><div class="metric">بايتات الصوت<b id="programAudioBytes">0</b></div><div class="metric">طاقة الصوت التجريبية<b id="programEnergy">0</b></div><div class="metric">الحزم المفقودة<b id="programLost">0</b></div></div><p class="small">زر إنهاء الاختبار يغلق الاتصال أيضاً. هذه ليست وجهة بث خارجية.</p></div><details style="margin-top:12px"><summary>استعداد البث متعدد المنصات</summary><p class="small">جميع المنصات الخارجية معطلة. التسجيل المرئي معطل حتى اعتماد محرّك الحركة؛ اختبار الاتصال المحلي لا يرسل أي محتوى لمنصة بث. لا يُفتح بث عام حتى يراجع المالك موافقات العمل والتراخيص وصلاحيات المنصات والتكلفة.</p><div class="queue" id="destinations"></div><div class="controls" style="margin-top:8px"><button id="recordLocal" type="button">تسجيل تجريبي محلي</button><button id="stopRecord" type="button" disabled>إنهاء التسجيل</button></div><div id="recordResult" class="small" aria-live="polite"></div></details><details style="margin-top:12px"><summary>سجل الاختبار</summary><div id="log" class="log"></div></details><p class="small">الصوت التجريبي: tiny-voca-arabic v2.1 (Apache-2.0، صوت am6 الاصطناعي). حركة الوجه الحقيقية قيد الاختبار؛ الفيديو المرجعي المسجل منفصل عن الردود. الربط المستقبلي: YouTube / Facebook / TikTok بعد التحقق من الصلاحيات. لا مصروفات إضافية.</p></div></section>
 diff --git a/dist/lease16.mjs b/dist/lease16.mjs
 new file mode 100644
-index 0000000..6d6e2b6
+index 0000000..a8e9ade
 --- /dev/null
 +++ b/dist/lease16.mjs
 @@ -0,0 +1,44 @@
 +import {validatePack} from './lesson-pack.mjs'
 +
-+const pdf='https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on#page='
-+const ref=(label,page)=>({label:'IFRS 16 · '+label+' · 2022',url:pdf+page})
++import {citation,registry} from './references.mjs'
 +const scenario='مطبعة افتراضية استأجرت ماكينة محددة سنتين. الدفعة 12,100 وحدة نقدية في نهاية كل سنة.'
 +const section=(id,title,body,text,source,entry=null,breakAfter=false)=>({id,title,body,text,source,entry,breakAfter})
 +const answer=(id,source,text,...aliases)=>({id,source,text,aliases})
 +const payment=(interest,principal)=>[['مصروف الفائدة',interest,0],['التزام الإيجار',principal,0],['النقدية',0,12100]]
 +export const lease=validatePack({
-+ schema:1,id:'ifrs16-lessee',version:'1.0.0',review:'draft',effective:'2019-01-01',wpm:125,
++ schema:1,id:'ifrs16-lessee',version:'1.1.0',registryVersion:registry.version,authorship:'original',periodStart:'2026-01-01',review:'draft',effective:'2019-01-01',wpm:125,
 + title:'IFRS 16 | من أول يوم لآخر دفعة',scenario,
 + sources:{
-+  overview:{label:'IFRS Foundation · IFRS 16',url:'https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/'},
-+  initial:ref('22–27',10),depreciation:ref('31–32',11),interest:ref('36–37',11)
++  initial:citation('ifrs16.2022.start'),discount:citation('ifrs16.2022.pv'),
++  depreciation:citation('ifrs16.2022.dep'),interest:citation('ifrs16.2022.interest'),
++  effectiveDate:citation('ifrs16.2022.date')
 + },
 + sections:[
 + section('case','هل نسجل 24,200 يوم الاستلام؟',scenario,
-+ 'تخيّل إنك محاسب المطبعة. الماكينة جاهزة للاستخدام النهارده، والمطبعة بتتحكم في استخدامها. هنفترض إن العقد إيجار من غير إعفاءات. هندفع اتناشر ألف ومية آخر كل سنة لمدة سنتين. هل نسجل مجموع الدفعتين دلوقتي؟','overview'),
++ 'تخيّل إنك محاسب المطبعة. الماكينة جاهزة للاستخدام النهارده، والمطبعة بتتحكم في استخدامها. هنفترض إن العقد إيجار من غير إعفاءات. هندفع اتناشر ألف ومية آخر كل سنة لمدة سنتين. هل نسجل مجموع الدفعتين دلوقتي؟','initial'),
 + section('pv','ليه بنخصم الدفعات؟','12,100 ÷ 1.10 + 12,100 ÷ 1.10² = 11,000 + 10,000',
-+ 'المعدل الضمني مش سهل نحدده، فافترضنا معدل اقتراض إضافي للمستأجر عشرة في المية سنوياً. دي فرضية للمثال. أول دفعة قيمتها النهارده حداشر ألف، والتانية عشرة آلاف لأنها أبعد بسنة. يبقى الالتزام واحد وعشرين ألف.','initial'),
++ 'المعدل الضمني مش سهل نحدده، فافترضنا معدل اقتراض إضافي للمستأجر عشرة في المية سنوياً. دي فرضية للمثال. أول دفعة قيمتها النهارده حداشر ألف، والتانية عشرة آلاف لأنها أبعد بسنة. يبقى الالتزام واحد وعشرين ألف.','discount'),
 + section('open','قيد بدء الإيجار','بلا مقدم أو حوافز أو تكاليف مباشرة أولية أو التزام إعادة تأهيل.',
 + 'إحنا اشترينا حق استخدام، مش ملكية الماكينة. في حالتنا مفيش بنود إضافية تعدّل التكلفة، فسجّل حق الاستخدام مدين، والتزام الإيجار دائن بنفس القيمة. لو فيه دفعة مقدمة، التساوي ده مش مضمون. خلينا ناخد سؤال.','initial',
 + [['حق الاستخدام',21000,0],['التزام الإيجار',0,21000]],true),
@@ -237,21 +311,22 @@ index 0000000..6d6e2b6
 + ],
 + poll:['إزاي الدفعة المقدمة تغيّر القيد؟','تعديل مدة الإيجار','تسوية رصيد الالتزام في جدول بيانات'],
 + answers:[
-+ answer('rate','initial','بنستخدم المعدل الضمني لو سهل تحديده، وإلا معدل الاقتراض الإضافي للمستأجر. العشرة في المية افتراض تدريبي، مش نسبة ثابتة في المعيار.','معدل الخصم','معدل الخصم المستخدم','سعر الخصم','معدل الاقتراض الإضافي','discount rate','incremental borrowing rate','implicit rate','استخدمنا 10','اخترنا عشرة في المية','خصمنا بعشرة في المية','which discount rate should i use'),
-+ answer('pv','initial','بنخصم كل دفعة لحد يوم البدء. في المثال حداشر ألف زائد عشرة آلاف يساوي واحد وعشرين ألف، مش إجمالي النقد المدفوع.','القيمة الحالية','قيمة الالتزام في البداية','التزام الإيجار في البداية','present value','initial liability','pv','وصلنا لرقم 21000','وصلنا لرقم 21 000','initial lease liability measured','measure initial liability'),
++ answer('rate','discount','بنستخدم المعدل الضمني لو سهل تحديده، وإلا معدل الاقتراض الإضافي للمستأجر. العشرة في المية افتراض تدريبي، مش نسبة ثابتة في المعيار.','معدل الخصم','معدل الخصم المستخدم','سعر الخصم','معدل الاقتراض الإضافي','discount rate','incremental borrowing rate','implicit rate','استخدمنا 10','اخترنا عشرة في المية','خصمنا بعشرة في المية','which discount rate should i use'),
++ answer('pv','discount','بنخصم كل دفعة لحد يوم البدء. في المثال حداشر ألف زائد عشرة آلاف يساوي واحد وعشرين ألف، مش إجمالي النقد المدفوع.','القيمة الحالية','قيمة الالتزام في البداية','التزام الإيجار في البداية','present value','initial liability','pv','وصلنا لرقم 21000','وصلنا لرقم 21 000','initial lease liability measured','measure initial liability'),
 + answer('open','initial','يوم البدء في المثال، حق الاستخدام مدين والتزام الإيجار دائن بواحد وعشرين ألف. المقدم والحوافز والتكاليف المباشرة الأولية ممكن تغيّر تكلفة الحق.','قيد البداية','قيد الاستلام','القيد الأول','حق الاستخدام','right of use asset','rou asset','initial journal entry','opening entry'),
 + answer('interest1','interest','فايدة أول سنة ألفين ومية، عشرة في المية من واحد وعشرين ألف. باقي الدفعة، عشرة آلاف، بيقلل أصل الالتزام.','فايدة أول سنة','فائدة السنة الأولى','الفايدة أول سنة','الفائدة السنة الأولى','فائدة أول سنة','فايدة السنة الأولى','الفائدة في أول سنة','year 1 interest','first year interest','interest first year','interest year 1'),
 + answer('interest2','interest','رصيد بداية السنة التانية حداشر ألف، فالعشرة في المية بتطلع ألف ومية. بعد الدفعة التانية الالتزام صفر.','فايدة تاني سنة','فائدة السنة الثانية','الفايدة السنة التانية','فايدة السنة التانية','فائدة تاني سنة','second year interest','year 2 interest','interest year 2'),
 + answer('depreciation','depreciation','في المثال المنفعة متساوية، ومفيش انتقال ملكية أو خيار شراء. مدة العقد أقصر من العمر النافع. بنقسم واحد وعشرين ألف على سنتين، فالإهلاك السنوي عشرة آلاف وخمسمية.','الإهلاك','اهلاك','قسط الإهلاك','إهلاك حق الاستخدام','depreciation','annual depreciation','depreciate right of use asset','depreciate rou asset','depreciation calculated','بنحسب الاهلاك السنوي','rou depreciation'),
-+ answer('date','overview','بداية التطبيق الإلزامي للفترات السنوية اللي بتبدأ في أول يناير ٢٠١٩ أو بعده.','تاريخ التطبيق','بدأ امتى','تاريخ السريان','effective date','when effective')
++ answer('date','effectiveDate','بداية التطبيق الإلزامي للفترات السنوية اللي بتبدأ في أول يناير ٢٠١٩ أو بعده.','تاريخ التطبيق','بدأ امتى','تاريخ السريان','effective date','when effective')
 + ]
 +},{rehearsal:true})
 diff --git a/dist/lesson-pack.mjs b/dist/lesson-pack.mjs
 new file mode 100644
-index 0000000..b40c569
+index 0000000..c8f905e
 --- /dev/null
 +++ b/dist/lesson-pack.mjs
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,68 @@
++import {checkReferences} from './references.mjs'
 +import {normalize,moderate} from './engine.mjs'
 +
 +const check=(ok,key)=>{if(!ok)throw Error('Invalid lesson: '+key)}
@@ -293,9 +368,11 @@ index 0000000..b40c569
 + for(const a of p.answers){
 +  check(string(a.text)&&unique(a.aliases)&&Object.hasOwn(p.sources,a.source),'answer')
 + }
++ checkReferences(p,asOf)
 + return freeze(p)
 +}
 +export function sectionSlide(p,index){
++ checkReferences(p)
 + const s=p.sections[index]
 + return {title:s.title,body:s.body,headers:s.entry?['الحساب','مدين','دائن']:[],
 +  rows:(s.entry||[]).map(([name,d,c])=>[name,d.toLocaleString('en-US'),c.toLocaleString('en-US')]),source:p.sources[s.source]}
@@ -310,6 +387,7 @@ index 0000000..b40c569
 + if(moderate(q).blocked)return {kind:'blocked',known:false}
 + if(/^(السلام عليكم|اهلا|اهلا وسهلا|صباح الخير|مساء الخير|ازيك|hello|hi|good morning)$/.test(clean(q)))
 +  return {known:true,kind:'greeting',text:'أهلاً بيك معانا، اسأل عن مثال الإيجار من غير أي بيانات خاصة.'}
++ try{checkReferences(p)}catch{return {known:false,kind:'review',text:'المرجع محتاج مراجعة قبل الإجابة.'}}
 + const target=key(q)
 + const hits=p.answers.filter(a=>target&&a.aliases.some(alias=>key(alias)===target))
 + if(hits.length!==1)return {known:false,kind:'review',text:'محتاجين توضيح أو مراجعة بشرية. اسأل عن نقطة واحدة في المثال من غير بيانات خاصة.'}
@@ -466,6 +544,127 @@ index 1fe8568..5a656ad 100644
 @@ -24 +25 @@ export class PrivateProgramMonitor{
 - stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.source.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.source.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.setStatus(state,reason)}
 + stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.bus.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.bus.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.canvas.getContext('2d').clearRect(0,0,this.canvas.width,this.canvas.height);this.setStatus(state,reason)}
+diff --git a/dist/reference-gate.mjs b/dist/reference-gate.mjs
+new file mode 100644
+index 0000000..18ee5f7
+--- /dev/null
++++ b/dist/reference-gate.mjs
+@@ -0,0 +1,23 @@
++import {registry,checkReferences} from './references.mjs'
++import {validatePack} from './lesson-pack.mjs'
++
++// Exact editorial snapshots. A matching rehearsal is not approval to publish.
++// Only a separate review change may register a publishable payload.
++const allowed=Object.freeze({
++ rehearsal:['6d5ada872b5d74d3c2fd20487e5d9ee1c4f86b3e2576d92eb83be3bf144cc703'],
++ publication:[]
++})
++async function digest(value){
++ const bytes=new TextEncoder().encode(JSON.stringify(value))
++ const result=await crypto.subtle.digest('SHA-256',bytes)
++ return Array.from(new Uint8Array(result),x=>x.toString(16).padStart(2,'0')).join('')
++}
++export async function gate(input,mode='publication'){
++ if(!Object.hasOwn(allowed,mode))throw Error('gate mode')
++ const pack=validatePack(input,{rehearsal:mode==='rehearsal'})
++ checkReferences(pack)
++ if(await digest(registry)!=='ecd394adb2475689d2341115d3c324525a48385ff532c8fb175b764d1762c9db')
++  throw Error('Registry snapshot requires review')
++ if(!allowed[mode].includes(await digest(pack)))throw Error('Content snapshot requires review')
++ return pack
++}
+diff --git a/dist/references.mjs b/dist/references.mjs
+new file mode 100644
+index 0000000..e9d4824
+--- /dev/null
++++ b/dist/references.mjs
+@@ -0,0 +1,86 @@
++// Public metadata only. The index is discovery input, never proof of a paragraph.
++const base='https://www.ifrs.org/issued-standards/list-of-standards/'
++const pdf='https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on'
++const verifiedOn='2026-12-25'
++const licence='publisher copyright; link only; no reproduction'
++const overview=(slug,issued,effective,transition)=>({
++ url:base+slug+'/',issued,effective,transition,licence,availability:'official overview',
++ status:'verified-metadata',verifiedOn
++})
++const pending=(url,issued=null)=>({url,issued,effective:null,transition:null,licence,availability:'index only',status:'needs-review',verifiedOn:null})
++function freeze(o){
++ if(o&&typeof o==='object'){Object.values(o).forEach(freeze);Object.freeze(o)}
++ return o
++}
++const evidence=(paragraphs,page,topic)=>({
++ standard:'IFRS16',edition:'2022-issued',paragraphs,topic,url:pdf+'#page='+page,
++ label:'IFRS 16 · § '+paragraphs.join(', ')+' · 2022',verifiedOn,status:'verified-locator',
++ licence,availability:'official link; access subject to publisher terms'
++})
++export const registry=freeze({
++ schema:1,version:'2026.12.25.1',index:'bmkamel/bmk-badp#714@208b42d',
++ standards:{
++  IFRS16:overview('ifrs-16-leases','2016-01','2019-01-01',{replaces:['IAS17','IFRIC4','SIC15','SIC27'],early:'requires IFRS 15; unsupported here'}),
++  IAS1:overview('ias-1-presentation-of-financial-statements','2007-09','2009-01-01',{successor:'IFRS18'}),
++  IFRS18:overview('ifrs-18-presentation-and-disclosure-in-financial-statements','2024-04-09','2027-01-01',{replaces:['IAS1'],early:true}),
++  'IFRS-CF-2018-SUMMARY':pending('https://www.ifrs.org/content/dam/ifrs/project/conceptual-framework/fact-sheet-project-summary-and-feedback-statement/conceptual-framework-project-summary.pdf','2018'),
++  'IPSAS-HB-2025':pending('https://www.ipsasb.org/publications/2025-handbook-international-public-sector-accounting-pronouncements','2025-05-05'),
++  'ISA-HB-2025':pending('https://www.iaasb.org/news-events/2025-09/iaasb-2025-handbook-now-available-digital-access-and-print-orders','2025-09')
++ },
++ sources:{
++  'ifrs16.2022.start':evidence(['22','23','24'],10,'recognition and initial cost'),
++  'ifrs16.2022.pv':evidence(['26','27'],10,'discounting fixed payments'),
++  'ifrs16.2022.dep':evidence(['31','32'],11,'depreciation period'),
++  'ifrs16.2022.interest':evidence(['36','37'],11,'liability rollforward'),
++  'ifrs16.2022.date':evidence(['C1'],43,'mandatory application')
++ }
++})
++const requireValid=(ok,reason)=>{if(!ok)throw Error('Reference gate: '+reason)}
++const iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
++export function applicable(id,{asOf=new Date().toISOString().slice(0,10),periodStart=asOf,early18=false}={}){
++ requireValid(iso(asOf)&&iso(periodStart)&&periodStart<=asOf&&typeof early18==='boolean','period')
++ requireValid(Object.hasOwn(registry.standards,id),'unknown standard')
++ const s=registry.standards[id]
++ requireValid(s.status==='verified-metadata'&&s.effective,'metadata pending')
++ const replacement=registry.standards.IFRS18
++ if(id==='IAS1'||id==='IFRS18'){
++  if(early18)requireValid(asOf>=replacement.issued,'early adoption before issuance confirmed')
++  const applies18=periodStart>=replacement.effective||early18
++  if(id==='IFRS18')return applies18
++  if(applies18)return false
++ }
++ return periodStart>=s.effective
++}
++export function citation(id){
++ requireValid(Object.hasOwn(registry.sources,id),'unknown source')
++ const s=registry.sources[id]
++ requireValid(s.status==='verified-locator'&&s.paragraphs.length,'missing paragraph')
++ return {id,standard:s.standard,edition:s.edition,paragraphs:[...s.paragraphs],label:s.label,url:s.url}
++}
++// Independent evidence map: a real paragraph about a different subject is insufficient.
++const map=freeze({
++ 'ifrs16-lessee@1.1.0':{
++  standard:'IFRS16',
++  sections:{case:'start',pv:'pv',open:'start',year1:'interest',dep:'dep',year2:'interest',check:'interest'},
++  answers:{rate:'pv',pv:'pv',open:'start',interest1:'interest',interest2:'interest',depreciation:'dep',date:'date'}
++ }
++})
++export function checkReferences(p,asOf=new Date().toISOString().slice(0,10)){
++ const policy=map[p.id+'@'+p.version]
++ requireValid(policy&&p.registryVersion===registry.version,'unregistered version')
++ requireValid(p.authorship==='original'&&p.effective===registry.standards[policy.standard].effective,'authorship or effective date')
++ requireValid(iso(p.periodStart)&&applicable(policy.standard,{asOf,periodStart:p.periodStart}),'not applicable')
++ for(const s of Object.values(p.sources)){
++  const expected=citation(s.id)
++  requireValid(Object.keys(s).length===Object.keys(expected).length&&Object.entries(expected).every(([k,v])=>JSON.stringify(s[k])===JSON.stringify(v)),'altered citation')
++  requireValid(s.standard===policy.standard&&registry.sources[s.id].verifiedOn<=asOf,'unverified as of date')
++ }
++ for(const group of ['sections','answers']){
++  requireValid(p[group].length===Object.keys(policy[group]).length,'incomplete claims')
++  for(const item of p[group]){
++   requireValid(Object.hasOwn(policy[group],item.id)&&Object.hasOwn(p.sources,item.source)&&
++    p.sources[item.source].id==='ifrs16.2022.'+policy[group][item.id],'claim evidence')
++  }
++ }
++ return true
++}
 diff --git a/dist/studio.mjs b/dist/studio.mjs
 index bed8de5..cfe65c5 100644
 --- a/dist/studio.mjs
@@ -739,10 +938,10 @@ index 0000000..2a2fb85
 +    interaction()
 diff --git a/test_lesson.py b/test_lesson.py
 new file mode 100644
-index 0000000..cecd3eb
+index 0000000..f8109ac
 --- /dev/null
 +++ b/test_lesson.py
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,53 @@
 +"""Private synthetic lecture, question break, answer and poll through /dist/."""
 +from soak import setup,server,sync_playwright
 +from test_interaction import active,quiet
@@ -786,6 +985,10 @@ index 0000000..cecd3eb
 +    reqs=http.requests
 +    assert [r['cue']['lesson']['part'] for r in reqs]==['case','pv','open','answer:rate','answer:greeting','answer:depreciation','year1','dep','year2','check']
 +    assert all(r['cue']['sceneId']=='board' and r['cue']['lesson']['review']=='draft' for r in reqs)
++    evidence=[r['cue']['lesson']['evidence'] for r in reqs]
++    assert evidence[4] is None
++    assert [e['id'].split('.')[-1] for e in evidence if e]==['start','pv','start','pv','dep','interest','dep','interest','interest']
++    assert evidence[3]['paragraphs']==['26','27'] and evidence[5]['paragraphs']==['31','32']
 +    assert len(set(r['cue']['slideId'] for r in reqs))==10
 +    assert page.text_content('#log').count('مدة الوسائط المستلمة 1000 ms')==10,page.text_content('#log')
 +    assert not errors,errors
@@ -924,3 +1127,99 @@ index 0000000..713f991
 + assert.equal(retrieve(p,q).kind,k,q)
 +}
 +console.log('Validated pack, PV, postings, 2-year close, all aliases and boundaries')
+diff --git a/test_reference_page.py b/test_reference_page.py
+new file mode 100644
+index 0000000..44fedff
+--- /dev/null
++++ b/test_reference_page.py
+@@ -0,0 +1,37 @@
++"""Mutate local pack responses only. The live studio must refuse them before speaking."""
++from pathlib import Path
++from soak import server, sync_playwright, os
++
++http=server()
++http.frames=20
++origin=f'http://127.0.0.1:{http.server_port}'
++with sync_playwright() as p:
++    browser=p.chromium.launch(executable_path=os.environ['CHROMIUM'])
++    for old,new in [('ifrs16.2022.pv','ifrs16.2022.unknown'),
++                    ("'discount'),","'interest'),"),
++                    ('2026-01-01','2018-01-01'),
++                    ('2019-01-01','2018-01-01'),
++                    ('قيد بدء الإيجار','اختبار تغيير المحتوى')]:
++        page=browser.new_page()
++        page.set_default_timeout(6000)
++        errors=[]
++        page.on('pageerror',lambda e:errors.append(str(e)))
++        source=Path('dist/lease16.mjs').read_text()
++        assert old in source
++        page.route(origin+'/dist/lease16.mjs',lambda route:route.fulfill(
++            content_type='text/javascript',body=source.replace(old,new,1)))
++        page.goto(origin+'/dist/')
++        page.wait_for_function("document.querySelector('#lesson option[value=blocked]')?.disabled===true")
++        assert page.locator('#lesson option:enabled').count()>0
++        assert 'من أول يوم' not in page.text_content('#lesson')
++        page.check('#muse')
++        page.uncheck('#auto')
++        page.fill('#comment','IFRS 16')
++        page.press('#comment','Enter')
++        page.locator('#queue .qrow button').first.click()
++        page.wait_for_selector('#status:text("المرجع موقوف")')
++        assert not http.requests and not errors,errors
++        page.close()
++    browser.close()
++http.shutdown()
++print('PASS: 5 rejected lesson responses, no renderer requests')
+diff --git a/test_references.mjs b/test_references.mjs
+new file mode 100644
+index 0000000..be6908f
+--- /dev/null
++++ b/test_references.mjs
+@@ -0,0 +1,47 @@
++import assert from 'node:assert/strict'
++import {registry,applicable,citation,checkReferences} from './dist/references.mjs'
++import {gate} from './dist/reference-gate.mjs'
++import {lease} from './dist/lease16.mjs'
++import {retrieve,sectionSlide} from './dist/lesson-pack.mjs'
++
++for(const [periodStart,early18,expected] of [
++ ['2026-01-01',false,'IAS1'],['2026-12-31',false,'IAS1'],
++ ['2026-01-01',true,'IFRS18'],['2027-01-01',false,'IFRS18']
++]){
++ const opts={periodStart,early18,asOf:'2027-06-01'}
++ for(const id of ['IAS1','IFRS18'])assert.equal(applicable(id,opts),expected===id)
++}
++assert.equal(applicable('IAS1',{asOf:'2026-12-25'}),true)
++assert.equal(applicable('IFRS18',{asOf:'2026-12-25'}),false)
++assert.throws(()=>applicable('IFRS18',{asOf:'2023-01-01',early18:true}))
++assert.throws(()=>applicable('IAS1',{asOf:'2026-02-30'}))
++assert.throws(()=>applicable('IAS1',{asOf:'2026-12-25',periodStart:'2027-01-01'}))
++for(const id of ['IPSAS-HB-2025','ISA-HB-2025','IPSAS47','IFRS99','constructor'])assert.throws(()=>applicable(id))
++assert.throws(()=>citation('ifrs16.2022.fake'))
++assert.throws(()=>checkReferences(lease,'2026-12-24'))
++assert.equal(registry.sources['ifrs16.2022.date'].paragraphs[0],'C1')
++assert.equal((await gate(lease,'rehearsal')).id,lease.id)
++await assert.rejects(gate(lease),/review/)
++const forged={...lease,review:'reviewed',reviewer:'test',reviewedOn:'2026-12-25'}
++await assert.rejects(gate(forged),/snapshot/)
++for(const tamper of [
++ p=>delete p.sources.discount,p=>p.sources.discount.paragraphs=[],
++ p=>p.sources.interest.paragraphs=['999'],p=>p.sources.initial.label='IFRS 18 §1',
++ p=>p.sources.discount.url='https://www.ifrs.org/invented',
++ p=>p.sources.discount.localPath='private',p=>p.sources.discount.edition='2001',
++ p=>p.sections[0].source='interest',p=>p.answers[0].source='initial',
++ p=>p.periodStart='2018-01-01',p=>p.effective='2018-01-01',
++ p=>p.registryVersion='old',p=>p.authorship='reproduction'
++]){
++ const p=structuredClone(lease)
++ tamper(p)
++ await assert.rejects(gate(p,'rehearsal'))
++ assert.equal(retrieve(p,'discount rate').kind,'review')
++ assert.throws(()=>sectionSlide(p,0))
++}
++for(const tamper of [p=>p.sections[0].text='invented paragraph 999',p=>p.attachment='private',p=>p.answers[0].text='unauthorized replacement']){
++ const p=structuredClone(lease)
++ tamper(p)
++ await assert.rejects(gate(p,'rehearsal'),/snapshot/)
++}
++console.log('PASS transition, missing and mismatched evidence, private fields, content pins, blocked publication')

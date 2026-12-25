@@ -107,7 +107,7 @@ index 0000000..42a84f6
 +4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..6949ff6
+index 0000000..0eded5c
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -116,7 +116,7 @@ index 0000000..6949ff6
 +import {createHash} from 'node:crypto'
 +import {readFileSync} from 'node:fs'
 +import assert from 'node:assert/strict'
-+const allowed=new Set(('episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const allowed=new Set(('episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
 +const git=(...args)=>execFileSync('git',args)
 +const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
 +for(const file of paths){
@@ -827,6 +827,44 @@ index bed8de5..cfe65c5 100644
 @@ -16 +30 @@ export class PresenterAdapter{
 - idle(){this.mode='idle';this.stage.classList.remove('moving','synced');this.video.pause();this.stage.dataset.rendererStatus=this.status}
 + idle(){if(this.stream){this.stream.cancel();this.canvas.getContext("2d").clearRect(0,0,this.canvas.width,this.canvas.height)}this.stream=null;this.status='PENDING_NEURAL_RENDERER';this.mode='idle';this.stage.classList.remove('moving','synced');this.video.pause();this.stage.dataset.rendererStatus=this.status}
+diff --git a/episode01/ASSEMBLY.md b/episode01/ASSEMBLY.md
+new file mode 100644
+index 0000000..27930ec
+--- /dev/null
++++ b/episode01/ASSEMBLY.md
+@@ -0,0 +1,32 @@
++# EP01 private assembly and QC
++
++The source release remains a draft. No approved recordings, human academic sign-off or release authorization are included. Use on a private local machine. Never commit input manifests, review evidence, media, plans, captions derived from recordings, temporary clips or exports. The plan contains absolute paths. No network service, model, account, GPU or publishing step is needed.
++
++## Reproduce
++
++Keep assemble.py, test_assembly.py and boards.py beside the original EP01.md, README.md and cues.json in media-studio/episodes/01 or the patched episode01 directory. Use Python 3.10+, FFmpeg and FFprobe (tested 7.1.6 with libx264, AAC and drawtext). Use the verified production ZIP extracted into a private boards directory, or rebuild with verify_boards.py per BOARDS.md. The bare SVG-only export lacks PNGs. Do not edit those manifests. Work under a private root outside the repository.
++
++    umask 077
++    python test_assembly.py /private/boards
++    python assemble.py --template > /private/input.json
++    python assemble.py /private/input.json /private/boards /private/plan-01
++    python assemble.py /private/input.json /private/boards /private/review-01 --render
++
++The blank template intentionally fails. Supply all 66 ordered rows with their existing turnId and speakerId. Each row must carry explicit rights and review set to approved by the owner/reviewer for this private use. No automatic approval or identity inference. Use actual lowercase SHA-256 digests for videoSHA256 and separate audioSHA256, and optional leadSHA256. Paths are relative to the input JSON directory and may not resolve outside it.
++
++- Provide a local MOV or MP4 per turn in video, with a single audio track, or add audio as a separate synchronized WAV. Use zero-origin, speech-trimmed, matching-length sources. Remux or trim beforehand if a track lacks duration metadata. Duration difference limit 50 ms, start offset limit 20 ms, video at least 20 fps. No leading edit holds or trailing writing pauses in speech files.
++- A complete source scene can occur in multiple rows with integer inMs and outMs covering each exact speech interval. These bounds apply to both files, with the end exclusive. Both are required together. Supply actual editorial boundaries from the recording. FFprobe measures tracks and checks cuts, it cannot identify spoken turns. Shared intervals must be ordered and disjoint. Each row must still identify its speaker. Example for two speakers in one 12 s file: first row 0–5200 ms and next row 5400–12000 ms. Source gaps are omitted. The cue holds are rebuilt.
++- panel layout places a presenter shot to the left of the instructional board without cropping. For approved finished two-shots use layout program and screenReview approved only for a 16:9 composite already containing the correct staged screen. It covers the full board during speech. The EDL is the reference for checking in-shot reveals. In either mode the board fills the frame between turns. Optional silent staging footage uses leadVideo, leadSHA256, leadRights and leadReview. Both approvals are required. Duration must match the hold within 20 ms. T007 requires a genuine eight-second walk-to-display shot for rendering. No fabricated walk or mouth motion.
++- Plan-only requires approved media. Rendering also requires academicReview approved and reviewRecord identifying a real independent sign-off. These fields are attestations, not authentication. The current scope still needs a human check of public-sector service potential and depreciation evidence. Nothing in this tool changes the studio publication gate. All plans carry publicationAllowed false.
++
++## Timing and output
++
++FFprobe measures the source audio and video independently. Speech ends at the audio duration or the supplied scene out-point. The 50 fps grid uses 20 ms frames. Staging rounds to the closest frame while carrying the residual into the next hold. At most 19 ms silent tail is added after speech to align the next cut. T028 scales the fractional payment reveal. Boards 09, 11 and 14 reveal at the designated speaker onset. Board 19 uses ten seconds of silence exactly once after T057, before T058 staging. Existing screen anchors and source hashes are retained. No automatic speech stretching.
++
++A fresh directory receives plan.json with ordered cut points, camera and board state changes, measured durations, caption segments with speaker IDs and FFmpeg argument arrays. review.srt preserves Arabic words and review.vtt adds voice spans. Caption boundaries are proportional within a measured turn, not forced alignment. Listen and correct individual phrases, especially specialist names and numerical reveals. Do not publish without checking against the actual sound.
++
++Render creates per-turn H.264/PCM MOV intermediates and concatenates them into H.264/AAC MP4 at 1920×1080, 50 fps, 48 kHz stereo. Allow disk space for intermediates and the private master. The incomplete MP4 is renamed private-review.mp4 only after stream/frame counts, duration checks, decode and non-silent signal in each turn pass. Read qc.json. A failure leaves diagnostics and intermediates in place. Start a new output directory after resolving it. No test verifies the substance of speech, lip motion, rights ownership or sign-off authenticity.
++
++## Synthetic evidence
++
++The test uses temporary generated colors and tones. It runs all 66 timing calculations under changed durations, tests a complete 66-row CLI plan with FFprobe on a synthetic scene, and encodes the T028 reveal. Only T056–T059 are joined in the four-turn test. The temporary fixture includes separate WAV, integrated audio, one shared scene, a staging shot and the writing hold. It checks the decoded colors and tone frequencies, onset differences, silence, manifest order, approval and range failures. Nothing in the test is an actual host or a completed programme.
 diff --git a/episode01/BOARDS.md b/episode01/BOARDS.md
 new file mode 100644
 index 0000000..0c28161
@@ -1119,6 +1157,299 @@ index 0000000..6206eaf
 +The unchanged POST /api/muse/v1/render takes sessionId, cueId, text, format and cue. Map cue.speakerId and cue.listenerId privately, reject unmapped identities. cue.turnId is editorial and repeatable. Each retry gets fresh transport IDs. player.cancel('expert') or player.cancel('cohost') blocks only that presenter and stops active media for that speaker. Await settlement, then resume the named speaker and retry the same turn. A failed or canceled turn never advances the cursor. Cancel any external staging timers in the caller. No automatic generation or upload.
 +
 +Run node test_episode.mjs and CHROMIUM=/path/to/chromium python test_episode.py with the MUSE.md dependencies. Browser verification used two independent real adapters in the /dist/ page context and a synthetic loopback server. All 66 completed turns matched the manifest, two additional turns were interrupted and retried, 68 session and cue ID pairs were unique, 330 frames were drawn on completed turns. Five 50 ms test cards per turn are unrelated to actual speech duration. No approved voice, real motion, compositor for shared shots, or finished video was tested.
+diff --git a/episode01/assemble.py b/episode01/assemble.py
+new file mode 100644
+index 0000000..83676a3
+--- /dev/null
++++ b/episode01/assemble.py
+@@ -0,0 +1,287 @@
++"""Private EP01 edit decision list and FFmpeg assembly. No publishing."""
++import array, argparse, hashlib, json, os, subprocess
++from pathlib import Path
++from fractions import Fraction
++from boards import PACK,T,PINS,stamp
++
++FPS=50
++FRAME=1000//FPS
++RATE=48000
++SOURCES={'scenes.estimated.json':'29f69f8d40550055603279a1f3fb3671401849ea72c4daa77076dc38f8168fc2',
++         'captions.estimated.json':'eea5c2170fd107ad20fd77dac1738185083b4f88dd97a8f5f93b2a8bc2d63c0c'}
++
++def check(ok,why):
++    if not ok:raise ValueError(why)
++
++def sha(path):
++    with path.open('rb') as f:
++        h=hashlib.sha256()
++        for buf in iter(lambda:f.read(1048576),b''):h.update(buf)
++    return h.hexdigest()
++
++def unique(items):
++    check(len(dict(items))==len(items),'duplicate JSON key')
++    return dict(items)
++
++def load(path):
++    return json.loads(path.read_text(encoding='utf8'),object_pairs_hook=unique)
++
++def local(root,name):
++    check(isinstance(name,str) and not Path(name).is_absolute(),'relative input required')
++    path=(root/name).resolve(strict=True)
++    check(path.is_relative_to(root.resolve()) and path.is_file(),'outside input root')
++    return path
++
++def assets(root):
++    for name,digest in SOURCES.items():
++        check(sha(local(root,name))==digest,'wrong board or caption manifest')
++    scenes=load(root/'scenes.estimated.json')['scenes']
++    captions=load(root/'captions.estimated.json')['segments']
++    check(len(scenes)==29 and len(captions)==333,'source counts')
++    for scene in scenes:
++        path=local(root,scene['assets']['png'])
++        with path.open('rb') as f:head=f.read(24)
++        check(head[:8]==b'\x89PNG\r\n\x1a\n' and head[16:24]==bytes.fromhex('0000078000000438'),'1920x1080 PNG required')
++        scene['pngSHA256']=sha(path)
++    return scenes,captions
++
++def probe(path):
++    info=json.loads(subprocess.check_output(['ffprobe','-v','error','-protocol_whitelist','file',
++        '-show_streams','-show_format','-of','json',str(path)]))
++    check(set(info['format']['format_name'].split(',')) & {'mov','mp4','wav','flac','matroska','webm'},'unsupported container')
++    return info['streams']
++
++def track(streams,kind):
++    found=[s for s in streams if s['codec_type']==kind]
++    check(len(found)==1,'need exactly one '+kind)
++    s=found[0]
++    check(not s.get('disposition',{}).get('attached_pic'),'cover image')
++    check('duration' in s and ('start_time' in s or s['codec_name'].startswith(('pcm','flac'))),'missing track timing')
++    check(abs(float(s.get('start_time',0)))<=.020,'non-zero track origin')
++    ms=round(float(s['duration'])*1000)
++    check(ms>0,'empty media')
++    return s,ms
++
++def template():
++    return dict(episode=PACK['id'],cueSHA256=PINS['cues.json'],mode='private-review',
++                academicReview='pending',reviewRecord='',turns=[
++        dict(turnId=t['id'],speakerId=t['cue']['speakerId'],video=t['id']+'.mov',
++             videoSHA256='',layout='panel',rights='pending',review='pending') for t in T])
++
++def identity(m,expected):
++    check(m.get('episode')==PACK['id'] and m.get('cueSHA256')==PINS['cues.json'],'wrong episode version')
++    rows=m['turns']
++    check(len(rows)==len(expected),'missing or extra turn')
++    for row,t in zip(rows,expected):
++        check(row['turnId']==t['id'] and row['speakerId']==t['cue']['speakerId'],'order, duplicate or speaker')
++        check(row.get('layout','panel') in ('panel','program'),'unknown shot layout')
++        check(row['rights']=='approved' and row['review']=='approved','media approval missing')
++    return rows
++
++def measure(m,root,expected):
++    rows=identity(m,expected)
++    cache={};last={};out=[]
++    for row in rows:
++        files={}
++        for key in ('video','audio'):
++            name=row.get(key,row['video'])
++            path=local(root,name)
++            if path not in cache:cache[path]=(sha(path),probe(path))
++            digest,streams=cache[path]
++            check(row[key+'SHA256' if key in row else 'videoSHA256']==digest,'media changed')
++            s,length=track(streams,key)
++            if key=='video':
++                if row.get('layout')=='program':
++                    check(s['width']*9==s['height']*16 and row.get('screenReview')=='approved','program requires verified 16:9 board composition')
++                check(Fraction(s['avg_frame_rate'])>=20 and s['width']>0,'invalid video')
++            files[key]=(digest,length)
++        v,a=files['video'][1],files['audio'][1]
++        check(abs(v-a)<=50,'A/V duration mismatch')
++        start=row.get('inMs',0);stop=row.get('outMs',a)
++        check(('inMs'in row)==('outMs'in row),'incomplete cut')
++        check(type(start)==type(stop)==int and 0<=start<stop<=a and stop<=v+50 and start<v,'bad scene interval')
++        for key,(digest,_) in files.items():
++            check(start>=last.get((key,digest),0),'reused or reversed media interval')
++            last[key,digest]=stop
++        if 'leadVideo' in row:
++            path=local(root,row['leadVideo'])
++            check(sha(path)==row['leadSHA256'] and row.get('leadReview')=='approved' and row.get('leadRights')=='approved','staging approval')
++            _,duration=track(probe(path),'video')
++            check(abs(duration-expected[len(out)]['cue']['holdMs'])<=FRAME,'staging duration')
++        out.append(dict(row,measuredVideoMs=v,measuredAudioMs=a,inMs=start,outMs=stop))
++    return out
++
++def timeline(expected,rows,scenes,captions):
++    check(len(expected)==len(rows),'duration count')
++    cursor=holdError=0;cuts=[];states=[];subs=[]
++    for t,row in zip(expected,rows):
++        check(t['id']==row['turnId'],'wrong measured turn')
++        cue=t['cue'];length=row['outMs']-row['inMs']
++        hold=cue['holdMs']+holdError
++        lead=((hold+FRAME//2)//FRAME)*FRAME
++        holdError=hold-lead
++        start=cursor+lead;end=start+length
++        post=cue['pauseMs']
++        padded=((end+FRAME-1)//FRAME)*FRAME
++        cut=dict(row,cutMs=cursor,speechMs=start,endSpeechMs=end,postMs=post,
++                 padMs=padded-end,endMs=padded+post,boardId=cue['boardId'],camera=cue['cameraId'])
++        cuts.append(cut)
++        for s in scenes:
++            if s['turnId']!=t['id']:continue
++            anchor=s['anchor']
++            offset=s['offsetMs']
++            if anchor=='speechMs' and offset:
++                offset=round(offset*length/t['targetMs']/FRAME)*FRAME
++                check(0<offset<length,'reveal outside speech')
++            when={'atMs':cursor,'speechMs':start,'endSpeech':padded}[anchor]+offset
++            states.append(dict(id=s['id'],startMs=when,turnId=t['id'],anchor=anchor,offsetMs=offset,
++                               png=s['assets']['png'],pngSHA256=s['pngSHA256']))
++        pieces=[c for c in captions if c['turnId']==t['id']]
++        check(' '.join(c['text'].replace('\n',' ') for c in pieces)==t['text'],'caption mismatch')
++        def retime(x):return start+round((x-t['speechMs'])*length/t['targetMs'])
++        for c in pieces:
++            x,y=retime(c['startMs']),retime(c['endMs'])
++            check(c['speakerId']==row['speakerId'] and start<=x<y<=end,'caption time or role')
++            subs.append(dict(c,startMs=x,endMs=y))
++        check(subs[-len(pieces)]['startMs']==start and subs[-1]['endMs']==end,'caption edges')
++        cursor=cut['endMs']
++    check(states and states[0]['startMs']==0,'missing initial screen')
++    for i,s in enumerate(states):
++        s['endMs']=states[i+1]['startMs'] if i+1<len(states) else cursor
++        check(s['startMs']<s['endMs'] and s['startMs']%FRAME==0,'screen timing')
++    check(all(a['endMs']<=b['startMs'] for a,b in zip(subs,subs[1:])),'overlapping captions')
++    return dict(durationMs=cursor,publicationAllowed=False,cuts=cuts,states=states,captions=subs,
++                captionTiming='measured turn boundaries; estimated within turns',fps=FPS,sampleRate=RATE)
++
++def subtitles(plan,out):
++    vtt='WEBVTT\n\nNOTE PRIVATE REVIEW - proportional within each measured turn\n\n';srt=''
++    for i,c in enumerate(plan['captions'],1):
++        times=stamp(c['startMs'])+' --> '+stamp(c['endMs'])
++        vtt+=f"{c['id']}\n{times}\n<v {c['speakerId']}>{c['text']}</v>\n\n"
++        srt+=f"{i}\n{times.replace('.',',')}\n{c['text']}\n\n"
++    (out/'review.vtt').write_text(vtt,encoding='utf8')
++    (out/'review.srt').write_text(srt,encoding='utf8')
++
++def ff(*args):
++    return ['ffmpeg','-nostdin','-n','-v','error','-xerror','-filter_complex_threads','2',*map(str,args)]
++
++def clip(row,states,root,art,target,synthetic):
++    # Full-size board during staging and writing. During speech preserve the entire shot in a side panel.
++    lead=row['speechMs']-row['cutMs']
++    total=row['endMs']-row['cutMs']
++    speech=total-lead-row['postMs']
++    start=row['inMs']/1000;length=(row['outMs']-row['inMs'])/1000
++    args=[];filters=[];parts=[]
++    for key in ('video','audio'):
++        name=row.get(key,row['video'])
++        args+=['-protocol_whitelist','file','-ss',str(start),'-t',str(length),'-i',str(local(root,name))]
++    for s in states:
++        lo=max(s['startMs'],row['cutMs']);hi=min(s['endMs'],row['endMs'])
++        if hi<=lo:continue
++        png=local(art,s['png'])
++        check(sha(png)==s['pngSHA256'],'changed board')
++        j=len(parts)
++        args+=['-loop','1','-framerate',str(FPS),'-t',str((hi-lo)/1000),'-i',str(png)]
++        filters.append(f'[{2+j}:v]trim=end_frame={(hi-lo)//FRAME},setpts=PTS-STARTPTS,format=yuv420p[b{j}]')
++        parts.append(f'[b{j}]')
++    check(parts,'empty board range')
++    filters.append(''.join(parts)+f'concat=n={len(parts)}:v=1:a=0,split[full][small]')
++    filters.append('[small]scale=1440:810,pad=1920:1080:480:135:color=0x0c2434[layout]')
++    width=1920 if row.get('layout')=='program' else 480
++    filters.append(f'[0:v]setpts=PTS-STARTPTS,fps={FPS},scale={width}:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,setpts=PTS+{lead}/{1000}/TB[shot]')
++    filters.append(f'[layout][shot]overlay=x=({width}-w)/2:y=(1080-h)/2:eof_action=pass[side]')
++    base='full'
++    if 'leadVideo' in row:
++        args+=['-protocol_whitelist','file','-i',str(local(root,row['leadVideo']))]
++        filters.append(f'[{2+len(parts)}:v]setpts=PTS-STARTPTS,fps={FPS},scale=1920:1080:force_original_aspect_ratio=decrease,setsar=1[stage]')
++        filters.append(f"[full][stage]overlay=x=(W-w)/2:y=(H-h)/2:enable='lt(n,{lead//FRAME})':eof_action=pass[staged]")
++        base='staged'
++    label=',drawtext=text=SYNTHETIC_TEST:fontsize=32:fontcolor=white:box=1:boxcolor=black:x=10:y=12' if synthetic else ''
++    filters.append(f"[{base}][side]overlay=enable='gte(n,{lead//FRAME})*lt(n,{(lead+speech)//FRAME})':eof_action=pass{label},fps={FPS},format=yuv420p[v]")
++    filters.append(f'[1:a]asetpts=PTS-STARTPTS,aresample={RATE},aformat=channel_layouts=stereo,adelay={lead}:all=1,apad,atrim=end_sample={total*48}[a]')
++    return ff(*args,'-filter_complex',';'.join(filters),'-map','[v]','-map','[a]','-map_metadata','-1',
++              '-c:v','libx264','-threads','3','-preset','veryfast','-crf','16','-bf','0','-c:a','pcm_s16le',target)
++
++def verify(path,ms,final=False):
++    streams=probe(path)
++    v,vm=track(streams,'video');a,am=track(streams,'audio')
++    check(v['codec_name']=='h264' and a['codec_name']==('aac' if final else 'pcm_s16le'),'codec')
++    check((v['width'],v['height'])==(1920,1080) and int(a['sample_rate'])==RATE,'output format')
++    check(int(v['nb_frames'])==ms//FRAME and vm==ms and abs(am-ms)<=FRAME,'duration/frame mismatch')
++    return {'videoMs':vm,'audioMs':am,'frames':int(v['nb_frames']),'video':'h264','audio':a['codec_name']}
++
++def audio_qc(path,cuts):
++    # One sequential decode. Silence is intentional during staging, not an entire turn.
++    peaks={}
++    with subprocess.Popen(ff('-i',path,'-vn','-ac','1','-ar','8000','-f','s16le','-'),stdout=subprocess.PIPE) as proc:
++        try:
++            for cut in cuts:
++                samples=proc.stdout.read((cut['endMs']-cut['cutMs'])*16)
++                start=(cut['speechMs']-cut['cutMs'])*16
++                stop=(cut['endSpeechMs']-cut['cutMs'])*16
++                check(len(samples)>=stop,'truncated audio')
++                peak=max(map(abs,array.array('h',samples[start:stop])))
++                check(peak>64,'missing or very quiet speech: '+cut['turnId'])
++                peaks[cut['turnId']]=peak
++            proc.stdout.read()
++            check(proc.wait()==0,'audio decode failed')
++        finally:
++            if proc.poll() is None:proc.kill()
++    return peaks
++
++def build(manifest,art,out,execute=False,fixture=False):
++    check(not out.exists(),'use a fresh private output directory')
++    m=load(manifest);root=manifest.resolve().parent
++    expected=T[55:59] if fixture else T
++    identity(m,expected)
++    check(m.get('mode')==('synthetic-test' if fixture else 'private-review'),'wrong mode')
++    if execute and not fixture:
++        check(m.get('academicReview')=='approved' and isinstance(m.get('reviewRecord'),str)
++              and m['reviewRecord'].strip(),'human review pending')
++        check('leadVideo' in m['turns'][6],'T007 needs approved walk-to-screen staging')
++    scenes,caps=assets(art)
++    plan=timeline(expected,measure(m,root,expected),scenes,caps)
++    check(fixture or (len(plan['states'])==29 and len(plan['captions'])==333),'incomplete timeline')
++    plan.update(reviewRecord=m.get('reviewRecord'),mode=m['mode'],academicReview=m.get('academicReview','pending'),sourceSHA256=PINS)
++    out=out.resolve()
++    out.mkdir(mode=0o700,parents=True)
++    subtitles(plan,out)
++    clips=[r['turnId']+'.mov' for r in plan['cuts']]
++    (out/'clips.txt').write_text(''.join(f"file '{name}'\n" for name in clips))
++    cmds=[clip(row,plan['states'],root,art,out/name,fixture) for row,name in zip(plan['cuts'],clips)]
++    target=out/('SYNTHETIC_TEST.mp4' if fixture else 'private-review.mp4')
++    tmp=out/'incomplete.mp4'
++    cmds.append(ff('-f','concat','-safe','1','-i',out/'clips.txt','-map','0:v','-map','0:a','-c:v','copy',
++                   '-c:a','aac','-b:a','192k','-movflags','+faststart',tmp))
++    plan['ffmpegArgv']=cmds
++    (out/'plan.json').write_text(json.dumps(plan,ensure_ascii=False,indent=2))
++    if execute:
++        for cmd,row,name in zip(cmds[:-1],plan['cuts'],clips,strict=True):
++            for key in ('video','audio','leadVideo'):
++                if key in row:
++                    pin='leadSHA256' if key=='leadVideo' else key+'SHA256'
++                    check(sha(local(root,row[key]))==row[pin],'media changed after planning')
++            subprocess.run(cmd,check=True)
++            verify(out/name,row['endMs']-row['cutMs'])
++        subprocess.run(cmds[-1],check=True)
++        report=verify(tmp,plan['durationMs'],True)
++        subprocess.run(ff('-i',tmp,'-f','null','-'),check=True)
++        report['turnPeaksS16']=audio_qc(tmp,plan['cuts'])
++        tmp.rename(target)
++        (out/'qc.json').write_text(json.dumps(report,indent=2))
++    return plan
++
++if __name__=='__main__':
++    os.umask(0o077)
++    import sys
++    if sys.argv[1:]==['--template']:
++        print(json.dumps(template(),indent=2))
++        raise SystemExit
++    parser=argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('manifest',type=Path)
++    parser.add_argument('boards',type=Path)
++    parser.add_argument('out',type=Path)
++    parser.add_argument('--render',action='store_true')
++    args=parser.parse_args()
++    result=build(args.manifest,args.boards,args.out,args.render)
++    print('Private plan:',len(result['cuts']),'turns,',result['durationMs'],'ms')
 diff --git a/episode01/boards.py b/episode01/boards.py
 new file mode 100644
 index 0000000..8d62e77
@@ -4301,6 +4632,131 @@ index 0000000..1f87fab
 +    }
 +  ]
 +}
+diff --git a/episode01/test_assembly.py b/episode01/test_assembly.py
+new file mode 100644
+index 0000000..24bf217
+--- /dev/null
++++ b/episode01/test_assembly.py
+@@ -0,0 +1,119 @@
++"""Private loopback only. Run with the verified board export directory."""
++from assemble import *
++import array, sys
++from copy import deepcopy
++import tempfile
++
++art=Path(sys.argv[1]).resolve()
++scenes,caps=assets(art)
++rows=[dict(turnId=t['id'],speakerId=t['cue']['speakerId'],inMs=0,outMs=t['targetMs']+i*37,rights='approved',review='approved') for i,t in enumerate(T)]
++m=dict(episode=PACK['id'],cueSHA256=PINS['cues.json'],turns=rows,mode='synthetic-test')
++plan=timeline(T,identity(m,T),scenes,caps)
++assert [len(plan[k]) for k in ('cuts','states','captions')]==[66,29,333]
++assert [s['id'] for s in plan['states']]==[s['id'] for s in scenes]
++assert plan['durationMs']==sum(x['endMs']-x['cutMs'] for x in plan['cuts'])
++assert plan['durationMs']!=PACK['targetMs']
++for s in plan['states']:
++    c=next(r for r in plan['cuts'] if r['turnId']==s['turnId'])
++    if s['id'].endswith('answer') and c['boardId'] in ['09','11','14']:assert s['startMs']==c['speechMs']
++    if s['id'].endswith('hold'):assert s['endMs']-s['startMs']==10000
++    if s['id']=='EP01-B10-detail':assert abs((s['startMs']-c['speechMs'])/(c['endSpeechMs']-c['speechMs'])-.62)<.002
++assert [c['turnId'] for c in plan['cuts']]==[t['id'] for t in T]
++print('PASS simulated 66 durations, 29 reveals, 333 captions',plan['durationMs'])
++def reject(fn):
++    try:fn()
++    except (ValueError,FileNotFoundError):return
++    raise AssertionError('unexpected acceptance')
++for change in [lambda r:r.pop(),lambda r:r.reverse(),lambda r:r.insert(1,r[0]),
++               lambda r:r[0].update(review='pending'),lambda r:r[1].update(rights='pending'),
++               lambda r:r[0].update(speakerId='unknown'),lambda r:r[1].update(turnId='T001')]:
++    bad=deepcopy(m);change(bad['turns']);reject(lambda:identity(bad,T))
++
++with tempfile.TemporaryDirectory() as tmp:
++    root=Path(tmp)
++    # Whole CLI preflight on a single synthetic scene with 66 ordered edit ranges.
++    sample=root/'SYNTHETIC.mov'
++    subprocess.run(ff('-f','lavfi','-i','color=purple:s=320x180:r=50',
++        '-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','66',
++        '-vf','drawtext=text=SYNTHETIC_PLAN:fontsize=18:fontcolor=white:x=10:y=22',
++        '-c:v','libx264','-bf','0','-c:a','pcm_s16le',sample),check=True)
++    draft=template()
++    digest=sha(sample)
++    for i,row in enumerate(draft['turns']):
++        row.update(video=sample.name,videoSHA256=digest,inMs=i*1000,outMs=(i+1)*1000,rights='approved',review='approved')
++    form=root/'plan-test.json'
++    form.write_text(json.dumps(draft))
++    assert all(r['rights']=='pending' for r in template()['turns'])
++    wrong=deepcopy(draft)
++    wrong['turns'][0]['layout']='program'
++    reject(lambda:measure(wrong,root,T))
++    reject(lambda:build(form,art,root/'blocked',True))
++    subprocess.run([sys.executable,str(Path(__file__).with_name('assemble.py')),form,art,root/'plan'],check=True)
++    full=load(root/'plan/plan.json')
++    assert len(full['ffmpegArgv'])==67 and len(full['states'])==29 and len(full['captions'])==333
++    assert not full['publicationAllowed'] and not (root/'plan/private-review.mp4').exists()
++    # Exercise a measured mid-sentence board change through the real filter graph.
++    subprocess.run(full['ffmpegArgv'][27],check=True)
++    cut=full['cuts'][27]
++    verify(root/'plan/T028.mov',cut['endMs']-cut['cutMs'])
++    silent=root/'silence.wav'
++    subprocess.run(ff('-f','lavfi','-i','anullsrc=r=8000:cl=mono','-t','1',silent),check=True)
++    reject(lambda:audio_qc(silent,[dict(turnId='T001',cutMs=0,speechMs=0,endSpeechMs=1000,endMs=1000)]))
++    subset=T[55:59]
++    m['turns']=rows[55:59]
++    # Two independent clips, then a shared two-turn scene cut at 1.2 seconds.
++    for j,color in enumerate(['red','green','blue','yellow']):
++        path=root/f'test{j}.mov'
++        subprocess.run(ff('-f','lavfi','-i',f'color={color}:size=320x480:rate=50',
++            '-f','lavfi','-i',f'sine=frequency={400+j*200}:sample_rate=48000',
++            '-t',str(0.8+j*.2),'-vf',f'drawtext=text=SYNTHETIC_{j}:fontsize=18:fontcolor=white:x=20:y=40',
++            '-c:v','libx264','-bf','0','-c:a','pcm_s16le',path),check=True)
++        row=m['turns'][j]
++        del row['inMs'],row['outMs']
++        row.update(video=path.name,videoSHA256=sha(path))
++    audio=root/'separate.wav'
++    subprocess.run(ff('-i',root/'test0.mov','-vn',audio),check=True)
++    m['turns'][0].update(audio=audio.name,audioSHA256=sha(audio))
++    files=root/'files.txt';files.write_text("file 'test2.mov'\nfile 'test3.mov'\n")
++    scene=root/'scene.mov'
++    subprocess.run(ff('-f','concat','-safe','1','-i',files,'-c','copy',scene),check=True)
++    for row,lo,hi in zip(m['turns'][2:],[0,1200],[1200,2600]):
++        row.update(video=scene.name,videoSHA256=sha(scene),inMs=lo,outMs=hi)
++    for i,delta in [(0,dict(audio='missing.wav')),(0,dict(audioSHA256='bad')),
++                    (3,dict(inMs=1000)),(2,dict(outMs=3000)),(0,dict(audio='test1.mov',audioSHA256=sha(root/'test1.mov')))]:
++        bad=deepcopy(m);bad['turns'][i].update(delta)
++        reject(lambda:measure(bad,root,subset))
++    lead=root/'synthetic-lead.mov'
++    subprocess.run(ff('-f','lavfi','-i','color=black:s=640x360:r=50','-t','1.8',
++        '-vf','drawtext=text=SYNTHETIC_STAGE:fontsize=24:fontcolor=white:x=90:y=40','-c:v','libx264',lead),check=True)
++    m['turns'][0].update(leadVideo=lead.name,leadSHA256=sha(lead),leadReview='approved',leadRights='approved')
++    manifest=root/'input.json';manifest.write_text(json.dumps(m))
++    out=root/'qc'
++    reject(lambda:build(manifest,art,out,True))
++    plan=build(manifest,art,out,True,fixture=True)
++    print(load(out/'qc.json'))
++    assert [c['outMs']-c['inMs'] for c in plan['cuts']]==[800,1000,1200,1400]
++    assert len(plan['cuts'])==4 and len(plan['states'])==3
++    assert (out/'review.srt').read_text().count('-->')==len(plan['captions'])==(out/'review.vtt').read_text().count('-->')
++    # Decode independent picture and sound markers, not only container duration.
++    video=out/'SYNTHETIC_TEST.mp4'
++    rgb=subprocess.check_output(ff('-i',video,'-an','-vf','crop=16:16:192:532,scale=1:1','-pix_fmt','rgb24','-f','rawvideo','-'))
++    pcm=array.array('h',subprocess.check_output(ff('-i',video,'-vn','-ac','1','-ar','48000','-f','s16le','-')))
++    assert len(rgb)//3==plan['durationMs']//FRAME
++    for j,c in enumerate(plan['cuts']):
++        lo=c['speechMs'];hi=c['endSpeechMs']
++        sig=pcm[(lo+100)*48:(hi-100)*48]
++        hz=sum(x<=0<y for x,y in zip(sig,sig[1:]))*RATE/len(sig)
++        assert abs(hz-(400+j*200))<4,hz
++        def is_color(k):
++            r,g,b=rgb[k*3:k*3+3]
++            return [r>185 and g<60,g>80 and r<60 and b<60,b>185 and r<60,r>180 and g>180 and b<60][j]
++        active=[k for k in range(c['cutMs']//FRAME,c['endMs']//FRAME) if is_color(k)]
++        assert active and abs(active[0]*FRAME-lo)<=FRAME and abs((active[-1]+1)*FRAME-hi)<=FRAME,(lo,hi,active[:3],active[-3:])
++        onset=next(k for k in range(c['cutMs']*48,hi*48) if abs(pcm[k])>500)/48
++        assert abs(onset-active[0]*FRAME)<=FRAME
++        print(c['turnId'],'Hz',round(hz),'A/V onset delta ms',round(onset-active[0]*FRAME,2))
++    hold=plan['states'][1]
++    assert hold['endMs']-hold['startMs']==10000
++    assert max(map(abs,pcm[(hold['startMs']+50)*48:(hold['endMs']-50)*48]))<100
++    print('PASS synthetic four turns, silence, cuts, separate WAV and shared scene')
 diff --git a/episode01/verify_boards.py b/episode01/verify_boards.py
 new file mode 100644
 index 0000000..1793d02

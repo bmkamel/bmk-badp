@@ -276,3 +276,13 @@ export const teamDoneShareBoard = (assignments, lang) => {
     : `Done: ${done} of ${total}`;
   return Object.freeze({ total, done, percent, label });
 };
+
+export const teamQueuedShareBoard = (assignments, lang) => {
+  const total = Array.isArray(assignments) ? assignments.length : 0;
+  const queued = Array.isArray(assignments) ? assignments.filter(a => a.status === 'queued').length : 0;
+  const percent = total === 0 ? null : Math.round((queued / total) * 100);
+  const label = lang === 'ar'
+    ? `الإجمالي: ${total}، في الانتظار: ${queued}`
+    : `Total: ${total}, Queued: ${queued}`;
+  return Object.freeze({ total, queued, percent, label });
+};

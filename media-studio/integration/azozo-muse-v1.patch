@@ -107,7 +107,7 @@ index 0000000..42a84f6
 +4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..884ffd8
+index 0000000..6949ff6
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -116,7 +116,7 @@ index 0000000..884ffd8
 +import {createHash} from 'node:crypto'
 +import {readFileSync} from 'node:fs'
 +import assert from 'node:assert/strict'
-+const allowed=new Set(('episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const allowed=new Set(('episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
 +const git=(...args)=>execFileSync('git',args)
 +const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
 +for(const file of paths){
@@ -827,6 +827,35 @@ index bed8de5..cfe65c5 100644
 @@ -16 +30 @@ export class PresenterAdapter{
 - idle(){this.mode='idle';this.stage.classList.remove('moving','synced');this.video.pause();this.stage.dataset.rendererStatus=this.status}
 + idle(){if(this.stream){this.stream.cancel();this.canvas.getContext("2d").clearRect(0,0,this.canvas.width,this.canvas.height)}this.stream=null;this.status='PENDING_NEURAL_RENDERER';this.mode='idle';this.stage.classList.remove('moving','synced');this.video.pause();this.stage.dataset.rendererStatus=this.status}
+diff --git a/episode01/BOARDS.md b/episode01/BOARDS.md
+new file mode 100644
+index 0000000..0c28161
+--- /dev/null
++++ b/episode01/BOARDS.md
+@@ -0,0 +1,23 @@
++# BMK Nexus • الحلقة الأولى • أصول شاشة الشرح
++
++حزمة خاصة للمراجعة. تضم ٢١ لوحة و٢٩ حالة عرض مستقلة بنسبة ١٦ إلى ٩. كل المواعيد تقديرية مبنية على الحوار المرجعي. لم تُسجّل الأصوات المعتمدة بعد. راجع التفاصيل الأكاديمية وحقوق الاستخدام قبل أي نشر.
++
++## دليل الاستعمال
++
++- ابدأ بالصورة المجمعة لاختيار اللوحة، ثم افتح ملف المشاهد scenes.estimated.json. يتضمن كل سطر معرّف اللوحة والحالة والمرجع الزمني ومفتاح الدور وملفات العرض. البداية شاملة والنهاية غير شاملة بالمللي ثانية. استخدم صور PNG المرفقة للحصول على نفس النتيجة دون الاعتماد على الخطوط المحلية.
++- ملفات SVG قابلة للتحرير. ملفات HTML مستقلة تعمل دون اتصال. موضعا brand-primary وbrand-training يحملان الاسمين نصيًا فقط. لا توجد شعارات معتمدة ضمن الحزمة.
++- احتفظ بالسؤال أثناء التفكير على اللوحات 09 و11 و14. يظهر الحل مع بداية الكلام في الأدوار T026 وT031 وT041 بالترتيب. في اللوحة 19 تبدأ مهلة الكتابة بعد انتهاء كلام T057، وتظهر المذكرة بعد عشر ثوانٍ. لا تعرض عنوان الحل من ملف الحوار فوق شاشة السؤال.
++- في اللوحة 10 توقيت إظهار شروط السداد تقدير داخل دور T028. اضبطه عند سماع الأرقام الفعلية. تغيير اللوحة 20 عند T062 والختام عند T066. الصورة المجمّعة تعرض حالة واحدة فقط لكل لوحة.
++- ملفا captions.estimated.json وcaptions.estimated.vtt يحفظان الدور والنص العربي. تبدأ الترجمة عند الكلام وتستثني الوقفات المبرمجة. استبدل بداية كل دور ومدته بالتسجيل المعتمد ثم أعد توزيع المقاطع على الكلام الفعلي. راجع النطق والوقفات يدويًا قبل التصدير.
++- تظل مراجعة أرقام فقرات القدرة الخدمية والإهلاك بالقطاع العام مطلوبة. لا تُعدّ عناوين الفصول اعتمادًا أكاديميًا. القيود أمثلة افتراضية منفصلة لكل جهة.
++
++## Rebuild from the source directory
++
++Keep boards.py, verify_boards.py, BOARDS.md beside the original EP01.md, cues.json and README.md. The three existing source files must match their pinned UTF-8 bytes. Use Python 3.10+ and an output directory outside the source tree.
++
++    python boards.py /tmp/ep01-display
++    CHROMIUM=/absolute/path/to/chromium python verify_boards.py /tmp/ep01-display
++
++The first command needs only the standard library. The second requires Playwright for Python, Pillow, Chromium, Noto Sans Arabic and DejaVu Sans. It regenerates and verifies all layouts offline at 1920×1080, exports PNGs and a contact sheet, then writes BMK-Nexus-EP01-boards.zip beside the output directory. The verifier compares both rendered formats, checks text bounds, collisions and directions, journal totals, timings and verbatim caption reconstruction. Run without Python optimization. In the isolated patched checkout also run node test_episode.mjs from its root.
++
++Scene anchors refer to the source turn. atMs is the start of staging, speechMs is speech onset, endSpeech is speech onset plus target duration. Add offsetMs to the specified anchor. Retiming must use real utterance lengths. Preserve the ten-second writing hold exactly once. All source fields and timings are for review. No speaker, voice sample, approved mark or rendered video is included.
 diff --git a/episode01/EP01.md b/episode01/EP01.md
 new file mode 100644
 index 0000000..dd9d9f2
@@ -1090,6 +1119,196 @@ index 0000000..6206eaf
 +The unchanged POST /api/muse/v1/render takes sessionId, cueId, text, format and cue. Map cue.speakerId and cue.listenerId privately, reject unmapped identities. cue.turnId is editorial and repeatable. Each retry gets fresh transport IDs. player.cancel('expert') or player.cancel('cohost') blocks only that presenter and stops active media for that speaker. Await settlement, then resume the named speaker and retry the same turn. A failed or canceled turn never advances the cursor. Cancel any external staging timers in the caller. No automatic generation or upload.
 +
 +Run node test_episode.mjs and CHROMIUM=/path/to/chromium python test_episode.py with the MUSE.md dependencies. Browser verification used two independent real adapters in the /dist/ page context and a synthetic loopback server. All 66 completed turns matched the manifest, two additional turns were interrupted and retried, 68 session and cue ID pairs were unique, 330 frames were drawn on completed turns. Five 50 ms test cards per turn are unrelated to actual speech duration. No approved voice, real motion, compositor for shared shots, or finished video was tested.
+diff --git a/episode01/boards.py b/episode01/boards.py
+new file mode 100644
+index 0000000..8d62e77
+--- /dev/null
++++ b/episode01/boards.py
+@@ -0,0 +1,184 @@
++"""Offline EP01 screen assets. Standard library only. No presenter or voice."""
++import json, hashlib, re, sys
++from pathlib import Path
++from html import escape
++
++ROOT=Path(__file__).resolve().parent
++PINS={'EP01.md':'39d2b20daea90f68c4ecba9c7c2cf314a63b14b9dae8881e72994d1a14c6cf8d',
++      'README.md':'e9d68afa53953e6650f8838f53c7b586442f357d10544110ff983b6cfb6d74ae',
++      'cues.json':'1455fccdbf2b39d014264cb8f6bb38ac50e0c5507244be8ad5b722e4400fb386'}
++for name,digest in PINS.items():
++    if hashlib.sha256((ROOT/name).read_bytes()).hexdigest()!=digest:
++        raise ValueError('Unreviewed source change: '+name)
++PACK=json.loads((ROOT/'cues.json').read_text())
++T=PACK['turns']
++INK='#0c2434'; GREEN='#006f68'; MINT='#80e4c4'; PAPER='#f7f5ec'; GOLD='#ffcb73'; FAINT='#d6e2df'
++def rect(x,y,w,h,color,r=0):
++    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{color}"/>'
++def text(x,y,s,size,width,color=INK,weight=700):
++    s=str(s)
++    if not s:return ''
++    rtl=bool(re.search('[ء-ي]',s))
++    return f'<text data-max="{width}" x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" direction="{"rtl" if rtl else "ltr"}" text-anchor="middle" fill="{color}" xml:lang="{"ar" if rtl else "en"}">{escape(s)}</text>'
++def shell(i,ar,en,body,note,state):
++    stage={'question':'فكّر أولًا','answer':'مراجعة الحل','hold':'وقت الكتابة','start':'','detail':'','close':''}[state]
++    marks=''.join(rect(100+j*27,981,21,8,GREEN if j<i else '#c7d6d3') for j in range(21))
++    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="{escape(ar)}">
++<style>text{{font-family:"Noto Sans Arabic","DejaVu Sans",sans-serif;font-variant-numeric:tabular-nums}}text[direction=ltr]{{font-family:"DejaVu Sans",sans-serif}}</style>
++{rect(0,0,1920,1080,PAPER)}{rect(0,0,1920,14,GREEN)}
++<g id="brand-primary">{text(220,109,'BMK Nexus',36,260)}</g>
++{rect(370,76,3,38,GREEN)}
++<g id="brand-training">{text(570,108,'Career Simulation',33,365,GREEN)}</g>
++{text(1585,108,'الحلقة الأولى',34,300,GREEN)}
++{rect(1730,57,94,76,INK,12)}{text(1777,108,f'{i:02}',38,86,MINT)}
++{rect(96,161,1728,2,'#b9cdc7')}
++{text(960,253,ar,66,1720)}
++{text(960,333,en.upper(),34,1680,GREEN,600)}
++{body}
++{rect(96,846,1728,3,GREEN)}
++{text(960,925,note,43,1710)}
++{marks}{text(990,1000,stage,32,410,GREEN)}
++{text(1540,1000,'مثال تدريبي افتراضي' if 10<=i<=19 else 'التقرير المالي',32,540,GREEN,600)}
++</svg>'''
++def panel(x,w,tag,title,sub,accent=False):
++    bg,fg,hi=(INK,PAPER,MINT) if accent else ('#dcece6',INK,GREEN)
++    return (rect(x,395,w,383,bg,22)+text(x+w/2,480,tag,34,w-50,hi)+
++            text(x+w/2,608,title,58,w-46,fg)+rect(x+w/2-46,649,92,5,hi)+
++            text(x+w/2,718,sub,37,w-42,fg,600))
++def cards(*rows):
++    w=(1728-24*(len(rows)-1))/len(rows)
++    return ''.join(panel(1824-w-j*(w+24),w,*row,j==0) for j,row in enumerate(rows))
++def lines(rows):
++    out=''
++    for j,(tag,ar) in enumerate(rows):
++        h=420/len(rows); y=375+j*h
++        out+=rect(96,y,1728,h-10,'#e0ece6' if j%2==0 else '#ebeee7',13)
++        out+=rect(1304,y,520,h-10,INK if j==0 else GREEN,13)
++        out+=text(1564,y+h/2+10,tag,40,480,PAPER)+text(698,y+h/2+10,ar,41,1150)
++    return out
++def ledger(entry):
++    sums=[sum(r[k] for r in entry) for k in (1,2)]
++    if sums[0]!=sums[1] or not sums[0]:raise ValueError('unbalanced')
++    rows=[['الحساب','مدين','دائن']]+entry+[['المجموع',*sums]]
++    out=''
++    for j,row in enumerate(rows):
++        y=370+j*87
++        bg,fg=(INK,PAPER) if not j else (GREEN,PAPER) if j==len(rows)-1 else ('#deebe6' if j%2 else '#ebeee7',INK)
++        out+=rect(96,y,1728,84,bg,8)
++        for x,w,v in zip([1478,882,363],[658,475,470],row):
++            out+=text(x,y+57,(f'{v:,}' if v else '—') if isinstance(v,int) else v,41,w,fg)
++    return out
++def clinic(x,caption,kind):
++    out=rect(x,385,848,405,INK,20)
++    out+=f'''<g transform="translate({x+231} 424)">
++    <path d="M0 128H386" stroke="{MINT}" stroke-width="4"/>
++    <path d="M23 115V0H250V115Z M260 115V24H323L365 82V115Z" fill="{PAPER}"/>
++    <path d="M271 36H315L343 74H271Z" fill="{GREEN}"/>
++    <path d="M54 59H98L113 37L130 84L145 57H213" fill="none" stroke="{GREEN}" stroke-width="9"/>
++    <g fill="{INK}" stroke="{MINT}" stroke-width="7"><circle cx="82" cy="112" r="25"/><circle cx="305" cy="112" r="25"/></g></g>'''
++    return out+text(x+424,649,caption,48,805,PAPER)+text(x+424,750,kind,38,790,MINT)
++def coverage():
++    out=rect(96,380,1728,420,INK,20)
++    for j in range(12):
++        x=1680-178*(j%4);y=463+126*(j//4)
++        out+=f'<circle cx="{x}" cy="{y}" r="39" fill="{MINT if j<9 else INK}" stroke="{MINT if j<9 else GOLD}" stroke-width="5"/>'
++        out+=text(x,y+12,str(j+1),30,70,INK if j<9 else GOLD)
++    return out+text(540,557,'75%',125,680,MINT)+text(540,697,'9 ÷ 12',58,720,PAPER)
++def board(b,state):
++    i=int(b['id']); q=state=='question'
++    def show(ar,en,body,note):
++        return shell(i,ar,en,body,note,state)
++    if i==1:return show('لمن نكتب التقرير المالي؟','IFRS   /   IPSAS',cards(('BMK Nexus','من السؤال إلى التقرير','سلسلة في المحاسبة والمالية'),('Career Simulation','تدريب عملي','حالات وقيود ومراجعة قرارات')),'للطالب والخريج والمحاسب الممارس')
++    if i==2:return show('عيادتان متنقلتان بنفس التكلفة','Two clinics • 120,000 each',clinic(976,'شركة فحوصات','خدمة بمقابل')+clinic(96,'مركز صحة عامة','زيارات مجانية'),'ما الذي حدث؟ ومن يحتاج للمعلومة؟')
++    if i==3:return show('قبل المقارنة، حدّد حدود التقرير','Reporting context',lines([('01   /   Entity','من يدخل في حسابات الجهة؟'),('02   /   Basis','ما أساس إعداد القوائم المعتمد؟'),('03   /   Period','ما الفترة التي تغطيها الأرقام؟'),('04   /   Source','ما المستند الذي يؤيد التطبيق؟')]),'الملكية وحدها لا تحسم اختيار المعايير')
++    if i==4:return show('كيف نصل للمعالجة المحاسبية؟','Framework • Standard • Evidence',cards(('Framework','الإطار','يفسّر المفاهيم'),('Standard','المعيار','يعالج موضوعًا محددًا'),('Evidence','الوقائع','العقد ودليل الجاهزية')),'اربط الوقائع بنطاق المعيار المنطبق ومتطلباته')
++    if i==5:return show('الشركة ومن يوفّر لها الموارد','IFRS • Primary users',cards(('Investor','مستثمر','شراء حصة'),('Lender','مُقرِض','منح تمويل'),('Other creditor','دائن آخر','تمديد مهلة السداد')),'متى تتحصّل المبالغ؟ ومتى يحين السداد؟')
++    if i==6:return show('من يقرأ تقرير المركز العام؟','IPSAS • Accountability and decisions',cards(('Service recipients','متلقّو الخدمات','هل وصلت العيادة إلى القرية؟'),('Resource providers','مقدّمو الموارد','كيف استُخدمت الموارد؟')),'تشمل الفئتان ممثليهما أيضًا')
++    if i==7:return show('سؤالان للجهتين','Shared questions',cards(('Resources','ما الذي نسيطر عليه؟','موارد متاحة للاستخدام'),('Obligations','ما الذي علينا؟','التزامات ومواعيد سداد')),'ما الذي يخبرنا به مؤشر واحد عن الأداء؟')
++    if i==8:return show('كيف نفهم الأصل؟','Asset • Control • Past events',cards(('IFRS','مورد اقتصادي حالي','حقّ يمكن أن يحقق منافع اقتصادية'),('IPSAS','قدرة على تقديم خدمة','أو توليد منافع اقتصادية')),'السيطرة نتيجة أحداث سابقة، ثم فحص شروط الاعتراف والقياس')
++    if i==9:return show('أي مستند تفتح أولًا؟' if q else 'ما الدليل على جاهزية العيادة؟','Document review',lines([('أكتوبر','عرض السعر'),('نوفمبر','أمر الشراء'),('ديسمبر','محضر الاستلام'),('يناير','اختبار الأجهزة')]) if q else lines([('العقد','راجع شروط التسليم وحقوق الرفض'),('الاستلام','طابق المحضر مع تقرير الفحص'),('الجاهزية','تحقّق من توافر الأصل للاستخدام المقصود')]),'هل نختار التاريخ الأقرب للدفع؟' if q else 'افصل سؤال الاعتراف عن سؤال بداية الإهلاك')
++    if i==10 and state=='start':return show('تكلفة عيادة واحدة لكل جهة','1 January 2026 • Fictional units',cards(('Cost','120,000','تكلفة العيادة'),('Terms','؟','كيف يتم السداد؟')),'الاستلام والسيطرة والجاهزية في يوم واحد')
++    if i==10:return show('تكلفة عيادة واحدة لكل جهة','1 January 2026 • Fictional units',cards(('Cost','120,000','تكلفة العيادة'),('Bank','40,000','سُدّدت فورًا'),('Payable','80,000','بعد ثلاثين يومًا')),'الاستلام والسيطرة والجاهزية في يوم واحد')
++    if i==11 and q:return show('كيف تسجّل شراء العيادة؟','Journal exercise',cards(('Cost','120,000','تكلفة العيادة'),('Paid','40,000','خارج من البنك'),('Balance','؟','ما حقّ المورّد؟')),'حدّد الحسابات المدينة والدائنة قبل كشف القيد')
++    if i in (11,12,13):
++        ar,en,note={11:('قيد الشراء لكل جهة','Purchase • Debit and credit','أثر الشراء على صافي الأصول في لحظة الاستلام يساوي صفرًا'),12:('تسوية الفاتورة بعد ثلاثين يومًا','Settlement • Debit and credit','رصيد الفاتورة صفر بعد السداد'),13:('إهلاك سنة كاملة لكل جهة','120,000 ÷ 5 = 24,000','القيمة الدفترية في نهاية السنة ٩٦٬٠٠٠ وحدة نقدية')}[i]
++        return show(ar,en,ledger(b['entry']),note)
++    if i==14:return show('اختبر العبارات الثلاث' if q else 'مراجعة أثر العمليات','Review exercise',lines([('١','هل يصبح رصيد الأصل صفرًا بعد السداد؟'),('٢','هل الإهلاك تحويل إلى حساب بنكي؟'),('٣','هل تساوي التكلفة يعني تساوي الأداء؟')]) if q else cards(('Cash paid','120,000','إجمالي النقد الخارج'),('Depreciation','24,000','مصروف السنة'),('Invoice balance','0','المستحق للمورّد')),'فكّر في كل عبارة على حدة' if q else 'الإهلاك لا يحرّك البنك، وتقييم الأداء يحتاج بيانات التشغيل')
++    if i==15:return show('الشركة بين الإيراد والتحصيل','1,200 × 80 = 96,000',lines([('الإيراد المفترض','96,000'),('المتحصّل','72,000'),('المستحق قبل التقييم','96,000 − 72,000 = 24,000'),('نتيجة النشاط','96,000 − 60,000 − 24,000 = 12,000')]),'نتيجة مبسّطة قبل البنود الأخرى')
++    if i==16:return show('متوسط تكلفة الفحص في المركز','Cost per examination',cards(('Expenses','84,000','تشغيل وإهلاك'),('Examinations','900','فحص منفّذ'),('Average','≈ 93.33','وحدة لكل فحص')),'يشمل المتوسط مصروفات المثال المحددة فقط')
++    if i==17:return show('هل الفحصان متكافئان؟','Comparable services?',cards(('Company','84,000 ÷ 1,200','الشركة • ٧٠ لكل فحص'),('Public centre','84,000 ÷ 900','المركز • نحو ٩٣٫٣٣ لكل فحص')),'راجع نوع الخدمة ومسافة الرحلة ووقت المتابعة')
++    if i==18:return show('تغطية القرى المستهدفة','Villages visited at least once',coverage(),'تسع قرى من اثنتي عشرة، وليس نسبة السكان المستفيدين')
++    if i==19:
++        sample=state=='answer'
++        return show('مذكّرة من ثلاثة أسطر','Decision memo',lines([('حقيقة','تسعمائة فحص في تسع قرى من اثنتي عشرة' if sample else 'ما الذي تثبته الأرقام؟'),('حدّ التفسير','لا نعرف عدد الأفراد أو سبب غياب الزيارات' if sample else 'ما الذي لا نستطيع استنتاجه؟'),('خطوة تالية','طابق خطة الرحلات بالتنفيذ وأسباب الإلغاء' if sample else 'ما الدليل المطلوب؟')]),{'question':'ما الذي ستقوله للمدير؟','hold':'عشر ثوانٍ لكتابة المذكرة','answer':'مثال لمذكرة المركز الصحي'}[state])
++    if i==20:return show('اقرأ الحروف قبل الرقم','IAS  /  IFRS',lines([('IAS 1','عرض القوائم المالية'),('IAS 2','المخزون'),('IFRS 1','التطبيق لأول مرة'),('IFRS 2','الدفع على أساس الأسهم')]),'راجع تاريخ بداية الفترة واختيار التطبيق المبكر') if state=='start' else show('الانتقال في عرض القوائم','IAS 1  →  IFRS 18',cards(('Annual periods','١ يناير ٢٠٢٧','بداية الفترات السنوية أو بعدها'),('Early application','التطبيق المبكر','مسموح به')),'تحقّق من بداية الفترة ومتطلبات التطبيق لدى الجهة')
++    if i==21:return show('الحلقة التالية • قراءة القوائم','Public sector reporting',lines([('IPSAS 1','عرض القوائم المالية'),('IPSAS 2','قوائم التدفقات النقدية')]),'أين نجد العيادة والالتزام وأثر التشغيل؟') if state=='start' else show('تابعونا على','BMK Nexus',cards(('BMK Nexus','من السؤال إلى التقرير','من يستخدم المعلومة؟'),('Career Simulation','تطبيق عملي','ما الدليل المتاح؟')),'الحلقة التالية • قراءة القوائم المالية')
++    raise ValueError(i)
++
++def stamp(ms):
++    return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02}.{ms%1000:03}'
++def captions(t):
++    # Group on word boundaries, keep every source token, never span two speakers.
++    chunks=[]; line=''
++    phrase=t['text']
++    for term in ['آي إف آر إس','آي إيه إس','BMK Nexus','بي إم كيه نِكسَس','كارير سيميوليشن']:
++        phrase=phrase.replace(term,term.replace(' ','~'))
++    for token in phrase.split(' '):
++        token=token.replace('~',' ')
++        if len(line)+len(token)>35 or len(line.split())+len(token.split())>6:
++            chunks.append(line);line=''
++        line=(line+' '+token).strip()
++    chunks.append(line)
++    if len(chunks)%2 and len(chunks[-1].split())==1 and len(chunks[-2].split())>=3:
++        a=chunks[-2].split()
++        chunks[-1]=' '.join(a[-2:])+' '+chunks[-1];chunks[-2]=' '.join(a[:-2])
++    phrases=['\n'.join(chunks[i:i+2]) for i in range(0,len(chunks),2)]
++    count=0;start=t['speechMs']
++    for j,phrase in enumerate(phrases):
++        count+=len(phrase.split())
++        end=t['speechMs']+round(t['targetMs']*count/t['words'])
++        yield {'id':t['id']+f'-{j+1:02}','turnId':t['id'],'speakerId':t['cue']['speakerId'],
++               'startMs':start,'endMs':end,'text':phrase}
++        start=end
++def schedule(b,turns):
++    i=int(b['id']); first=turns[0]
++    yield ('question' if i in [9,11,14,19] else 'start',first,'atMs',0)
++    if i in [9,14]:yield ('answer',turns[1],'speechMs',0)
++    if i==10:yield ('detail',first,'speechMs',round(first['targetMs']*.62))
++    if i==11:yield ('answer',first,'speechMs',0)
++    if i==19:
++        yield ('hold',turns[1],'endSpeech',0)
++        yield ('answer',turns[1],'endSpeech',turns[1]['cue']['pauseMs'])
++    if i==20:yield ('detail',turns[2],'speechMs',0)
++    if i==21:yield ('close',turns[-1],'speechMs',0)
++def save(out,name,data):
++    (out/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
++def export(out):
++    out.mkdir(parents=True,exist_ok=True)
++    meta={'episode':PACK['id'],'version':PACK['version'],'timing':'ESTIMATED — no approved voice durations',
++          'publicationAllowed':False,'sourceSHA256':PINS,'durationMs':PACK['targetMs']}
++    segments=[c for t in T for c in captions(t)]
++    save(out,'captions.estimated.json',{**meta,'segments':segments})
++    vtt='WEBVTT\n\nNOTE ESTIMATED • NO APPROVED AUDIO\n\n'
++    for c in segments:
++        vtt+=f"{c['id']}\n{stamp(c['startMs'])} --> {stamp(c['endMs'])}\n<v {c['speakerId']}>{escape(c['text'])}</v>\n\n"
++    (out/'captions.estimated.vtt').write_text(vtt,encoding='utf8')
++    scenes=[]
++    for b in PACK['boards']:
++        turns=[t for t in T if t['cue']['boardId']==b['id']]
++        for state,t,anchor,offset in schedule(b,turns):
++            start=(t['speechMs']+t['targetMs'] if anchor=='endSpeech' else t[anchor])+offset
++            name=f"EP01-B{b['id']}-{state}"
++            svg=board(b,state)
++            (out/(name+'.svg')).write_text(svg,encoding='utf8')
++            (out/(name+'.html')).write_text('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>'+name+'</title><style>body{margin:0;background:#0c2434}svg{display:block;width:100vw;height:100vh}</style>'+svg+'</html>',encoding='utf8')
++            scenes.append({'id':name,'boardId':b['id'],'state':state,'startMs':start,'turnId':t['id'],
++                'anchor':anchor,'offsetMs':offset,'sources':b['sources'],'fields':b['entry'] if state!='question' else None,
++                'assets':{ext:name+'.'+ext for ext in ('html','svg')}})
++    for i,scene in enumerate(scenes):
++        scene['endMs']=scenes[i+1]['startMs'] if i+1<len(scenes) else PACK['targetMs']
++    save(out,'scenes.estimated.json',{**meta,'width':1920,'height':1080,'slots':['brand-primary','brand-training'],
++        'fonts':['Noto Sans Arabic','DejaVu Sans'],'refs':PACK['refs'],'scenes':scenes})
++    return scenes
++if __name__=='__main__':
++    export(Path(sys.argv[1]))
 diff --git a/episode01/cues.json b/episode01/cues.json
 new file mode 100644
 index 0000000..1f87fab
@@ -4082,6 +4301,100 @@ index 0000000..1f87fab
 +    }
 +  ]
 +}
+diff --git a/episode01/verify_boards.py b/episode01/verify_boards.py
+new file mode 100644
+index 0000000..1793d02
+--- /dev/null
++++ b/episode01/verify_boards.py
+@@ -0,0 +1,88 @@
++"""Render offline, validate both forms, then write private delivery archive."""
++import os,sys,json,itertools,zipfile
++from pathlib import Path
++from PIL import Image
++from playwright.sync_api import sync_playwright
++from boards import export,T,PACK,ROOT
++
++out=Path(sys.argv[1]).resolve()
++scenes=export(out)
++assert len(scenes)==29 and len(set(s['id'] for s in scenes))==29
++assert [b for b,_ in itertools.groupby(s['boardId'] for s in scenes)]==[f'{i:02}' for i in range(1,22)]
++assert scenes[0]['startMs']==0 and scenes[-1]['endMs']==PACK['targetMs']
++assert all(x['startMs']<x['endMs']==y['startMs'] for x,y in zip(scenes,scenes[1:]))
++for bid,minms in [('09',5000),('11',6000),('14',5000),('19',10000)]:
++    group=[s for s in scenes if s['boardId']==bid]
++    assert group[0]['state']=='question' and group[-1]['state']=='answer'
++    assert group[-2]['endMs']-group[-2]['startMs']>=minms
++    assert not group[0]['fields']
++    xml=(out/group[0]['assets']['svg']).read_text()
++    assert all(x not in xml for x in ['80,000','رصيد الفاتورة','شروط التسليم','24,000','تسعمائة فحص'])
++for b in PACK['boards']:
++    if b['entry']:
++        assert sum(row[1]-row[2] for row in b['entry'])==0
++        file=[s for s in scenes if s['boardId']==b['id']][-1]['assets']['svg']
++        xml=(out/file).read_text()
++        for row in b['entry']:
++            assert row[0] in xml and f'>{max(row[1:]):,}<' in xml
++assert 120000-40000==80000 and 120000/5==24000 and 120000-24000==96000
++assert 1200*80==96000 and 96000-72000==24000 and 96000-60000-24000==12000
++assert 84000/1200==70 and round(84000/900,2)==93.33 and 9/12==.75
++segments=json.loads((out/'captions.estimated.json').read_text())['segments']
++assert all(x['startMs']<x['endMs']<=y['startMs'] for x,y in zip(segments,segments[1:]))
++for t in T:
++    sub=[c for c in segments if c['turnId']==t['id']]
++    assert all(c['speakerId']==t['cue']['speakerId'] for c in sub)
++    assert ' '.join(c['text'].replace('\n',' ') for c in sub)==t['text']
++    assert sub[0]['startMs']==t['speechMs'] and sub[-1]['endMs']==t['speechMs']+t['targetMs']
++assert len(T)==66 and len(segments)>0
++assert all(0<s['endMs']-s['startMs']<=8000 and len(s['text'].splitlines())<=2 for s in segments)
++assert sum(s['speakerId']=='expert' for s in segments)>0
++assert all(s['id']+'\n' in (out/'captions.estimated.vtt').read_text() for s in segments)
++print('Caption segments',len(segments),'shortest ms',min(s['endMs']-s['startMs'] for s in segments))
++check="""()=>{
++ const issues=[],boxes=[]
++ for(const e of document.querySelectorAll('text')){
++   const b=e.getBoundingClientRect(),w=e.getComputedTextLength(),s=e.textContent
++   if(!w||w>Number(e.dataset.max)+1||b.left<40||b.right>1880||b.top<20||b.bottom>1060)issues.push([s,Math.round(w),e.dataset.max])
++   if(/[ء-ي]/.test(s)&&getComputedStyle(e).direction!=='rtl')issues.push(['rtl',s])
++   if(/[0-9]/.test(s)&&getComputedStyle(e).direction!=='ltr')issues.push(['ltr',s])
++   for(const [other,o] of boxes)if(Math.min(b.right,o.right)-Math.max(b.left,o.left)>2&&Math.min(b.bottom,o.bottom)-Math.max(b.top,o.top)>3)issues.push([s,other,'overlap'])
++   boxes.push([s,b])
++ }
++ if(!boxes.length||document.documentElement.scrollWidth>1920||document.documentElement.scrollHeight>1080)issues.push(['viewport'])
++ return issues
++}"""
++errors=set()
++with sync_playwright() as p:
++    browser=p.chromium.launch(executable_path=os.environ['CHROMIUM'])
++    page=browser.new_page(viewport={'width':1920,'height':1080},device_scale_factor=1)
++    page.context.set_offline(True)
++    for scene in scenes:
++        for ext in ['html','svg']:
++            page.goto((out/scene['assets'][ext]).as_uri())
++            page.evaluate('document.fonts.ready')
++            for issue in page.evaluate(check):errors.add((scene['boardId'],*issue))
++            if ext=='html':html_pixels=page.screenshot()
++            else:assert page.screenshot()==html_pixels,scene['id']
++        png=out/(scene['id']+'.png')
++        png.write_bytes(html_pixels)
++        with Image.open(png) as im:assert im.size==(1920,1080)
++    browser.close()
++for e in sorted(errors):print(e)
++sheet=Image.new('RGB',(3*656+16,7*376+16),'#132939')
++for i in range(21):
++    choice=[s for s in scenes if int(s['boardId'])==i+1]
++    s=choice[0] if i>=19 else choice[-1]
++    with Image.open(out/(s['id']+'.png')) as im:
++        sheet.paste(im.resize((640,360),Image.Resampling.LANCZOS),(16+656*(i%3),16+376*(i//3)))
++sheet.save(out/'EP01-contact.png')
++assert not errors,len(errors)
++manifest=json.loads((out/'scenes.estimated.json').read_text())
++for s in manifest['scenes']:s['assets']['png']=s['id']+'.png'
++(out/'scenes.estimated.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
++with zipfile.ZipFile(out.parent/'BMK-Nexus-EP01-boards.zip','w',zipfile.ZIP_DEFLATED) as archive:
++    for name in ['EP01-contact.png','scenes.estimated.json','captions.estimated.json','captions.estimated.vtt']+[n for s in manifest['scenes'] for n in s['assets'].values()]:
++        archive.write(out/name,name)
++    archive.write(ROOT/'BOARDS.md','BOARDS.md')
++print('PASS 21 boards, 29 states, 58 browser layouts, 66 dialogue turns')
 diff --git a/soak.py b/soak.py
 new file mode 100644
 index 0000000..952fc7c

@@ -286,3 +286,21 @@ export const teamQueuedShareBoard = (assignments, lang) => {
     : `Total: ${total}, Queued: ${queued}`;
   return Object.freeze({ total, queued, percent, label });
 };
+
+/**
+ * Render a simple HTML panel showing workload per team.
+ * @param {Array} assignments - role assignments array passed to teamWorkload.
+ * @param {string} lang - 'en' or 'ar' for language.
+ * @returns {string} HTML string with a <section> containing one line per team.
+ */
+export const workloadPanel = (assignments, lang) => {
+  const workload = teamWorkload(assignments);
+  const rows = workload.map(w => {
+    const teamLabel = lang === 'ar' ? `الفريق: ${w.team}` : `Team: ${w.team}`;
+    const totalLabel = lang === 'ar' ? `الإجمالي: ${w.total}` : `Total: ${w.total}`;
+    const blockedLabel = lang === 'ar' ? `المحجوب: ${w.blocked}` : `Blocked: ${w.blocked}`;
+    const activeLabel = lang === 'ar' ? `النشط: ${w.active}` : `Active: ${w.active}`;
+    return `<div>${teamLabel}, ${totalLabel}, ${blockedLabel}, ${activeLabel}</div>`;
+  }).join('');
+  return `<section>${rows}</section>`;
+};

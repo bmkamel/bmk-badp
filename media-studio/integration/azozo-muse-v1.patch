@@ -1,3 +1,38 @@
+diff --git a/LESSONS.md b/LESSONS.md
+new file mode 100644
+index 0000000..6be3b73
+--- /dev/null
++++ b/LESSONS.md
+@@ -0,0 +1,29 @@
++# Private rehearsal packs v1
++
++From the private V6 checkout with the cumulative PR #713 patch applied, run node test_pack.mjs, node test.mjs, and with CHROMIUM set as in MUSE.md run python test_lesson.py, python test_muse.py, python test_interaction.py and python -u soak.py 300 sequentially. Synthetic browser fixtures never request speech generation.
++
++Select the final lesson (IFRS 16, marked draft) in /dist/. The lesson selects the board, turns off auto-replies and uses its own question break after the opening journal. Enable autoplay for section progression. Use the existing queue to choose an answer. Close Q&A to resume at year 1. The last section opens the next-topic poll. The supervisor may manually pause, skip, switch scenes or stop. No external polling service.
++
++## Contract
++
++dist/lesson-pack.mjs exports validatePack(input, options), sectionSlide(pack, index) and retrieve(pack, question). See dist/lease16.mjs for a complete original pack. Register a validated immutable pack in catalog with steps taken from section text. The standard run path rejects drafts. The private training example explicitly sets rehearsal true. Review metadata is an editorial record, not proof of reviewer identity or a signed release.
++
++- schema 1, stable id, semantic version, title, scenario, ISO effective date of the rule, review draft or reviewed with reviewer and reviewedOn. Compare effective date with the asOf option (default UTC day). This does not check later amendments. Recheck the reporting period and current requirements before any professional use. No expert approval or IFRS Foundation endorsement.
++- sources map keys to label and HTTPS URL on www.ifrs.org. This initial provider allowlist is intentionally narrow. Check source and paragraph scope editorially before changing it.
++- sections in delivery order each have unique id, title, body, source key, text, breakAfter and optional entry. Each posting is [account, debit, credit] with integer units on one side only. Declare the unit in scenario. Debit and credit totals must balance. For fractional amounts use a defined smallest unit consistently. Generic balance validation cannot certify account classification.
++- wpm forms a pacing estimate from whitespace word count, capped at 90 s per section. The sample has 228 words at 125 wpm, about 109.44 s excluding questions and transitions. Actual approved narration time is unknown. The operator log separates estimated time, completed Muse media duration (accepted pairs times 50 ms) and elapsed playback including waits.
++- Before each spoken turn the board gets the corresponding slide and source. cue.lesson adds id, version, review and part (section ID or answer:<id>) to the existing POST contract. Existing slideId, scene, gesture and transaction IDs still apply. Only prepared narration, greetings and matched answer text go to the renderer. A canceled turn has no completion duration.
++- answers are curated cards with id, source, text and aliases. One normalized full match after wrapper removal is required. No fuzzy single-keyword fallback, remote search, open-ended model or free-form inference. Existing blocklist is applied first. Unknown, mixed or unsupported questions get a local human-review message keyed to the displayed comment number. This is a session log, not an external escalation service. Avoid sensitive input. The old lessons retain their previous behavior.
++- poll contains at least two distinct choices. Votes remain local and are reset on changing packs or restarting a pack.
++
++## Source trail and reconciliation
++
++[IFRS Foundation overview](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/) gives the effective date for annual periods beginning on or after 2019-01-01. The [2022 issued text](https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on) supports commencement and cost (22–24), discounting unpaid fixed payments (26–27), depreciation (31–32) and interest and payments (36–37). This example is original, not a published IFRS example.
++
++A fictional print shop controls a specified machine for two years. Assume no recognition exemption, ownership transfer, purchase option, initial adjustments, impairment or remeasurement. Useful life exceeds the term and consumption is even. The implicit rate cannot readily be determined. The illustrative annual incremental borrowing rate is 10%, not a prescribed rate.
++
++Two end-of-year payments of 12,100 yield 12,100/1.1 + 12,100/1.1² = 21,000. Opening right of use and liability are equal under these assumptions. Year 1 interest 2,100 and principal 10,000 leave 11,000. Year 2 interest 1,100 and principal 11,000 close to zero. Straight-line depreciation is 10,500 each year. Expense totals 12,600 and 11,600 reconcile to cash of 24,200 across the term only.
++
++Node tests recalculate PV, both payment splits and total expense, mutate malformed packs and exercise all 64 alias fixtures plus abstentions. Chromium runs seven sections and three selected answers with 20 synthetic pairs each, verifies ten distinct slide IDs and ten media durations of 1,000 ms, rejects abuse, holds an ambiguous question without renderer traffic, checks source links and casts one vote. The separate five-minute compatibility check uses the original default lesson and one prolonged synthetic turn, not a five-minute recorded IFRS lecture.
++
++Compatibility rerun after pack integration: 302.92 s wall for 300 s synthetic input. 5978/6000 presenter frames displayed, 22 skipped, 10 peak queued images, 10 peak nodes. First program tone 358.3 ms, first sampled program card 455.2 ms. H.264/AAC packet counts 5878/14089. Nondecreasing encoded packet PTS check passed, video span minus audio span -36 ms, largest video gap 250 ms. FFmpeg warned of non-increasing DTS during raw s16le and rawvideo probe extraction. Both colors and tone decoded, but timestamp warnings and gaps remain unresolved. No production or audiovisual quality sign-off.
 diff --git a/MUSE.md b/MUSE.md
 new file mode 100644
 index 0000000..c05a49e
@@ -49,21 +84,44 @@ index 0000000..c05a49e
 +
 +Final standalone 300 s input took 302.07 s wall. From Start, presenter 399.7 ms, program tone 423.6 ms, firstProgram 433.9 ms. Renderer request to draw 360 ms. Drew 5989, skipped 11 of 6000. Peak queue 10, nodes 10, lead 450 ms, draw lateness 49.57 ms, outstanding chunks 2. Sampled receiver 5852 callbacks. FFmpeg wrote 5889 video and 14106 audio packets. PTS seconds video 0 to 302.066 and audio 0.012 to 302.058, span difference +20 ms. Max video gap 238 ms. Decoded red/blue counts 2924/2947 and mono s16 peak 9063. Gaps and timing variation remain. No production readiness claim.
 diff --git a/dist/app.mjs b/dist/app.mjs
-index 4f00d73..fd27245 100644
+index 4f00d73..7ac46f1 100644
 --- a/dist/app.mjs
 +++ b/dist/app.mjs
-@@ -27 +27 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
+@@ -0,0 +1,2 @@
++import {lease} from './lease16.mjs'
++import {sectionSlide,retrieve} from './lesson-pack.mjs'
+@@ -6,0 +9,9 @@ import{PrivateProgramMonitor}from './program-output.mjs';
++const catalog=[...lessons,{title:lease.title+' · مسودة تدريبية · استرجاع محدد من المصادر',pack:lease,steps:lease.sections.map(s=>s.text)}]
++function showLesson(index){
++ return current.pack?sectionSlide(current.pack,index):lessonSlide(+el('lesson').value,index,current.steps[index])
++}
++function cueForSpeech(part){
++ if(!current.pack)return studio.cue
++ const p=current.pack
++ return {...studio.cue,lesson:{id:p.id,version:p.version,review:p.review,part}}
++}
+@@ -18 +29 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
+-el('showCurrentSlide').onclick=()=>studio.setSlide(lessonSlide(+el('lesson').value,Math.max(0,step-1),current.steps[Math.max(0,step-1)]));
++el('showCurrentSlide').onclick=()=>studio.setSlide(showLesson(Math.max(0,step-1)));
+@@ -27,3 +38,3 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
 -function stopVoice(){voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
+-function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
+- const finish=()=>{if(finished||token!==voiceToken)return;finished=true;active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
 +function stopVoice(){if(renderer.stream)el('museStatus').textContent='تم الإلغاء · بانتظار محرك معتمد';voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
-@@ -31,0 +32,15 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
++function say(txt,done,key=null,part=null){const began=performance.now();stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
++ const finish=()=>{if(finished||token!==voiceToken)return;finished=true;if(part)addLog(part+' · زمن التشغيل شاملاً الانتظار '+Math.round(performance.now()-began)+' ms');active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
+@@ -31,0 +43,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
 + if(el('muse').checked){
 +  status('في انتظار الصوت والصورة من Muse')
 +  el('museStatus').textContent='بانتظار المحرك الخارجي'
-+  renderer.render({text:txt,cue:studio.cue,monitor,report:m=>{
++  renderer.render({text:txt,cue:cueForSpeech(part),monitor,report:m=>{
 +   el('stage').dispatchEvent(new CustomEvent('musemetrics',{detail:m}))
 +   status('مصدر خارجي غير معتمد',true)
 +   el('museStatus').textContent=String(m.firstMs)+' ms · '+m.fps+' FPS · '+m.shown+' إطار · فاقد '+m.dropped
-+  }}).then(finish,()=>{
++  }}).then(result=>{
++   if(part&&token===voiceToken)addLog(part+' · مدة الوسائط المستلمة '+result.mediaMs+' ms')
++   finish()
++  },()=>{
 +   if(token!==voiceToken)return
 +   running=false;active=false;sessionEpoch++;clearTimeout(breakTimer)
 +   el('museStatus').textContent='توقف المصدر · بانتظار محرك معتمد'
@@ -71,7 +129,62 @@ index 4f00d73..fd27245 100644
 +  })
 +  return
 + }
-@@ -82 +97,3 @@ drawPoll();
+@@ -38,2 +67,2 @@ async function respond(id){
+- let a=respondLocal(q.text,knowledge,q.name,lastAnswer);
+- if(isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
++ let a=current.pack?retrieve(current.pack,q.text):respondLocal(q.text,knowledge,q.name,lastAnswer);
++ if(!current.pack&&isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
+@@ -41,0 +71,14 @@ async function respond(id){
++ if(current.pack){
++  if(!a.known){
++   addMessage('للمراجعة البشرية · تعليق '+q.id+' · لم يُرسل للمحرك',reply,true)
++   addLog('للمراجعة البشرية محلياً · تعليق رقم '+q.id)
++   status('السؤال يحتاج توضيح أو مراجعة بشرية')
++   resume()
++   return
++  }
++  addMessage('استرجاع محدد من الدرس',reply,true)
++  studio.setPhase('q-and-a')
++  studio.setSlide({...answerSlide(reply),source:a.reference})
++  say(reply,resume,null,'answer:'+a.kind)
++  return
++ }
+@@ -46,2 +89,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
+- if(running&&step>=current.steps.length){qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
+- if(running&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
++ if(running&&step>=current.steps.length){if(current.pack){pollOpen=true;drawPoll()}qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
++ if(running&&current.pack?.sections[step-1]?.breakAfter){setQA(true,true);return}
++ if(running&&!current.pack&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
+@@ -50,0 +95,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
++ if(current.pack){
++  const s=current.pack.sections[idx]
++  studio.setPhase('lesson')
++  studio.setSlide(showLesson(idx))
++  addMessage('مسودة تدريبية · '+s.title,s.text,true)
++  addLog(s.id+' · '+s.words+' كلمة · تقدير '+Math.round(s.targetMs/1000)+' ثانية')
++  say(s.text,resume,null,s.id)
++  refresh()
++  return
++ }
+@@ -55 +109 @@ function submit(text){
+- addMessage(name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
++ addMessage(current.pack?name+' · '+(seq+1):name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
+@@ -59 +113,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
+-lessons.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;current=lessons[+el('lesson').value];studio.setPhase('ready');studio.setSlide(lessonSlide(+el('lesson').value,0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
++catalog.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;const previous=current;current=catalog[+el('lesson').value];clearTimeout(breakTimer);qaOpen=true;manualQA=false;updateQA()
++ if(current.pack||previous.pack){pollChoices=current.pack?.poll||defaultPoll;pollOpen=false;votes={};drawPoll()}
++ el('breakEvery').disabled=!!current.pack
++ if(current.pack){el('scene').value='board';el('auto').checked=false;addLog('مسودة غير مراجعة بشرياً · استرجاع محدد من المصادر · لا يوجد توليد حر')}
++ studio.setPhase('ready');studio.setSlide(showLesson(0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
+@@ -62 +120 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
+-el('start').onclick=()=>{stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
++el('start').onclick=()=>{if(current.pack){pollOpen=false;votes={};drawPoll()}stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
+@@ -69,2 +127,2 @@ updateQA();
+-const pollChoices=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
+-let pollOpen=false,votes={};
++const defaultPoll=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
++let pollChoices=defaultPoll,pollOpen=false,votes={};
+@@ -82 +140,3 @@ drawPoll();
 -const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:renderer.status==='EXTERNAL_UNVERIFIED'?renderer.canvas:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +el('muse').onchange=()=>{stopVoice();el('museStatus').textContent='بانتظار محرك معتمد'}
@@ -83,9 +196,129 @@ index 07d1a8f..cb10bc5 100644
 @@ -14 +14 @@
 -<div class="section"><details><summary>مراجع المحتوى الأكاديمي</summary><p class="small">مراجع عامة فقط، بلا بيانات جهة عمل أو ملفات سرية. الأمثلة تعليمية افتراضية، وتحتاج مراجعة علمية قبل النشر العام.</p><ul><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS — Conceptual Framework (2018)</a></li><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS 16 — Leases</a></li><li><a href="https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023" target="_blank" rel="noopener" style="color:#8cd1ff">IPSASB — Conceptual Framework 2023</a></li><li><a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html" target="_blank" rel="noopener" style="color:#8cd1ff">SAP Help — Create Supplier Invoice</a></li></ul></details><div class="program-box"><h3>إخراج البرنامج · اختبار الاتصال الخاص</h3><p class="small">معاينة مباشرة للفيديو والصوت داخل المتصفح، مع اختبار WebRTC اختياري لم يتصل في بيئة الاختبار الحالية وقد يختلف حسب الجهاز. لتغيير مقاس المعاينة، أوقفها أولاً. لا يتصل بأي منصة أو يطلب ميكروفوناً. الصوت من المقاطع المحلية فقط؛ صوت الجهاز غير مدمج. عند المعاينة المباشرة لا توجد حزم شبكة، ومؤشر الصوت يقيس أعلى طاقة للمصدر.</p><div class="controls"><button id="startProgram" type="button" class="primary">بدء المعاينة المحلية</button><button id="startRTC" type="button">اختبار WebRTC</button><button id="stopProgram" type="button" disabled>إيقاف الاتصال</button></div><p id="programStatus" class="small program-state" data-state="idle" aria-live="polite">غير متصل</p><canvas id="programCanvas" class="program-canvas" width="540" height="960"></canvas><video id="programReceiver" class="program-receiver" autoplay muted playsinline aria-label="استقبال البرنامج داخل المتصفح"></video><div class="metric-grid"><div class="metric">الإطارات المستقبلة<b id="programFrames">0</b></div><div class="metric">بايتات الفيديو<b id="programVideoBytes">0</b></div><div class="metric">بايتات الصوت<b id="programAudioBytes">0</b></div><div class="metric">طاقة الصوت التجريبية<b id="programEnergy">0</b></div><div class="metric">الحزم المفقودة<b id="programLost">0</b></div></div><p class="small">زر إنهاء الاختبار يغلق الاتصال أيضاً. هذه ليست وجهة بث خارجية.</p></div><details style="margin-top:12px"><summary>استعداد البث متعدد المنصات</summary><p class="small">جميع المنصات الخارجية معطلة. التسجيل المرئي معطل حتى اعتماد محرّك الحركة؛ اختبار الاتصال المحلي لا يرسل أي محتوى لمنصة بث. لا يُفتح بث عام حتى يراجع المالك موافقات العمل والتراخيص وصلاحيات المنصات والتكلفة.</p><div class="queue" id="destinations"></div><div class="controls" style="margin-top:8px"><button id="recordLocal" type="button">تسجيل تجريبي محلي</button><button id="stopRecord" type="button" disabled>إنهاء التسجيل</button></div><div id="recordResult" class="small" aria-live="polite"></div></details><details style="margin-top:12px"><summary>سجل الاختبار</summary><div id="log" class="log"></div></details><p class="small">الصوت التجريبي: tiny-voca-arabic v2.1 (Apache-2.0، صوت am6 الاصطناعي). حركة الوجه الحقيقية قيد الاختبار؛ الفيديو المرجعي المسجل منفصل عن الردود. الربط المستقبلي: YouTube / Facebook / TikTok بعد التحقق من الصلاحيات. لا مصروفات إضافية.</p></div></section>
 +<div class="section"><details><summary>مراجع المحتوى الأكاديمي</summary><p class="small">مراجع عامة فقط، بلا بيانات جهة عمل أو ملفات سرية. الأمثلة تعليمية افتراضية، وتحتاج مراجعة علمية قبل النشر العام.</p><ul><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS — Conceptual Framework (2018)</a></li><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS 16 — Leases</a></li><li><a href="https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023" target="_blank" rel="noopener" style="color:#8cd1ff">IPSASB — Conceptual Framework 2023</a></li><li><a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html" target="_blank" rel="noopener" style="color:#8cd1ff">SAP Help — Create Supplier Invoice</a></li></ul></details><div class="program-box"><h3>إخراج البرنامج · اختبار الاتصال الخاص</h3><p class="small">معاينة مباشرة للفيديو والصوت داخل المتصفح، مع اختبار WebRTC اختياري لم يتصل في بيئة الاختبار الحالية وقد يختلف حسب الجهاز. لتغيير مقاس المعاينة، أوقفها أولاً. لا يتصل بأي منصة أو يطلب ميكروفوناً. الصوت من المقاطع المحلية فقط؛ صوت الجهاز غير مدمج. عند المعاينة المباشرة لا توجد حزم شبكة، ومؤشر الصوت يقيس أعلى طاقة للمصدر.</p><div class="controls"><label><input type="checkbox" id="muse"> إرسال نص المذيع لمحرك Muse الخاص على نفس الموقع</label><output id="museStatus">بانتظار محرك معتمد</output><button id="startProgram" type="button" class="primary">بدء المعاينة المحلية</button><button id="startRTC" type="button">اختبار WebRTC</button><button id="stopProgram" type="button" disabled>إيقاف الاتصال</button></div><p id="programStatus" class="small program-state" data-state="idle" aria-live="polite">غير متصل</p><canvas id="programCanvas" class="program-canvas" width="540" height="960"></canvas><video id="programReceiver" class="program-receiver" autoplay muted playsinline aria-label="استقبال البرنامج داخل المتصفح"></video><div class="metric-grid"><div class="metric">الإطارات المستقبلة<b id="programFrames">0</b></div><div class="metric">بايتات الفيديو<b id="programVideoBytes">0</b></div><div class="metric">بايتات الصوت<b id="programAudioBytes">0</b></div><div class="metric">طاقة الصوت التجريبية<b id="programEnergy">0</b></div><div class="metric">الحزم المفقودة<b id="programLost">0</b></div></div><p class="small">زر إنهاء الاختبار يغلق الاتصال أيضاً. هذه ليست وجهة بث خارجية.</p></div><details style="margin-top:12px"><summary>استعداد البث متعدد المنصات</summary><p class="small">جميع المنصات الخارجية معطلة. التسجيل المرئي معطل حتى اعتماد محرّك الحركة؛ اختبار الاتصال المحلي لا يرسل أي محتوى لمنصة بث. لا يُفتح بث عام حتى يراجع المالك موافقات العمل والتراخيص وصلاحيات المنصات والتكلفة.</p><div class="queue" id="destinations"></div><div class="controls" style="margin-top:8px"><button id="recordLocal" type="button">تسجيل تجريبي محلي</button><button id="stopRecord" type="button" disabled>إنهاء التسجيل</button></div><div id="recordResult" class="small" aria-live="polite"></div></details><details style="margin-top:12px"><summary>سجل الاختبار</summary><div id="log" class="log"></div></details><p class="small">الصوت التجريبي: tiny-voca-arabic v2.1 (Apache-2.0، صوت am6 الاصطناعي). حركة الوجه الحقيقية قيد الاختبار؛ الفيديو المرجعي المسجل منفصل عن الردود. الربط المستقبلي: YouTube / Facebook / TikTok بعد التحقق من الصلاحيات. لا مصروفات إضافية.</p></div></section>
+diff --git a/dist/lease16.mjs b/dist/lease16.mjs
+new file mode 100644
+index 0000000..6d6e2b6
+--- /dev/null
++++ b/dist/lease16.mjs
+@@ -0,0 +1,44 @@
++import {validatePack} from './lesson-pack.mjs'
++
++const pdf='https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on#page='
++const ref=(label,page)=>({label:'IFRS 16 · '+label+' · 2022',url:pdf+page})
++const scenario='مطبعة افتراضية استأجرت ماكينة محددة سنتين. الدفعة 12,100 وحدة نقدية في نهاية كل سنة.'
++const section=(id,title,body,text,source,entry=null,breakAfter=false)=>({id,title,body,text,source,entry,breakAfter})
++const answer=(id,source,text,...aliases)=>({id,source,text,aliases})
++const payment=(interest,principal)=>[['مصروف الفائدة',interest,0],['التزام الإيجار',principal,0],['النقدية',0,12100]]
++export const lease=validatePack({
++ schema:1,id:'ifrs16-lessee',version:'1.0.0',review:'draft',effective:'2019-01-01',wpm:125,
++ title:'IFRS 16 | من أول يوم لآخر دفعة',scenario,
++ sources:{
++  overview:{label:'IFRS Foundation · IFRS 16',url:'https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/'},
++  initial:ref('22–27',10),depreciation:ref('31–32',11),interest:ref('36–37',11)
++ },
++ sections:[
++ section('case','هل نسجل 24,200 يوم الاستلام؟',scenario,
++ 'تخيّل إنك محاسب المطبعة. الماكينة جاهزة للاستخدام النهارده، والمطبعة بتتحكم في استخدامها. هنفترض إن العقد إيجار من غير إعفاءات. هندفع اتناشر ألف ومية آخر كل سنة لمدة سنتين. هل نسجل مجموع الدفعتين دلوقتي؟','overview'),
++ section('pv','ليه بنخصم الدفعات؟','12,100 ÷ 1.10 + 12,100 ÷ 1.10² = 11,000 + 10,000',
++ 'المعدل الضمني مش سهل نحدده، فافترضنا معدل اقتراض إضافي للمستأجر عشرة في المية سنوياً. دي فرضية للمثال. أول دفعة قيمتها النهارده حداشر ألف، والتانية عشرة آلاف لأنها أبعد بسنة. يبقى الالتزام واحد وعشرين ألف.','initial'),
++ section('open','قيد بدء الإيجار','بلا مقدم أو حوافز أو تكاليف مباشرة أولية أو التزام إعادة تأهيل.',
++ 'إحنا اشترينا حق استخدام، مش ملكية الماكينة. في حالتنا مفيش بنود إضافية تعدّل التكلفة، فسجّل حق الاستخدام مدين، والتزام الإيجار دائن بنفس القيمة. لو فيه دفعة مقدمة، التساوي ده مش مضمون. خلينا ناخد سؤال.','initial',
++ [['حق الاستخدام',21000,0],['التزام الإيجار',0,21000]],true),
++ section('year1','نهاية السنة الأولى','21,000 × 10% = 2,100 فائدة | المتبقي 11,000',
++ 'قبل ما تبص على القيد، اسأل نفسك كام من الدفعة بيقلل الدين؟ الفايدة ألفين ومية، فنخصمها من اتناشر ألف ومية. كده سددنا عشرة آلاف من أصل الالتزام، وفاضل حداشر ألف.','interest',payment(2100,10000)),
++ section('dep','قيد الإهلاك في كل سنة','21,000 ÷ 2 = 10,500 سنوياً | قيمة متبقية صفر',
++ 'مفيش نقل ملكية ولا خيار شراء، والعمر النافع أطول من العقد. بنستهلك المنفعة بالتساوي على السنتين من يوم البدء. كل سنة نسجل عشرة آلاف وخمسمية إهلاك. ده مصروف مختلف عن الفايدة ومفيش سداد نقدي في القيد ده.','depreciation',
++ [['مصروف الإهلاك',10500,0],['مجمع الإهلاك',0,10500]]),
++ section('year2','نهاية السنة الثانية','11,000 + 1,100 − 12,100 = 0',
++ 'الفايدة المرة دي على الرصيد المتبقي، مش على المبلغ الأصلي. ألف ومية فايدة وحداشر ألف سداد أصل. الالتزام بقى صفر. وبعد تكرار قيد الإهلاك السنوي، صافي حق الاستخدام كمان صفر.','interest',payment(1100,11000)),
++ section('check','اختبار إقفال الحسابات','12,600 + 11,600 = 24,200 | الفائدة الكلية 3,200',
++ 'راجعها بطريقتك. في المثال ده مجموع الإهلاك والفوايد على السنتين بيساوي مجموع المدفوعات. لكن المصروف أكبر في أول سنة رغم إن الدفعتين متساويتين، لأن الفايدة بتنخفض. اختار موضوع الحلقة الجاية.','interest')
++ ],
++ poll:['إزاي الدفعة المقدمة تغيّر القيد؟','تعديل مدة الإيجار','تسوية رصيد الالتزام في جدول بيانات'],
++ answers:[
++ answer('rate','initial','بنستخدم المعدل الضمني لو سهل تحديده، وإلا معدل الاقتراض الإضافي للمستأجر. العشرة في المية افتراض تدريبي، مش نسبة ثابتة في المعيار.','معدل الخصم','معدل الخصم المستخدم','سعر الخصم','معدل الاقتراض الإضافي','discount rate','incremental borrowing rate','implicit rate','استخدمنا 10','اخترنا عشرة في المية','خصمنا بعشرة في المية','which discount rate should i use'),
++ answer('pv','initial','بنخصم كل دفعة لحد يوم البدء. في المثال حداشر ألف زائد عشرة آلاف يساوي واحد وعشرين ألف، مش إجمالي النقد المدفوع.','القيمة الحالية','قيمة الالتزام في البداية','التزام الإيجار في البداية','present value','initial liability','pv','وصلنا لرقم 21000','وصلنا لرقم 21 000','initial lease liability measured','measure initial liability'),
++ answer('open','initial','يوم البدء في المثال، حق الاستخدام مدين والتزام الإيجار دائن بواحد وعشرين ألف. المقدم والحوافز والتكاليف المباشرة الأولية ممكن تغيّر تكلفة الحق.','قيد البداية','قيد الاستلام','القيد الأول','حق الاستخدام','right of use asset','rou asset','initial journal entry','opening entry'),
++ answer('interest1','interest','فايدة أول سنة ألفين ومية، عشرة في المية من واحد وعشرين ألف. باقي الدفعة، عشرة آلاف، بيقلل أصل الالتزام.','فايدة أول سنة','فائدة السنة الأولى','الفايدة أول سنة','الفائدة السنة الأولى','فائدة أول سنة','فايدة السنة الأولى','الفائدة في أول سنة','year 1 interest','first year interest','interest first year','interest year 1'),
++ answer('interest2','interest','رصيد بداية السنة التانية حداشر ألف، فالعشرة في المية بتطلع ألف ومية. بعد الدفعة التانية الالتزام صفر.','فايدة تاني سنة','فائدة السنة الثانية','الفايدة السنة التانية','فايدة السنة التانية','فائدة تاني سنة','second year interest','year 2 interest','interest year 2'),
++ answer('depreciation','depreciation','في المثال المنفعة متساوية، ومفيش انتقال ملكية أو خيار شراء. مدة العقد أقصر من العمر النافع. بنقسم واحد وعشرين ألف على سنتين، فالإهلاك السنوي عشرة آلاف وخمسمية.','الإهلاك','اهلاك','قسط الإهلاك','إهلاك حق الاستخدام','depreciation','annual depreciation','depreciate right of use asset','depreciate rou asset','depreciation calculated','بنحسب الاهلاك السنوي','rou depreciation'),
++ answer('date','overview','بداية التطبيق الإلزامي للفترات السنوية اللي بتبدأ في أول يناير ٢٠١٩ أو بعده.','تاريخ التطبيق','بدأ امتى','تاريخ السريان','effective date','when effective')
++ ]
++},{rehearsal:true})
+diff --git a/dist/lesson-pack.mjs b/dist/lesson-pack.mjs
+new file mode 100644
+index 0000000..b40c569
+--- /dev/null
++++ b/dist/lesson-pack.mjs
+@@ -0,0 +1,64 @@
++import {normalize,moderate} from './engine.mjs'
++
++const check=(ok,key)=>{if(!ok)throw Error('Invalid lesson: '+key)}
++const string=x=>typeof x==='string' && x.trim().length>0
++const day=x=>/^\d{4}-\d\d-\d\d$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x).toISOString().slice(0,10)===x
++const unique=a=>Array.isArray(a)&&a.length>0&&a.every(string)&&new Set(a).size===a.length
++function freeze(x){
++ if(x && typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x)}
++ return x
++}
++export function validatePack(input,{rehearsal=false,asOf=new Date().toISOString().slice(0,10)}={}){
++ const p=structuredClone(input)
++ check(p.schema===1 && /^[a-z][a-z0-9-]+$/.test(p.id) && /^\d+\.\d+\.\d+$/.test(p.version),'identity')
++ check(string(p.title)&&string(p.scenario)&&day(asOf)&&day(p.effective)&&p.effective<=asOf,'scope')
++ check((p.review==='draft'&&rehearsal)||(p.review==='reviewed'&&string(p.reviewer)&&day(p.reviewedOn)&&p.reviewedOn<=asOf),'review')
++ check(Number.isInteger(p.wpm)&&p.wpm>=80&&p.wpm<=180,'pace')
++ check(unique(Object.keys(p.sources)),'sources')
++ for(const source of Object.values(p.sources)){
++  const u=new URL(source.url)
++  check(u.origin==='https://www.ifrs.org'&&!u.username&&!u.password&&string(source.label),'source')
++ }
++ check(unique(p.poll)&&p.poll.length>=2,'poll')
++ check(unique(p.sections.map(s=>s.id)),'sections')
++ for(const s of p.sections){
++  check(string(s.title)&&string(s.body)&&string(s.text)&&Object.hasOwn(p.sources,s.source)&&typeof s.breakAfter==='boolean','cue')
++  s.words=s.text.trim().split(/\s+/).length
++  s.targetMs=Math.round(60000*s.words/p.wpm)
++  check(s.targetMs<=90000,'section length')
++  if(!s.entry)continue
++  let debit=0,credit=0
++  check(Array.isArray(s.entry)&&s.entry.length>=2,'entry')
++  for(const [account,d,c] of s.entry){
++   check(string(account)&&[d,c].every(n=>Number.isSafeInteger(n)&&n>=0)&&((d>0)!==(c>0)),'posting')
++   debit+=d;credit+=c
++  }
++  check(Number.isSafeInteger(debit)&&debit===credit,'unbalanced')
++ }
++ check(unique(p.answers.map(a=>a.id)),'answers')
++ for(const a of p.answers){
++  check(string(a.text)&&unique(a.aliases)&&Object.hasOwn(p.sources,a.source),'answer')
++ }
++ return freeze(p)
++}
++export function sectionSlide(p,index){
++ const s=p.sections[index]
++ return {title:s.title,body:s.body,headers:s.entry?['الحساب','مدين','دائن']:[],
++  rows:(s.entry||[]).map(([name,d,c])=>[name,d.toLocaleString('en-US'),c.toLocaleString('en-US')]),source:p.sources[s.source]}
++}
++const clean=q=>normalize(q).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/ة/g,'ه').replace(/ifrs\s*16/g,'ifrs 16')
++const filler=new Set(clean('ممكن لو سمحت حضرتك من فضلك طب طيب هو هي يعني ايه ازاي احسب بنحسب نحسب حسبنا بتتحسب بكام كام قد ايه ليه في ده دي المثال هنا شرح اشرح وضح لي عن علي بتاع بتاعه العقد الايجار للمستاجر يا استاذ تمام how what why is do did we you the a of at on for in this example calculate explain please me lease lessee').split(' '))
++function key(q){
++ return clean(q).replace(/\bifrs 16\b/g,' ').split(/\s+/).filter(w=>w&&!filler.has(w)).join(' ')
++}
++// Require full coverage after removing conversational wrappers. Never rank by a single keyword.
++export function retrieve(p,q){
++ if(moderate(q).blocked)return {kind:'blocked',known:false}
++ if(/^(السلام عليكم|اهلا|اهلا وسهلا|صباح الخير|مساء الخير|ازيك|hello|hi|good morning)$/.test(clean(q)))
++  return {known:true,kind:'greeting',text:'أهلاً بيك معانا، اسأل عن مثال الإيجار من غير أي بيانات خاصة.'}
++ const target=key(q)
++ const hits=p.answers.filter(a=>target&&a.aliases.some(alias=>key(alias)===target))
++ if(hits.length!==1)return {known:false,kind:'review',text:'محتاجين توضيح أو مراجعة بشرية. اسأل عن نقطة واحدة في المثال من غير بيانات خاصة.'}
++ const a=hits[0]
++ return {kind:a.id,known:true,text:a.text,reference:p.sources[a.source]}
++}
 diff --git a/dist/muse.mjs b/dist/muse.mjs
 new file mode 100644
-index 0000000..a887351
+index 0000000..58eee2d
 --- /dev/null
 +++ b/dist/muse.mjs
 @@ -0,0 +1,125 @@
@@ -181,7 +414,7 @@ index 0000000..a887351
 +     while(ctx.currentTime<base+count*.05){signal.throwIfAborted();await wait(8)}
 +     signal.throwIfAborted()
 +     if(!shown || dropped===count)throw Error('no video')
-+     return
++     return {mediaMs:count*50}
 +    }
 +    const pcm=bytes(p.pcm)
 +    if(pcm.length!==1600)throw Error('pcm')
@@ -234,7 +467,7 @@ index 1fe8568..5a656ad 100644
 - stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.source.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.source.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.setStatus(state,reason)}
 + stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.bus.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.bus.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.canvas.getContext('2d').clearRect(0,0,this.canvas.width,this.canvas.height);this.setStatus(state,reason)}
 diff --git a/dist/studio.mjs b/dist/studio.mjs
-index bed8de5..7058792 100644
+index bed8de5..cfe65c5 100644
 --- a/dist/studio.mjs
 +++ b/dist/studio.mjs
 @@ -10,0 +11 @@ export function cueFor(scene,wardrobe,format,slideId,phase){return{sceneId:scene
@@ -244,7 +477,7 @@ index bed8de5..7058792 100644
 +  this.idle()
 +  const stream=this.stream=new MuseStream()
 +  try{
-+   await stream.play({...options,canvas:this.canvas,report:metrics=>{
++   return await stream.play({...options,canvas:this.canvas,report:metrics=>{
 +    if(this.stream!==stream)return
 +    this.status='EXTERNAL_UNVERIFIED'
 +    this.stage.dataset.rendererStatus=this.status
@@ -504,6 +737,61 @@ index 0000000..2a2fb85
 +
 +if __name__=='__main__':
 +    interaction()
+diff --git a/test_lesson.py b/test_lesson.py
+new file mode 100644
+index 0000000..cecd3eb
+--- /dev/null
++++ b/test_lesson.py
+@@ -0,0 +1,49 @@
++"""Private synthetic lecture, question break, answer and poll through /dist/."""
++from soak import setup,server,sync_playwright
++from test_interaction import active,quiet
++
++http=server()
++http.frames=20
++with sync_playwright() as p:
++    browser,page,errors=setup(p,http)
++    page.select_option('#lesson',index=page.locator('#lesson option').count()-1)
++    assert 'مسودة' in page.locator('#lesson option:checked').inner_text()
++    page.check('#autoplay')
++    page.click('#start')
++    active(page)
++    for text in ['يا غبي','What is the discount rate?','IFRS 16','السلام عليكم','إزاي بنحسب الإهلاك؟']:
++        page.fill('#comment',text)
++        page.press('#comment','Enter')
++    assert page.locator('#queue .qrow').count()==4
++    page.wait_for_function("step.textContent.startsWith('3 /') && qa.textContent.includes('إغلاق')",timeout=16000)
++    assert '21,000' in page.inner_text('#sceneBoard')
++    assert len(http.requests)==3
++    for kind in ['rate','review','greeting','depreciation']:
++        n=len(http.requests)
++        page.locator('#queue .qrow').first.locator('button').first.click()
++        if kind=='review':
++            assert 'مراجعة بشرية' in page.inner_text('#status')
++            quiet(page)
++            assert len(http.requests)==n
++            continue
++        active(page)
++        req=http.requests[-1]
++        assert req['cue']['lesson']['part']=='answer:'+kind
++        assert req['cue']['phase']=='q-and-a'
++        if kind!='greeting':
++            assert page.locator('#sceneBoard a').get_attribute('href').startswith('https://www.ifrs.org/')
++        quiet(page)
++    page.click('#qa')
++    active(page)
++    page.wait_for_function("step.textContent.startsWith('7 /') && pollStatus.textContent.includes('مفتوح')",timeout=18000)
++    page.locator('#pollChoices button').first.click()
++    assert '1 صوت' in page.inner_text('#pollStatus')
++    reqs=http.requests
++    assert [r['cue']['lesson']['part'] for r in reqs]==['case','pv','open','answer:rate','answer:greeting','answer:depreciation','year1','dep','year2','check']
++    assert all(r['cue']['sceneId']=='board' and r['cue']['lesson']['review']=='draft' for r in reqs)
++    assert len(set(r['cue']['slideId'] for r in reqs))==10
++    assert page.text_content('#log').count('مدة الوسائط المستلمة 1000 ms')==10,page.text_content('#log')
++    assert not errors,errors
++    print('PASS: 7 sections, 3 selected replies, 1 abstention, abuse filtered, board, citations, resume and vote')
++    browser.close()
++http.shutdown()
 diff --git a/test_muse.py b/test_muse.py
 new file mode 100644
 index 0000000..8f5e949
@@ -599,3 +887,40 @@ index 0000000..8f5e949
 +            page.close()
 +        browser.close()
 +    http.shutdown()
+diff --git a/test_pack.mjs b/test_pack.mjs
+new file mode 100644
+index 0000000..713f991
+--- /dev/null
++++ b/test_pack.mjs
+@@ -0,0 +1,31 @@
++import assert from 'node:assert/strict'
++import {lease as p} from './dist/lease16.mjs'
++import {retrieve,validatePack,sectionSlide} from './dist/lesson-pack.mjs'
++assert.throws(()=>validatePack(p),/review/)
++for(const change of [x=>x.effective='2025-02-30',x=>x.sections[1].id='case',x=>x.sections[2].entry[0][1]++,x=>x.sources.initial.url='https://www.ifrs.org.invalid',x=>x.sections[1].source='missing',x=>x.answers[0].source='bad',x=>x.poll[0]=x.poll[1],x=>x.review='reviewed']){
++ const x=structuredClone(p)
++ change(x)
++ assert.throws(()=>validatePack(x,{rehearsal:true}))
++}
++const pv=Math.round([1,2].reduce((sum,n)=>sum+12100/1.1**n,0))
++assert.equal(p.sections[2].entry[0][1],pv)
++let balance=pv,expense=0
++for(const i of [3,5]){
++ const [[,interest],[,principal],[,,cash]]=p.sections[i].entry
++ assert.equal(interest,balance*.10)
++ assert.equal(cash,12100)
++ balance-=principal
++ expense+=interest+p.sections[4].entry[0][1]
++}
++assert.equal(balance,0)
++assert.equal(expense,24200)
++assert.equal(p.sections[4].entry[0][1],pv/2)
++assert.equal(sectionSlide(p,2).rows[0][1],'21,000')
++for(const a of p.answers)for(const alias of a.aliases){
++ assert.equal(retrieve(p,alias).kind,a.id,alias)
++ assert.equal(retrieve(p,alias).reference,p.sources[a.source])
++}
++for(const [q,k] of [['إزاي بنحسب القيمة الحالية؟','pv'],['What is the discount rate for this lease?','rate'],['السلام عليكم','greeting'],['يا غبي','blocked'],['IFRS 16','review'],['10','review'],['21000','review'],['ما تأثير الضرائب على الإهلاك؟','review'],['IFRS 17 discount rate','review'],['interest and depreciation','review'],['عايز رقم حساب الشركة','review']]){
++ assert.equal(retrieve(p,q).kind,k,q)
++}
++console.log('Validated pack, PV, postings, 2-year close, all aliases and boundaries')

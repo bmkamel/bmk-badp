@@ -46,12 +46,12 @@ test('progress page renders multi-project section (UI caller)',async()=>{
  assert.match(html,/Multi-project development/u);
  assert.match(html,/bmk-smart-erp/u);
 });
-test('feature12 wave: 12 visible panels, one per lane, offered first',()=>{
+test('feature12 wave: 12 visible panels, one per lane (feature13 now offered first)',()=>{
  const w=productionTasks.filter(t=>t.id.startsWith('feature12-'));
  assert.equal(w.length,24);assert.equal(new Set(w.map(t=>t.lane)).size,12);
  for(const t of w)assert.match(t.objective,/HTML section|panel/iu);
  const offered=nextProductionTasks('office',()=> 'export function x(){}');
- assert.equal(offered[0].id,'feature12-control-room-panel');
+ assert.match(offered[0].id,/^feature13-idea-research-office-/u);
 });
 test('D1 count indexes + phase in claim count query',()=>{
  const sql=readFileSync(new URL('../db/0029_agent_activity_read_indexes.sql',import.meta.url),'utf8');
@@ -81,4 +81,33 @@ test('new project factory: 3 ranked candidates, gated repo creation',()=>{
 test('feature12 wave has two tasks per lane',()=>{
  const w=productionTasks.filter(t=>t.id.startsWith('feature12-'));
  assert.equal(w.length,24);
+});
+import {ideaResearchIntake,validateIdeaResearchReport,newProjectDashboard} from '../src/new-project.mjs';
+test('owner idea research: team assigned, seeds are not the choice, report validator enforces sources',()=>{
+ assert.equal(ideaResearchIntake.assignedTo,'embedded-badp-team');
+ assert.match(ideaResearchIntake.pickup,/no_manual_dispatch/u);
+ assert.deepEqual([...ideaResearchIntake.scopes],['gulf','arab','global']);
+ assert.match(ideaResearchIntake.fields,/tools and games/u);
+ assert.equal(newProjectDashboard().seedExamplesOnly,true);
+ assert.match(newProjectDashboard().choice,/awaiting_team_idea_research/u);
+ const idea=(rank,score)=>({rank,name:'Idea '+rank,field:'tools',market:'gulf',demand:'sourced demand',gap:'gap',mvp:'mvp scope',price:'AED 49/mo hypothesis',customers:'first customers',risks:['risk one'],freeFirst:'free stack',licence:'MIT only',buildDays:14,score,
+  sources:[{url:'https://example.com/a',publisher:'Example',accessed:'2026-12-25',claim:'demand claim'},{url:'https://example.org/b',publisher:'Example Org',accessed:'2026-12-25',claim:'second claim'}]});
+ assert.equal(validateIdeaResearchReport([idea(1,90),idea(2,80),idea(3,70)]).ok,true);
+ const unsourced=[idea(1,90),idea(2,80),idea(3,70)];unsourced[0].sources=unsourced[0].sources.slice(0,1);
+ assert.equal(validateIdeaResearchReport(unsourced).reason,'sources_count');
+ const factPrice=[idea(1,90),idea(2,80),idea(3,70)];factPrice[0].price='AED 49/mo';
+ assert.equal(validateIdeaResearchReport(factPrice).reason,'price_must_be_hypothesis');
+});
+test('feature13 idea-research tasks head their lanes for autonomous pickup',()=>{
+ const w=productionTasks.filter(t=>t.id.startsWith('feature13-idea-research-'));
+ assert.equal(w.length,24);
+ assert.equal(new Set(w.map(t=>t.lane)).size,12);
+ for(const t of w){
+  assert.ok(nextProductionTasks(t.lane,()=>'export function x(){}').slice(0,2).some(x=>x.id===t.id));
+  assert.match(t.objective,/never invent market numbers/u);
+  assert.match(t.objective,/tools\/games allowed/u);
+ }
+ const shadow=readFileSync(new URL('../scripts/free-agent-shadow.mjs',import.meta.url),'utf8');
+ assert.match(shadow,/production-feature13-idea-research/u);
+ assert.match(shadow,/hn\.algolia\.com/u);
 });

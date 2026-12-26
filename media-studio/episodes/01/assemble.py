@@ -3,12 +3,13 @@ import array, argparse, hashlib, json, os, subprocess
 from pathlib import Path
 from fractions import Fraction
 from boards import PACK,T,PINS,stamp
+from audit_gate import audit
 
 FPS=50
 FRAME=1000//FPS
 RATE=48000
-SOURCES={'scenes.estimated.json':'29f69f8d40550055603279a1f3fb3671401849ea72c4daa77076dc38f8168fc2',
-         'captions.estimated.json':'eea5c2170fd107ad20fd77dac1738185083b4f88dd97a8f5f93b2a8bc2d63c0c'}
+SOURCES={'scenes.estimated.json':'2ceb0535e07746d64abc114f1abfd27de926206a4984a160eb7ff16a9c4bf35b',
+         'captions.estimated.json':'ea19be4ebeb2ececb8bcb38de8b458c39ea03ba4e97ab60b4f7b4b664ac4a8b7'}
 
 def check(ok,why):
     if not ok:raise ValueError(why)
@@ -37,7 +38,7 @@ def assets(root):
         check(sha(local(root,name))==digest,'wrong board or caption manifest')
     scenes=load(root/'scenes.estimated.json')['scenes']
     captions=load(root/'captions.estimated.json')['segments']
-    check(len(scenes)==29 and len(captions)==333,'source counts')
+    check(len(scenes)==29 and len(captions)==338,'source counts')
     for scene in scenes:
         path=local(root,scene['assets']['png'])
         with path.open('rb') as f:head=f.read(24)
@@ -235,13 +236,14 @@ def build(manifest,art,out,execute=False,fixture=False):
     expected=T[55:59] if fixture else T
     identity(m,expected)
     check(m.get('mode')==('synthetic-test' if fixture else 'private-review'),'wrong mode')
+    audit(release=execute and not fixture)
     if execute and not fixture:
         check(m.get('academicReview')=='approved' and isinstance(m.get('reviewRecord'),str)
               and m['reviewRecord'].strip(),'human review pending')
         check('leadVideo' in m['turns'][6],'T007 needs approved walk-to-screen staging')
     scenes,caps=assets(art)
     plan=timeline(expected,measure(m,root,expected),scenes,caps)
-    check(fixture or (len(plan['states'])==29 and len(plan['captions'])==333),'incomplete timeline')
+    check(fixture or (len(plan['states'])==29 and len(plan['captions'])==338),'incomplete timeline')
     plan.update(reviewRecord=m.get('reviewRecord'),mode=m['mode'],academicReview=m.get('academicReview','pending'),sourceSHA256=PINS)
     out=out.resolve()
     out.mkdir(mode=0o700,parents=True)

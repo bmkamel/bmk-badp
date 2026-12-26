@@ -35,3 +35,12 @@ Date built: 2026-12-25. Rule: official sources only, no hallucination, cite stan
 
 ## Anti-hallucination gate for every episode/live answer
 1. Cite standard + paragraph from official text in library. 2. If paragraph not in hand, say pending verification, do not invent. 3. Check effective date / superseded status. 4. Fictional examples only. 5. No binding personal advice.
+
+## Effective dates verified 2026-12-26 (official sources only)
+- IFRS 18 Presentation and Disclosure: annual periods beginning on/after 1 Jan 2027 (replaces IAS 1). Source: https://www.ifrs.org/news-and-events/updates/nss-newsletter/national-standard-setters-newsletter-july-2024/
+- IFRS 19 Subsidiaries without Public Accountability: Disclosures: issued May 2024, effective annual periods beginning on/after 1 Jan 2027, earlier application permitted; disclosure-only, eligible subsidiary without public accountability whose parent publishes IFRS consolidated statements. Source: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-19-subsidiaries-without-public-accountability-disclosures/
+- IFRS 9 / IFRS 7 Amendments to Classification and Measurement (May 2024), incl. electronic-payment discharge election: effective annual periods beginning on/after 1 Jan 2026. Source: https://www.ifrs.org/news-and-events/news/2024/05/iasb-issues-amendments-cmfi-ifrs7-ifrs9/
+- IPSAS 47 Revenue and IPSAS 48 Transfer Expenses: effective 1 Jan 2026, earlier application permitted; IPSAS 47 supersedes IPSAS 9, 11 and 23. Source: https://www.ipsasb.org/news-events/2023-05/ipsasb-issues-package-revenue-and-transfer-expense-related-pronouncements
+- IPSAS 49 Retirement Benefit Plans: effective periods beginning on/after 1 Jan 2026. Source: https://www.ipsasb.org/news-events/2023-09/ipsasb-enews-september-2023
+- ISA 240 (Revised) Fraud and ISA 570 (Revised 2024) Going Concern: effective audits of financial statements for periods beginning on/after 15 Dec 2026 (calendar-year entities: FY2027 audit). Sources: https://www.iaasb.org/news-events/2025-07/iaasb-revises-fraud-standard-enhance-public-trust and https://www.iaasb.org/focus-areas/embedding-professional-skepticism
+- Teaching rule: state jurisdiction adoption separately; international effective date does not prove local UAE/Saudi/Egypt adoption.

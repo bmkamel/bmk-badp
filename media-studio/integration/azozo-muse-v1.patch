@@ -154,13 +154,13 @@ index 0000000..67df550
 +- The test measures elapsed time from browser start request to each receiver file exceeding 500 bytes, not glass-to-glass latency. It kills the first receiver after about 12 seconds, checks live byte growth at the survivor, decodes both temporary files and compares packet spans, slate pixels, test colors and audio. The test-only supervisor logs up to two interrupted cues, waits for recovery and repeats the same ID. Product code never retries automatically. A second pair of receivers exercises restart. FFmpeg may report broken pipe at forced termination or RTMP demux I/O errors on publisher close. Inspect the measured streams even when local shutdown is noisy. Temporary media is discarded.
 diff --git a/REFERENCES.md b/REFERENCES.md
 new file mode 100644
-index 0000000..42a84f6
+index 0000000..df51d65
 --- /dev/null
 +++ b/REFERENCES.md
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +# Reference registry v2026.12.25.1
 +
-+Snapshot checked 2026-12-25 UTC. Discovery input was the metadata index in bmkamel/bmk-badp PR #714 at 208b42d. No local library paths, protected texts or private downloads are included. Import registry from dist/references.mjs and serialize with JSON.stringify for data exchange. Null dates mean unverified. Partial issue dates preserve the precision of the source. The IFRS 16 original issue date differs from the 2022 evidence edition.
++Snapshot checked 2026-12-25 UTC. Discovery input was the metadata index in bmkamel/bmk-badp PR #714 at a6aad5e688926a575ac11d28d87d9cf3869b582e. No local library paths, protected texts or private downloads are included. Import registry from dist/references.mjs and serialize with JSON.stringify for data exchange. Null dates mean unverified. Partial issue dates preserve the precision of the source. The IFRS 16 original issue date differs from the 2022 evidence edition.
 +
 +The [IFRS 16 overview](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/) supports issuance and mandatory application. The pack uses original explanations and fictional numbers. Only paragraph identifiers and links are recorded for the [2022 issued edition](https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on). Source groups cover commencement 22–24, discounting 26–27, depreciation 31–32, subsequent liability 36–37 and effective date C1. The example assumes a lease with no exemption. A verified locator does not establish a complete current consolidated standard, permission to redistribute, or expert review.
 +
@@ -174,9 +174,18 @@ index 0000000..42a84f6
 +2. gate defaults to publication. Its publication allowlist is empty. The browser explicitly requests private rehearsal of one pinned draft. Secure-context Web Crypto checks both registry and normalized content snapshots. A missing or modified pack disables that lesson and its legacy IFRS 16 reference route. Other legacy lessons are outside the reviewed pack system. Do not infer general approval.
 +3. Before source export run node check_reference_source.mjs in the isolated worktree after staging. It compares the cumulative changed-file list against an allowlist and checks exact registry and lesson source bytes. Review the diff as well. Hashes detect change, not truth, authorship or legal permission. Human review of originality, evidence, dates and rights remains necessary. Do not regenerate pins automatically. Revisions need a new evidence map and deliberate approval of the corresponding snapshot. No protected text, local files or credentials belong in this patch.
 +4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
++
++## EP01 date reconciliation • 2026-12-26
++
++[Discovery index](https://github.com/bmkamel/bmk-badp/blob/a6aad5e688926a575ac11d28d87d9cf3869b582e/media-studio/docs/OFFICIAL-REFERENCES-INDEX.md). The registry digest pins the revised metadata. The lesson evidence version stays fixed because the IFRS 16 sources, paragraphs and episode cues did not change.
++
++- [IFRS Foundation](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/) confirms IFRS 18 replaces IAS 1 for annual periods starting from 1 January 2027 with early application permitted. T009 and T062 correctly use the period start and distinguish early adoption. An index omission does not establish supersession.
++- [IPSASB 47 and 48](https://www.ipsasb.org/news-events/2023-05/ipsasb-issues-package-revenue-and-transfer-expense-related-pronouncements) confirms 1 January 2026 and permits earlier application. IPSAS 47 replaces 9, 11 and 23. EP01 models private company service revenue and public centre cost and coverage. It contains no public revenue recognition or transfer expense case.
++- [IPSASB 49](https://www.ipsasb.org/news-events/2023-09/ipsasb-enews-september-2023) covers retirement benefit plan reporting for periods starting from 1 January 2026. EP01 has no such plan.
++- Metadata only. No jurisdiction, local adoption date, new paragraph evidence or approval is inferred. Require separate local authority evidence for any jurisdiction-specific claim. EP01 audit restrictions remain in force.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..8bbcf2d
+index 0000000..5216d82
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -196,7 +205,7 @@ index 0000000..8bbcf2d
 +}
 +for(const [file,expected] of Object.entries({
 + 'dist/lease16.mjs':'dad0f17bcfe230ce3bbf82ebfba4747d25d6982954b4e91fba6ac8ed262cd02f',
-+ 'dist/references.mjs':'29e172e437a35f93436a19e0d29624a7d3e548b46b32a1643612740512fd4f75'
++ 'dist/references.mjs':'42b5013d5646062563b1560040afddf501e899edaf8dd0792499b5f29ff23b0e'
 +})){
 + assert.ok(paths.includes(file))
 + assert.equal(createHash('sha256').update(git('show',':'+file)).digest('hex'),expected)
@@ -1296,7 +1305,7 @@ index 1fe8568..2350aec 100644
 + stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.onStop?.(state);this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.bus.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.bus.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.canvas.getContext('2d').clearRect(0,0,this.canvas.width,this.canvas.height);this.setStatus(state,reason)}
 diff --git a/dist/reference-gate.mjs b/dist/reference-gate.mjs
 new file mode 100644
-index 0000000..18ee5f7
+index 0000000..a0183fb
 --- /dev/null
 +++ b/dist/reference-gate.mjs
 @@ -0,0 +1,23 @@
@@ -1318,17 +1327,17 @@ index 0000000..18ee5f7
 + if(!Object.hasOwn(allowed,mode))throw Error('gate mode')
 + const pack=validatePack(input,{rehearsal:mode==='rehearsal'})
 + checkReferences(pack)
-+ if(await digest(registry)!=='ecd394adb2475689d2341115d3c324525a48385ff532c8fb175b764d1762c9db')
++ if(await digest(registry)!=='ba27f088712185dd91889a8d4f128aa6a4224868e9fac699ff404549d44c8997')
 +  throw Error('Registry snapshot requires review')
 + if(!allowed[mode].includes(await digest(pack)))throw Error('Content snapshot requires review')
 + return pack
 +}
 diff --git a/dist/references.mjs b/dist/references.mjs
 new file mode 100644
-index 0000000..e9d4824
+index 0000000..f78742a
 --- /dev/null
 +++ b/dist/references.mjs
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,96 @@
 +// Public metadata only. The index is discovery input, never proof of a paragraph.
 +const base='https://www.ifrs.org/issued-standards/list-of-standards/'
 +const pdf='https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2022/issued/part-a/ifrs-16-leases.pdf?bypass=on'
@@ -1349,7 +1358,14 @@ index 0000000..e9d4824
 + licence,availability:'official link; access subject to publisher terms'
 +})
 +export const registry=freeze({
-+ schema:1,version:'2026.12.25.1',index:'bmkamel/bmk-badp#714@208b42d',
++ schema:1,version:'2026.12.25.1',index:'bmkamel/bmk-badp#714@a6aad5e688926a575ac11d28d87d9cf3869b582e',
++ // Separate metadata from the pinned curriculum and its paragraph permissions.
++ indexBlob:'66c03424b951cfc77794c015454ad207f78f0205',
++ internationalDates:{
++  IPSAS47:{topic:'Revenue',effective:'2026-01-01',replaces:['IPSAS9','IPSAS11','IPSAS23'],early:true,url:'https://www.ipsasb.org/news-events/2023-05/ipsasb-issues-package-revenue-and-transfer-expense-related-pronouncements'},
++  IPSAS48:{topic:'Transfer Expenses',effective:'2026-01-01',early:true,url:'https://www.ipsasb.org/news-events/2023-05/ipsasb-issues-package-revenue-and-transfer-expense-related-pronouncements'},
++  IPSAS49:{topic:'Retirement Benefit Plans',effective:'2026-01-01',url:'https://www.ipsasb.org/news-events/2023-09/ipsasb-enews-september-2023'}
++ },
 + standards:{
 +  IFRS16:overview('ifrs-16-leases','2016-01','2019-01-01',{replaces:['IAS17','IFRIC4','SIC15','SIC27'],early:'requires IFRS 15; unsupported here'}),
 +  IAS1:overview('ias-1-presentation-of-financial-statements','2007-09','2009-01-01',{successor:'IFRS18'}),
@@ -1368,7 +1384,10 @@ index 0000000..e9d4824
 +})
 +const requireValid=(ok,reason)=>{if(!ok)throw Error('Reference gate: '+reason)}
 +const iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
-+export function applicable(id,{asOf=new Date().toISOString().slice(0,10),periodStart=asOf,early18=false}={}){
++// International schedule only. Reject unverified jurisdiction assumptions.
++export function applicable(id,options={}){
++ requireValid(Object.keys(options).every(k=>['asOf','periodStart','early18'].includes(k)),'international scope only')
++ const {asOf=new Date().toISOString().slice(0,10),periodStart=asOf,early18=false}=options
 + requireValid(iso(asOf)&&iso(periodStart)&&periodStart<=asOf&&typeof early18==='boolean','period')
 + requireValid(Object.hasOwn(registry.standards,id),'unknown standard')
 + const s=registry.standards[id]
@@ -7158,10 +7177,10 @@ index 0000000..44fedff
 +print('PASS: 5 rejected lesson responses, no renderer requests')
 diff --git a/test_references.mjs b/test_references.mjs
 new file mode 100644
-index 0000000..be6908f
+index 0000000..3655500
 --- /dev/null
 +++ b/test_references.mjs
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,69 @@
 +import assert from 'node:assert/strict'
 +import {registry,applicable,citation,checkReferences} from './dist/references.mjs'
 +import {gate} from './dist/reference-gate.mjs'
@@ -7209,6 +7228,28 @@ index 0000000..be6908f
 + await assert.rejects(gate(p,'rehearsal'),/snapshot/)
 +}
 +console.log('PASS transition, missing and mismatched evidence, private fields, content pins, blocked publication')
++
++assert.equal(registry.index,'bmkamel/bmk-badp#714@a6aad5e688926a575ac11d28d87d9cf3869b582e')
++assert.equal(registry.indexBlob,'66c03424b951cfc77794c015454ad207f78f0205')
++for(const early18 of [false,true]){
++ const opts={periodStart:'2026-07-01',asOf:'2027-06-30',early18}
++ assert.equal(applicable('IAS1',opts),!early18)
++ assert.equal(applicable('IFRS18',opts),early18)
++}
++for(const id of ['IAS1','IFRS18','IFRS16']){
++ for(const scope of [{jurisdiction:'local'},{localAdoption:true},{periodEnd:'2027-06-30'}])
++  assert.throws(()=>applicable(id,scope),/international scope/)
++}
++for(const id of ['IPSAS47','IPSAS48','IPSAS49']){
++ assert.equal(registry.internationalDates[id].effective,'2026-01-01')
++ assert.throws(()=>applicable(id,{asOf:'2026-12-26'}))
++ assert.throws(()=>citation(id))
++}
++assert.deepEqual(registry.internationalDates.IPSAS47.replaces,['IPSAS9','IPSAS11','IPSAS23'])
++for(const id of registry.internationalDates.IPSAS47.replaces)
++ assert.throws(()=>applicable(id,{asOf:'2026-12-26'}))
++await assert.rejects(gate({...lease,localAdoption:true},'rehearsal'))
++console.log('PASS index revision, July crossover, international scope and metadata isolation')
 diff --git a/test_relay.py b/test_relay.py
 new file mode 100644
 index 0000000..8b14fa1

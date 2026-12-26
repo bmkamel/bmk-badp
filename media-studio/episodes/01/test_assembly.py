@@ -9,7 +9,7 @@ scenes,caps=assets(art)
 rows=[dict(turnId=t['id'],speakerId=t['cue']['speakerId'],inMs=0,outMs=t['targetMs']+i*37,rights='approved',review='approved') for i,t in enumerate(T)]
 m=dict(episode=PACK['id'],cueSHA256=PINS['cues.json'],turns=rows,mode='synthetic-test')
 plan=timeline(T,identity(m,T),scenes,caps)
-assert [len(plan[k]) for k in ('cuts','states','captions')]==[66,29,333]
+assert [len(plan[k]) for k in ('cuts','states','captions')]==[66,29,338]
 assert [s['id'] for s in plan['states']]==[s['id'] for s in scenes]
 assert plan['durationMs']==sum(x['endMs']-x['cutMs'] for x in plan['cuts'])
 assert plan['durationMs']!=PACK['targetMs']
@@ -19,7 +19,7 @@ for s in plan['states']:
     if s['id'].endswith('hold'):assert s['endMs']-s['startMs']==10000
     if s['id']=='EP01-B10-detail':assert abs((s['startMs']-c['speechMs'])/(c['endSpeechMs']-c['speechMs'])-.62)<.002
 assert [c['turnId'] for c in plan['cuts']]==[t['id'] for t in T]
-print('PASS simulated 66 durations, 29 reveals, 333 captions',plan['durationMs'])
+print('PASS simulated 66 durations, 29 reveals, 338 captions',plan['durationMs'])
 def reject(fn):
     try:fn()
     except (ValueError,FileNotFoundError):return
@@ -48,9 +48,12 @@ with tempfile.TemporaryDirectory() as tmp:
     wrong['turns'][0]['layout']='program'
     reject(lambda:measure(wrong,root,T))
     reject(lambda:build(form,art,root/'blocked',True))
+    form.write_text(json.dumps(dict(draft,academicReview='approved',reviewRecord='self-attestation')))
+    reject(lambda:build(form,art,root/'self-approved',True))
+    form.write_text(json.dumps(draft))
     subprocess.run([sys.executable,str(Path(__file__).with_name('assemble.py')),form,art,root/'plan'],check=True)
     full=load(root/'plan/plan.json')
-    assert len(full['ffmpegArgv'])==67 and len(full['states'])==29 and len(full['captions'])==333
+    assert len(full['ffmpegArgv'])==67 and len(full['states'])==29 and len(full['captions'])==338
     assert not full['publicationAllowed'] and not (root/'plan/private-review.mp4').exists()
     # Exercise a measured mid-sentence board change through the real filter graph.
     subprocess.run(full['ffmpegArgv'][27],check=True)

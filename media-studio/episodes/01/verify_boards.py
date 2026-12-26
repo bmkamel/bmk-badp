@@ -17,7 +17,7 @@ for bid,minms in [('09',5000),('11',6000),('14',5000),('19',10000)]:
     assert group[-2]['endMs']-group[-2]['startMs']>=minms
     assert not group[0]['fields']
     xml=(out/group[0]['assets']['svg']).read_text()
-    assert all(x not in xml for x in ['80,000','رصيد الفاتورة','شروط التسليم','24,000','تسعمائة فحص'])
+    assert all(x not in xml for x in ['80,000','رصيد الفاتورة','شروط التسليم','24,000','٩٠٠ فحص'])
 for b in PACK['boards']:
     if b['entry']:
         assert sum(row[1]-row[2] for row in b['entry'])==0

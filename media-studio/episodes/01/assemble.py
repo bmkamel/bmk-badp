@@ -276,6 +276,9 @@ def build(manifest,art,out,execute=False,fixture=False):
 if __name__=='__main__':
     os.umask(0o077)
     import sys
+    if sys.argv[1:2]==["wangp"]:
+        from wangp import main
+        raise SystemExit(main(sys.argv[2:]))
     if sys.argv[1:]==['--template']:
         print(json.dumps(template(),indent=2))
         raise SystemExit

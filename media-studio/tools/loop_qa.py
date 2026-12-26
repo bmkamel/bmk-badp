@@ -2,6 +2,9 @@
 
 python loop_qa.py --self-test
 python loop_qa.py EXPORT.mp4 > report.json
+For fixed split layouts add --presenter-side left or right to also scan
+that half. Choose the side manually. Repeated graphics inside that region
+can flag too. No face recognition or product verification is performed.
 JSON goes to stdout, operator summary to stderr. Exit 0 PASS covers loop
 screening only, 1 FAIL blocks release, 2 NEEDS_HUMAN_REVIEW is inconclusive.
 Always complete the manual checks. No samples or filenames in reports.
@@ -93,7 +96,7 @@ def describe(frames, audio, moving, hit, lag, first, end):
                    round(float(np.median(np.abs(corr))), 4) if len(corr) >= 4 else None))
 
 
-def scan(path):
+def scan(path, side=None):
     if path.suffix.lower() != ".mp4" or not path.is_file():
         raise ValueError("input")
     raw = decode(path, ["-map", "0:V:0", "-vf",
@@ -109,19 +112,27 @@ def scan(path):
     audio = np.frombuffer(pcm[:len(pcm)//2000*2000], "<i2").reshape(-1, 1000).astype("f")
     audio -= audio.mean(1, keepdims=True)
     audio[audio.std(1) < 32] = 0
-    active = np.abs(np.diff(frames, axis=0)).mean(1) >= 2
+    regions = {"full": frames}
+    if side:
+        start = 0 if side == "left" else 16
+        regions[side] = frames.reshape(-1, 18, 32)[:, :, start:start+16].reshape(-1, 288)
     matches = []
-    for lag in range(10, min(361, len(active)-7)):
-        matches.extend(evidence(frames, audio, active, lag))
+    motion = {}
+    for region, pixels in regions.items():
+        active = np.abs(np.diff(pixels, axis=0)).mean(1) >= 2
+        motion[region] = int(active.sum())
+        for lag in range(10, min(361, len(active)-7)):
+            for row in evidence(pixels, audio, active, lag):
+                matches.append(dict(region=region, **row))
     matches.sort(key=lambda r: -r["matched_motion"])
     reasons = []
-    if len(frames) < 20 or active.sum() < 16:
+    if len(frames) < 20 or min(motion.values()) < 16:
         reasons.append("insufficient motion or duration")
     if abs(len(audio)-len(frames)) > 2 or np.count_nonzero(audio.any(1)) < 8:
         reasons.append("missing, short, silent or unreadable audio")
     status = "FAIL" if matches else "NEEDS_HUMAN_REVIEW" if reasons else "PASS"
     return dict(status=status, reasons=reasons, samples_2hz=len(frames),
-                moving=int(active.sum()), audio_windows=len(audio),
+                moving=motion["full"], motion_by_region=motion, audio_windows=len(audio),
                 ranges_found=len(matches), strongest=matches[:20])
 
 
@@ -132,6 +143,8 @@ def self_test():
             ("partial", "testsrc2=s=160x90:r=15:d=40,split=3[x][y][z];"
              "[x]trim=end=26[a];[y]trim=start=6:end=12,setpts=PTS-STARTPTS[b];"
              "[z]trim=start=32,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1:a=0", 1),
+            ("split", "testsrc2=s=160x90:r=15:d=12,loop=loop=1:size=180:start=0[l];"
+             "testsrc2=s=160x90:r=15:d=24,hflip[r];[l][r]hstack", 0),
             ("unique", "testsrc2=s=160x90:r=15:d=30", 0),
             ("card", "smptebars=s=160x90:r=15:d=30", 2),
         ]:
@@ -145,6 +158,17 @@ def self_test():
             print(name, result)
             if run.returncode != code or bytes(str(path), "utf8") in run.stdout + run.stderr:
                 raise RuntimeError(name)
+            if name == "split":
+                for side, expected in [("left", 1), ("right", 0)]:
+                    check = subprocess.run([sys.executable, __file__, str(path),
+                                            "--presenter-side", side], capture_output=True)
+                    data = json.loads(check.stdout)
+                    print(side, data["status"], data["strongest"])
+                    if check.returncode != expected:
+                        raise RuntimeError(side)
+                    if expected and (data["strongest"][0]["region"] != side or
+                                     data["strongest"][0]["offset_s"] != 12):
+                        raise RuntimeError("wrong region or lag")
             if code == 1:
                 top = result["strongest"][0]
                 if name == "partial" and (top["original_s"] != [6, 11.5] or
@@ -157,6 +181,7 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file", nargs="?", type=Path)
+    parser.add_argument("--presenter-side", choices=("left", "right"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -164,13 +189,13 @@ def main():
     if not args.file:
         parser.error("provide an MP4 or --self-test")
     try:
-        report = scan(args.file)
+        report = scan(args.file, args.presenter_side)
     except (OSError, ValueError, subprocess.SubprocessError):
         report = dict(status="NEEDS_HUMAN_REVIEW", reasons=["input or decoder error / duration limit"])
     print(json.dumps(dict(report, manual_checks=CHECKS, release_approved=False)))
     print(report["status"], "motion scan only", *report["reasons"], file=sys.stderr)
     for row in report.get("strongest", [])[:3]:
-        print(row["original_s"], "->", row["repeat_s"], "seconds, offset", row["offset_s"],
+        print(row["region"], row["original_s"], "->", row["repeat_s"], "seconds, offset", row["offset_s"],
               "matches", row["matched_motion"], "/", row["active_pairs"],
               "audio similarity", row["median_audio_similarity"], file=sys.stderr)
     for check in CHECKS:

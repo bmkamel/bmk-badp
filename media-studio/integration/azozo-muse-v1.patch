@@ -35,10 +35,10 @@ index 0000000..6be3b73
 +Compatibility rerun after pack integration: 302.92 s wall for 300 s synthetic input. 5978/6000 presenter frames displayed, 22 skipped, 10 peak queued images, 10 peak nodes. First program tone 358.3 ms, first sampled program card 455.2 ms. H.264/AAC packet counts 5878/14089. Nondecreasing encoded packet PTS check passed, video span minus audio span -36 ms, largest video gap 250 ms. FFmpeg warned of non-increasing DTS during raw s16le and rawvideo probe extraction. Both colors and tone decoded, but timestamp warnings and gaps remain unresolved. No production or audiovisual quality sign-off.
 diff --git a/MUSE.md b/MUSE.md
 new file mode 100644
-index 0000000..c05a49e
+index 0000000..28c3298
 --- /dev/null
 +++ b/MUSE.md
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,71 @@
 +# Private Muse bridge v1
 +
 +Apply the companion source patch in the private V6 checkout (011c483) with git apply --unidiff-zero. Never upload the checkout, media or real samples. Run node test.mjs and CHROMIUM=/path/to/chromium python test_muse.py (Playwright, Pillow). Loopback fixture generates only marked color cards and a 400 Hz tone. Open /dist/, enable Muse, start private program then start lesson. Leave disabled for original clip mode.
@@ -83,6 +83,33 @@ index 0000000..c05a49e
 +Earlier 300 s run during development (other tests overlapped) drew 5978/6000, skipped 22, encoded 5845 video packets, span difference +7 ms, largest gap 319 ms. One concurrent 10 s smoke stopped after 35 pairs and failed its count assertion. Cause not isolated. Retry drew 198/200, span difference -46 ms. Avoid concurrent runs when benchmarking.
 +
 +Final standalone 300 s input took 302.07 s wall. From Start, presenter 399.7 ms, program tone 423.6 ms, firstProgram 433.9 ms. Renderer request to draw 360 ms. Drew 5989, skipped 11 of 6000. Peak queue 10, nodes 10, lead 450 ms, draw lateness 49.57 ms, outstanding chunks 2. Sampled receiver 5852 callbacks. FFmpeg wrote 5889 video and 14106 audio packets. PTS seconds video 0 to 302.066 and audio 0.012 to 302.058, span difference +20 ms. Max video gap 238 ms. Decoded red/blue counts 2924/2947 and mono s16 peak 9063. Gaps and timing variation remain. No production readiness claim.
++
++## Optional private program v2 • EP01 v1.1.0
++
++The v1 endpoint and single-presenter adapter remain available. In /dist/ select wide 16:9, enable Muse and start the private program monitor from a user gesture with lessons idle. In the trusted local operator integration supply the exact UTF-8 source strings, preserving final newlines.
++
++    await window.bmkProgram.load(scriptText, scenesEstimatedJsonText)
++    await window.bmkProgram.next('T001')
++    await window.bmkProgram.next(window.bmkProgram.current)
++
++Each call is one explicit director take. There is a dark silent gap between takes and during negotiation. There is no continuous camera bridge or automatic retry. cancel() aborts both transport and queued playback. Retry the same current ID after recovery. Stop, monitor disconnect or control changes revoke the take. Restart the monitor before retrying. close() explicitly restores legacy controls. Comments and moderation remain available, spoken audience replies wait for operator release. This is a private integration API, not a publication route.
++
++### Gateway requirements
++
++Use same-origin authenticated local POST endpoints. Keep private identity and voice bindings on the renderer. Never put recordings, credentials or bearer tokens in this repo. Produce one finished synchronized wide scene with both approved characters sharing the set, geometry, light, eye lines, continuity, display and active camera. Only the selected voice speaks. The listener must respond naturally without mouthing speech. Render the walk in the T007 lead. The gateway must reject unsupported directions and unapproved identities. Never composite two headshots as a substitute. Capability and frame labels are attestations, so human inspection of motion, screen pixels, identity, licensing and lip sync remains essential.
++
++1. /api/muse/v2/preflight receives JSON with sessionId, cueId, format, sceneId, turnId, speakerId, listenerId, cameraId, boardId, manifestSHA256, layout "program", walk, screenId and changes. No speech text. Check the exact locally generated scenes.estimated.json hash and local assets. Respond with JSON echoing the identifiers, layout, hash, initial screen and format. Include identities {"expert":"approved","cohost":"approved"}, views drawn from ["two-shot","expert-medium","cohost-medium"], booleans precomposed, silentListener, screenCues, sharedTwoShot and walkToBoard, and an opaque single-use correlation ticket (1–128 characters) scoped to this request. Missing required capabilities leave the turn pending.
++2. /api/muse/v2/program receives those request fields plus ticket, text and complete cue. Validate the reservation and cue against the private bindings. Return application/x-ndjson using v1 ready/frame/stop and size limits. Every record echoes sessionId, cueId, ticket, sceneId, turnId, speakerId, listenerId, cameraId, boardId, layout, manifestSHA256, current screenId and audioSpeakerId equal to speakerId. ready also supplies format and total integer frames including holds. Each 50 ms frame pairs one 16:9 JPEG up to 1920×1080 with exactly 800 mono signed 16-bit little-endian samples at 16 kHz. PTS in microseconds starts at zero each take. stop repeats total frames and final screenId. Cancel production on HTTP disconnect and honor socket backpressure. No parallel audio or listener channel.
++3. Include zero PCM over holdMs at the beginning and pauseMs at the end. Screen changes use speechMs at first voiced interval after lead, endSpeech at start of trailing pause, offsets in ms. For B10 switch after floor(0.62 × speech frame count) speech frames. B19 hold lasts 10 seconds and answer starts at the stop boundary, carried into T058. Use the indicated board asset for every frame, never reveal the cue display title as a substitute. See dist/director.mjs for exact checks. The first media wait including negotiation is bounded at 15 seconds. After startup the audio clock controls pull pacing with 12 queued images and 16 nodes maximum. The private canvas is a sampled 960×540 monitor. It does not prove master quality.
++
++### Reproduce without identities
++
++    CHROMIUM=/path/to/chromium python episode01/verify_boards.py /tmp/ep01-screens
++    node test_director.mjs /tmp/ep01-screens/scenes.estimated.json
++    CHROMIUM=/path/to/chromium python test_program.py /tmp/ep01-screens/scenes.estimated.json 60
++    CHROMIUM=/path/to/chromium python soak.py 300
++
++The v2 browser fixture uses labelled colored cards with 400/800 Hz test tones and exercises the first 26 turns through the B09 reveal. The separate v1 soak includes a local FFmpeg receiver. Neither test authenticates a renderer or approves the episode.
 diff --git a/REFERENCES.md b/REFERENCES.md
 new file mode 100644
 index 0000000..42a84f6
@@ -107,7 +134,7 @@ index 0000000..42a84f6
 +4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..9014cf2
+index 0000000..6fd20b8
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -116,7 +143,7 @@ index 0000000..9014cf2
 +import {createHash} from 'node:crypto'
 +import {readFileSync} from 'node:fs'
 +import assert from 'node:assert/strict'
-+const allowed=new Set(('episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const allowed=new Set(('dist/director.mjs test_program.py test_director.mjs episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
 +const git=(...args)=>execFileSync('git',args)
 +const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
 +for(const file of paths){
@@ -134,13 +161,14 @@ index 0000000..9014cf2
 +}
 +console.log('Source-only allowlist and exact reference files passed:',paths.length)
 diff --git a/dist/app.mjs b/dist/app.mjs
-index 4f00d73..af918a6 100644
+index 4f00d73..98e7b71 100644
 --- a/dist/app.mjs
 +++ b/dist/app.mjs
-@@ -0,0 +1,2 @@
+@@ -0,0 +1,3 @@
++let director=null
 +import {gate} from './reference-gate.mjs'
 +import {sectionSlide,retrieve} from './lesson-pack.mjs'
-@@ -6,0 +9,21 @@ import{PrivateProgramMonitor}from './program-output.mjs';
+@@ -6,0 +10,21 @@ import{PrivateProgramMonitor}from './program-output.mjs';
 +const catalog=[...lessons]
 +let lease
 +try{
@@ -162,17 +190,24 @@ index 4f00d73..af918a6 100644
 +  registryVersion:p.registryVersion,periodStart:p.periodStart,
 +  evidence:source?{id:source.id,paragraphs:source.paragraphs}:null}}
 +}
-@@ -18 +41 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
+@@ -13 +37 @@ const firstLessonKeys=['intro','equation','computer','rules','quiz','answer'];
+-const safeCanReply=()=>!running||qaOpen;
++const safeCanReply=()=>!director&&(!running||qaOpen);
+@@ -18 +42 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
 -el('showCurrentSlide').onclick=()=>studio.setSlide(lessonSlide(+el('lesson').value,Math.max(0,step-1),current.steps[Math.max(0,step-1)]));
 +el('showCurrentSlide').onclick=()=>studio.setSlide(showLesson(Math.max(0,step-1)));
-@@ -27,3 +50,3 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
+@@ -22 +46 @@ function stopReference(){if(!referencePlaying)return;const v=el('motionVideo');r
+-el('demoMotion').onclick=()=>{if(referencePlaying){stopReference();status('جاهز');return}running=false;sessionEpoch++;stopVoice();referencePlaying=true;const v=el('motionVideo');v.src='media/reference.mp4';v.muted=false;v.loop=false;el('stage').classList.add('moving');el('caption').textContent='الفيديو المرجعي الأصلي المسجل · ليس رداً مباشراً';status('فيديو مرجعي مسجل',true);el('demoMotion').textContent='إيقاف الفيديو المرجعي';v.onended=()=>{stopReference();status('جاهز')};v.play().catch(()=>{stopReference();status('تعذر تشغيل الفيديو')})};
++el('demoMotion').onclick=()=>{if(director)return;if(referencePlaying){stopReference();status('جاهز');return}running=false;sessionEpoch++;stopVoice();referencePlaying=true;const v=el('motionVideo');v.src='media/reference.mp4';v.muted=false;v.loop=false;el('stage').classList.add('moving');el('caption').textContent='الفيديو المرجعي الأصلي المسجل · ليس رداً مباشراً';status('فيديو مرجعي مسجل',true);el('demoMotion').textContent='إيقاف الفيديو المرجعي';v.onended=()=>{stopReference();status('جاهز')};v.play().catch(()=>{stopReference();status('تعذر تشغيل الفيديو')})};
+@@ -27,3 +51,4 @@ function refresh(){el('step').textContent=step+' / '+current.steps.length;el('pr
 -function stopVoice(){voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
 -function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
 - const finish=()=>{if(finished||token!==voiceToken)return;finished=true;active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
-+function stopVoice(){if(renderer.stream)el('museStatus').textContent='تم الإلغاء · بانتظار محرك معتمد';voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
-+function say(txt,done,key=null,part=null){const began=performance.now();stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
++
++function stopVoice(){director?.cancel();if(renderer.stream)el('museStatus').textContent='تم الإلغاء · بانتظار محرك معتمد';voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
++function say(txt,done,key=null,part=null){if(director){director.cancel();el('museStatus').textContent='pending: close shared program first';return}const began=performance.now();stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
 + const finish=()=>{if(finished||token!==voiceToken)return;finished=true;if(part)addLog(part+' · زمن التشغيل شاملاً الانتظار '+Math.round(performance.now()-began)+' ms');active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
-@@ -31,0 +55,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
+@@ -31,0 +57,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
 + if(el('muse').checked){
 +  status('في انتظار الصوت والصورة من Muse')
 +  el('museStatus').textContent='بانتظار المحرك الخارجي'
@@ -191,7 +226,7 @@ index 4f00d73..af918a6 100644
 +  })
 +  return
 + }
-@@ -38,2 +79,10 @@ async function respond(id){
+@@ -38,2 +81,10 @@ async function respond(id){
 - let a=respondLocal(q.text,knowledge,q.name,lastAnswer);
 - if(isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
 + let a=current.pack?retrieve(current.pack,q.text):respondLocal(q.text,knowledge,q.name,lastAnswer);
@@ -204,7 +239,7 @@ index 4f00d73..af918a6 100644
 +  }
 +  a={...a,text:lease.answers.find(item=>item.id==='open').text,reference:lease.sources.initial}
 + }
-@@ -42,2 +91,16 @@ async function respond(id){
+@@ -42,2 +93,16 @@ async function respond(id){
 - const voiceKey=voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
 - addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:['IFRS 16 — Leases','https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/'],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide(answerSlide(reply));say(reply,resume,voiceKey);
 + if(current.pack){
@@ -223,13 +258,13 @@ index 4f00d73..af918a6 100644
 + }
 + const voiceKey=a.reference?null:voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
 + addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:[a.reference?.label,a.reference?.url],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide({...answerSlide(reply),source:a.reference});say(reply,resume,voiceKey);
-@@ -46,2 +109,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
+@@ -46,2 +111,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
 - if(running&&step>=current.steps.length){qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 - if(running&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
 + if(running&&step>=current.steps.length){if(current.pack){pollOpen=true;drawPoll()}qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 + if(running&&current.pack?.sections[step-1]?.breakAfter){setQA(true,true);return}
 + if(running&&!current.pack&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
-@@ -50,0 +115,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
+@@ -50,0 +117,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
 + if(current.pack){
 +  const s=current.pack.sections[idx]
 +  studio.setPhase('lesson')
@@ -240,29 +275,164 @@ index 4f00d73..af918a6 100644
 +  refresh()
 +  return
 + }
-@@ -55 +129 @@ function submit(text){
+@@ -55 +131 @@ function submit(text){
 - addMessage(name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
 + addMessage(current.pack?name+' · '+(seq+1):name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
-@@ -59 +133,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
+@@ -59 +135,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
 -lessons.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;current=lessons[+el('lesson').value];studio.setPhase('ready');studio.setSlide(lessonSlide(+el('lesson').value,0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
 +catalog.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;const previous=current;current=catalog[+el('lesson').value];clearTimeout(breakTimer);qaOpen=true;manualQA=false;updateQA()
 + if(current.pack||previous.pack){pollChoices=current.pack?.poll||defaultPoll;pollOpen=false;votes={};drawPoll()}
 + el('breakEvery').disabled=!!current.pack
 + if(current.pack){el('scene').value='board';el('auto').checked=false;addLog('مسودة غير مراجعة بشرياً · استرجاع محدد من المصادر · لا يوجد توليد حر')}
 + studio.setPhase('ready');studio.setSlide(showLesson(0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
-@@ -62 +140 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
+@@ -62 +142 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
 -el('start').onclick=()=>{stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
-+el('start').onclick=()=>{if(current.pack){pollOpen=false;votes={};drawPoll()}stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
-@@ -69,2 +147,2 @@ updateQA();
++el('start').onclick=()=>{if(director)return;if(current.pack){pollOpen=false;votes={};drawPoll()}stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
+@@ -69,2 +149,2 @@ updateQA();
 -const pollChoices=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 -let pollOpen=false,votes={};
 +const defaultPoll=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 +let pollChoices=defaultPoll,pollOpen=false,votes={};
-@@ -82 +160,3 @@ drawPoll();
+@@ -82 +162,3 @@ drawPoll();
 -const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
-+const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:renderer.status==='EXTERNAL_UNVERIFIED'?renderer.canvas:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
++const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({program:director?.output,scene:studio.cue.sceneId,format:studio.cue.format,photo:renderer.status==='EXTERNAL_UNVERIFIED'?renderer.canvas:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +el('muse').onchange=()=>{stopVoice();el('museStatus').textContent='بانتظار محرك معتمد'}
 +window.addEventListener('pagehide',()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);stopVoice()})
+@@ -86,0 +169,27 @@ el('stopRecord').onclick=()=>rec.stop();
++
++// Explicit private operator API. No auto-start or external broadcast.
++import {sequence,direct} from './director.mjs'
++const liveProgram=()=>el('muse').checked&&studio.cue.format==='16:9'&&monitor.active&&!!monitor.dest&&!running&&!responding
++window.bmkProgram=Object.freeze({
++ async load(script,manifest){
++  const turns=await sequence(script,manifest)
++  if(!liveProgram()||active||renderer.stream)throw Error('pending: idle private wide program required')
++  director?.cancel()
++  stopVoice()
++  el('stage').dataset.shared='true'
++  director=direct(turns,renderer,monitor,liveProgram,(message,metrics)=>{
++   el('museStatus').textContent=message
++   if(metrics)el('stage').dispatchEvent(new CustomEvent('musemetrics',{detail:metrics}))
++  })
++  director.cancel()
++  el('museStatus').textContent='pending: T001'
++ },
++ get current(){return director?.current},
++ next(id){if(!director)throw Error('pending: load episode');return director.next(id)},
++ cancel(){director?.cancel()},
++ close(){director?.cancel();director=null;delete el('stage').dataset.shared}
++})
++for(const id of ['scene','wardrobe','format','lesson','muse'])
++ el(id).addEventListener('change',()=>director?.cancel(),true)
++el('stopProgram').addEventListener('click',()=>director?.cancel(),true)
++monitor.onStop=()=>director?.cancel()
+diff --git a/dist/director.mjs b/dist/director.mjs
+new file mode 100644
+index 0000000..36bd514
+--- /dev/null
++++ b/dist/director.mjs
+@@ -0,0 +1,101 @@
++import {compile} from './episode01.mjs'
++import {FORMAT} from './muse.mjs'
++
++const manifestSHA256='2ceb0535e07746d64abc114f1abfd27de926206a4984a160eb7ff16a9c4bf35b'
++function need(ok,reason){if(!ok)throw Error('pending: '+reason)}
++function match(actual,expected){
++ for(const [key,value] of Object.entries(expected))need(actual?.[key]===value,key)
++}
++export async function sequence(script,manifest){
++ const pack=await compile(script)
++ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(manifest))
++ need(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')===manifestSHA256,'screen manifest')
++ const {scenes}=JSON.parse(manifest)
++ return pack.turns.map(t=>{
++  const screens=scenes.filter(s=>s.boardId===t.cue.boardId && s.turnId<=t.id)
++  const initial=screens.filter(s=>s.turnId<t.id||s.anchor==='atMs').at(-1)
++  const changes=screens.filter(s=>s.turnId===t.id&&s.anchor!=='atMs')
++  return {...t,screenId:initial.id,changes:changes.map(s=>({
++   screenId:s.id,anchor:s.anchor,offset:s.state==='detail'&&s.boardId==='10'?'62%':s.offsetMs
++  }))}
++ })
++}
++
++export function contract(turn,checkLive){
++ const {sceneId,turnId,speakerId,listenerId,cameraId,boardId,holdMs,pauseMs}=turn.cue
++ const route={sceneId,turnId,speakerId,listenerId,cameraId,boardId,manifestSHA256,layout:'program'}
++ const walk=turnId==='T007'
++ const request={...route,walk,screenId:turn.screenId,changes:turn.changes}
++ let binding,frames,lead,end
++ return {request,
++  async prepare(id,signal){
++   const res=await fetch('/api/muse/v2/preflight',{method:'POST',signal,redirect:'error',cache:'no-store',
++    headers:{'Content-Type':'application/json'},body:JSON.stringify({...request,...id,format:FORMAT})})
++   need(res.ok,'preflight unavailable')
++   const caps=await res.json()
++   match(caps,{...id,...route,format:FORMAT,screenId:turn.screenId})
++   for(const key of ['precomposed','silentListener','screenCues',...(cameraId==='two-shot'?['sharedTwoShot']:[]),...(walk?['walkToBoard']:[])])
++    need(caps[key]===true,key)
++   for(const key of ['expert','cohost'])need(caps.identities?.[key]==='approved',key)
++   need(Array.isArray(caps.views)&&caps.views.includes(cameraId),'view '+cameraId)
++   need(typeof caps.ticket==='string'&&caps.ticket.length>0&&caps.ticket.length<=128,'ticket')
++   request.ticket=caps.ticket
++   binding={...route,ticket:caps.ticket,audioSpeakerId:speakerId}
++   checkLive()
++  },
++  check(p,i){
++   checkLive()
++   match(p,binding)
++   if(i===-1){
++    frames=p.frames
++    lead=holdMs/50
++    end=frames-pauseMs/50
++    need(Number.isInteger(frames)&&frames<=6000&&end>lead,'duration')
++   }
++   need(i<frames||p.type==='stop'&&i===frames,'duration')
++   if(p.type==='stop')need(i===frames,'truncated')
++   let screen=turn.screenId
++   for(const c of turn.changes){
++    const at=c.anchor==='endSpeech'?end+c.offset/50:lead+(c.offset==='62%'?Math.floor((end-lead)*.62):0)
++    if(i>=at)screen=c.screenId
++   }
++   need(p.screenId===screen,'screen handoff')
++   if(p.type==='frame'&&(i<lead||i>=end))need(!/[^A=]/.test(p.pcm),'non-silent hold')
++  }}
++}
++
++export function direct(turns,adapter,monitor,live,notify){
++ let index=0,job=null
++ const output={frame:null}
++ function blank(){
++  output.frame=null
++  const c=monitor.canvas
++  c.getContext('2d').clearRect(0,0,c.width,c.height)
++ }
++ function cancel(){
++  if(job){job=null;adapter.stop();notify('pending: cancelled')}
++  blank()
++ }
++ return {output,cancel,get current(){return turns[index]?.id},
++  async next(id){
++   const t=turns[index]
++   need(t&&t.id===id&&!job,'turn order')
++   const token=job={}
++   const generation=monitor.generation
++   const check=()=>need(job===token&&generation===monitor.generation&&live(),'private wide program')
++   try{
++    blank()
++    notify('pending: '+id)
++    check()
++    const result=await adapter.render({text:t.text,cue:t.cue,monitor,program:contract(t,check),
++     report:m=>{check();output.frame=adapter.canvas;notify('external unverified '+id,m)}})
++    check()
++    index++
++    notify('pending: '+(turns[index]?.id||'complete'))
++    return result
++   }catch(e){
++    if(job===token)notify(e.message.startsWith('pending:')?e.message:'pending: renderer disconnected or invalid stream')
++    throw e
++   }finally{if(job===token){job=null;blank()}}
++  }}
++}
 diff --git a/dist/episode01.mjs b/dist/episode01.mjs
 new file mode 100644
 index 0000000..0811523
@@ -412,9 +582,12 @@ index 0000000..0811523
 + }
 +}
 diff --git a/dist/index.html b/dist/index.html
-index 07d1a8f..cb10bc5 100644
+index 07d1a8f..4e9b45d 100644
 --- a/dist/index.html
 +++ b/dist/index.html
+@@ -4 +4 @@
+-.program-box{border:1px solid #415574;border-radius:12px;padding:12px;background:#0b1728;margin-top:12px}.program-receiver{width:100%;max-height:390px;object-fit:contain;background:#091321;border-radius:10px;display:block;margin:8px 0}.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.metric{border:1px solid #344964;padding:7px;border-radius:7px}.metric b{display:block;color:#9ed5ff;font-variant-numeric:tabular-nums}.program-canvas{display:none}.program-state[data-state=active]{color:#83dfaa}.program-state[data-state=failed]{color:#ffabae}</style></head><body><main class="layout">
++.program-box{border:1px solid #415574;border-radius:12px;padding:12px;background:#0b1728;margin-top:12px}.program-receiver{width:100%;max-height:390px;object-fit:contain;background:#091321;border-radius:10px;display:block;margin:8px 0}.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.metric{border:1px solid #344964;padding:7px;border-radius:7px}.metric b{display:block;color:#9ed5ff;font-variant-numeric:tabular-nums}.program-canvas{display:none}.program-state[data-state=active]{color:#83dfaa}.program-state[data-state=failed]{color:#ffabae}.stage[data-shared] img,.stage[data-shared] video,.stage[data-shared] #sceneBoard{visibility:hidden}.stage[data-shared] canvas{object-fit:contain}</style></head><body><main class="layout">
 @@ -14 +14 @@
 -<div class="section"><details><summary>مراجع المحتوى الأكاديمي</summary><p class="small">مراجع عامة فقط، بلا بيانات جهة عمل أو ملفات سرية. الأمثلة تعليمية افتراضية، وتحتاج مراجعة علمية قبل النشر العام.</p><ul><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS — Conceptual Framework (2018)</a></li><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS 16 — Leases</a></li><li><a href="https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023" target="_blank" rel="noopener" style="color:#8cd1ff">IPSASB — Conceptual Framework 2023</a></li><li><a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html" target="_blank" rel="noopener" style="color:#8cd1ff">SAP Help — Create Supplier Invoice</a></li></ul></details><div class="program-box"><h3>إخراج البرنامج · اختبار الاتصال الخاص</h3><p class="small">معاينة مباشرة للفيديو والصوت داخل المتصفح، مع اختبار WebRTC اختياري لم يتصل في بيئة الاختبار الحالية وقد يختلف حسب الجهاز. لتغيير مقاس المعاينة، أوقفها أولاً. لا يتصل بأي منصة أو يطلب ميكروفوناً. الصوت من المقاطع المحلية فقط؛ صوت الجهاز غير مدمج. عند المعاينة المباشرة لا توجد حزم شبكة، ومؤشر الصوت يقيس أعلى طاقة للمصدر.</p><div class="controls"><button id="startProgram" type="button" class="primary">بدء المعاينة المحلية</button><button id="startRTC" type="button">اختبار WebRTC</button><button id="stopProgram" type="button" disabled>إيقاف الاتصال</button></div><p id="programStatus" class="small program-state" data-state="idle" aria-live="polite">غير متصل</p><canvas id="programCanvas" class="program-canvas" width="540" height="960"></canvas><video id="programReceiver" class="program-receiver" autoplay muted playsinline aria-label="استقبال البرنامج داخل المتصفح"></video><div class="metric-grid"><div class="metric">الإطارات المستقبلة<b id="programFrames">0</b></div><div class="metric">بايتات الفيديو<b id="programVideoBytes">0</b></div><div class="metric">بايتات الصوت<b id="programAudioBytes">0</b></div><div class="metric">طاقة الصوت التجريبية<b id="programEnergy">0</b></div><div class="metric">الحزم المفقودة<b id="programLost">0</b></div></div><p class="small">زر إنهاء الاختبار يغلق الاتصال أيضاً. هذه ليست وجهة بث خارجية.</p></div><details style="margin-top:12px"><summary>استعداد البث متعدد المنصات</summary><p class="small">جميع المنصات الخارجية معطلة. التسجيل المرئي معطل حتى اعتماد محرّك الحركة؛ اختبار الاتصال المحلي لا يرسل أي محتوى لمنصة بث. لا يُفتح بث عام حتى يراجع المالك موافقات العمل والتراخيص وصلاحيات المنصات والتكلفة.</p><div class="queue" id="destinations"></div><div class="controls" style="margin-top:8px"><button id="recordLocal" type="button">تسجيل تجريبي محلي</button><button id="stopRecord" type="button" disabled>إنهاء التسجيل</button></div><div id="recordResult" class="small" aria-live="polite"></div></details><details style="margin-top:12px"><summary>سجل الاختبار</summary><div id="log" class="log"></div></details><p class="small">الصوت التجريبي: tiny-voca-arabic v2.1 (Apache-2.0، صوت am6 الاصطناعي). حركة الوجه الحقيقية قيد الاختبار؛ الفيديو المرجعي المسجل منفصل عن الردود. الربط المستقبلي: YouTube / Facebook / TikTok بعد التحقق من الصلاحيات. لا مصروفات إضافية.</p></div></section>
 +<div class="section"><details><summary>مراجع المحتوى الأكاديمي</summary><p class="small">مراجع عامة فقط، بلا بيانات جهة عمل أو ملفات سرية. الأمثلة تعليمية افتراضية، وتحتاج مراجعة علمية قبل النشر العام.</p><ul><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/conceptual-framework/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS — Conceptual Framework (2018)</a></li><li><a href="https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/" target="_blank" rel="noopener" style="color:#8cd1ff">IFRS 16 — Leases</a></li><li><a href="https://www.ipsasb.org/publications/conceptual-framework-general-purpose-financial-reporting-public-sector-entities-2023" target="_blank" rel="noopener" style="color:#8cd1ff">IPSASB — Conceptual Framework 2023</a></li><li><a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html" target="_blank" rel="noopener" style="color:#8cd1ff">SAP Help — Create Supplier Invoice</a></li></ul></details><div class="program-box"><h3>إخراج البرنامج · اختبار الاتصال الخاص</h3><p class="small">معاينة مباشرة للفيديو والصوت داخل المتصفح، مع اختبار WebRTC اختياري لم يتصل في بيئة الاختبار الحالية وقد يختلف حسب الجهاز. لتغيير مقاس المعاينة، أوقفها أولاً. لا يتصل بأي منصة أو يطلب ميكروفوناً. الصوت من المقاطع المحلية فقط؛ صوت الجهاز غير مدمج. عند المعاينة المباشرة لا توجد حزم شبكة، ومؤشر الصوت يقيس أعلى طاقة للمصدر.</p><div class="controls"><label><input type="checkbox" id="muse"> إرسال نص المذيع لمحرك Muse الخاص على نفس الموقع</label><output id="museStatus">بانتظار محرك معتمد</output><button id="startProgram" type="button" class="primary">بدء المعاينة المحلية</button><button id="startRTC" type="button">اختبار WebRTC</button><button id="stopProgram" type="button" disabled>إيقاف الاتصال</button></div><p id="programStatus" class="small program-state" data-state="idle" aria-live="polite">غير متصل</p><canvas id="programCanvas" class="program-canvas" width="540" height="960"></canvas><video id="programReceiver" class="program-receiver" autoplay muted playsinline aria-label="استقبال البرنامج داخل المتصفح"></video><div class="metric-grid"><div class="metric">الإطارات المستقبلة<b id="programFrames">0</b></div><div class="metric">بايتات الفيديو<b id="programVideoBytes">0</b></div><div class="metric">بايتات الصوت<b id="programAudioBytes">0</b></div><div class="metric">طاقة الصوت التجريبية<b id="programEnergy">0</b></div><div class="metric">الحزم المفقودة<b id="programLost">0</b></div></div><p class="small">زر إنهاء الاختبار يغلق الاتصال أيضاً. هذه ليست وجهة بث خارجية.</p></div><details style="margin-top:12px"><summary>استعداد البث متعدد المنصات</summary><p class="small">جميع المنصات الخارجية معطلة. التسجيل المرئي معطل حتى اعتماد محرّك الحركة؛ اختبار الاتصال المحلي لا يرسل أي محتوى لمنصة بث. لا يُفتح بث عام حتى يراجع المالك موافقات العمل والتراخيص وصلاحيات المنصات والتكلفة.</p><div class="queue" id="destinations"></div><div class="controls" style="margin-top:8px"><button id="recordLocal" type="button">تسجيل تجريبي محلي</button><button id="stopRecord" type="button" disabled>إنهاء التسجيل</button></div><div id="recordResult" class="small" aria-live="polite"></div></details><details style="margin-top:12px"><summary>سجل الاختبار</summary><div id="log" class="log"></div></details><p class="small">الصوت التجريبي: tiny-voca-arabic v2.1 (Apache-2.0، صوت am6 الاصطناعي). حركة الوجه الحقيقية قيد الاختبار؛ الفيديو المرجعي المسجل منفصل عن الردود. الربط المستقبلي: YouTube / Facebook / TikTok بعد التحقق من الصلاحيات. لا مصروفات إضافية.</p></div></section>
@@ -548,10 +721,10 @@ index 0000000..6ade08f
 +}
 diff --git a/dist/muse.mjs b/dist/muse.mjs
 new file mode 100644
-index 0000000..58eee2d
+index 0000000..4b78690
 --- /dev/null
 +++ b/dist/muse.mjs
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,128 @@
 +// @ts-check
 +/** @typedef {{sessionId:string,cueId:string}} Identity */
 +/** @typedef {Identity & ({type:'ready',format:string}|{type:'frame',ptsUs:number,jpeg:string,pcm:string}|{type:'stop',frames:number}|{type:'error',code:string})} Packet */
@@ -599,7 +772,7 @@ index 0000000..58eee2d
 +  for(const frame of this.queue)frame.image.close()
 +  this.queue.length=0
 + }
-+ async play({text,cue,monitor,canvas,report}){
++ async play({text,cue,monitor,canvas,report,program=null}){
 +  const {signal}=this.controller
 +  const id={sessionId:crypto.randomUUID(),cueId:crypto.randomUUID()}
 +  const begin=performance.now()
@@ -611,8 +784,10 @@ index 0000000..58eee2d
 +  try{
 +   const ctx=await monitor.audioClock()
 +   signal.throwIfAborted()
-+   const response=await fetch('/api/muse/v1/render',{method:'POST',signal,redirect:'error',cache:'no-store',
-+    headers:{'Content-Type':'application/json'},body:JSON.stringify({...id,text,cue,format:FORMAT})})
++   if(program)await program.prepare(id,signal)
++   signal.throwIfAborted()
++   const response=await fetch(program?'/api/muse/v2/program':'/api/muse/v1/render',{method:'POST',signal,redirect:'error',cache:'no-store',
++    headers:{'Content-Type':'application/json'},body:JSON.stringify({...id,text,cue,format:FORMAT,...program?.request})})
 +   if(!response.ok || !response.headers.get('Content-Type')?.startsWith('application/x-ndjson'))throw Error('offline')
 +   let count=-1,base=0,shown=0,firstMs=0,dropped=0,maxQueue=0,maxNodes=0,maxLagMs=0,maxLeadMs=0
 +   let draining=false
@@ -638,6 +813,7 @@ index 0000000..58eee2d
 +   for await(const p of packets(response.body)){
 +    signal.throwIfAborted()
 +    validate(p,id,count)
++    program?.check(p,count)
 +    if(p.type==='ready'){count=0;continue}
 +    if(p.type==='stop'){
 +     draining=true
@@ -654,7 +830,7 @@ index 0000000..58eee2d
 +    const image=await createImageBitmap(new Blob([bytes(p.jpeg)],{type:'image/jpeg'}))
 +    if(!count)base=ctx.currentTime+.25
 +    const time=base+p.ptsUs/1e6
-+    if(signal.aborted || image.width>1920 || image.height>1920 || time<=ctx.currentTime || ctx.state!=='running'){
++    if(signal.aborted || (program && image.width*9!==image.height*16) || image.width>1920 || image.height>1920 || time<=ctx.currentTime || ctx.state!=='running'){
 +     image.close();throw Error('late or invalid')
 +    }
 +    if(this.queue.length>=12 || this.nodes.size>=16){
@@ -678,12 +854,14 @@ index 0000000..58eee2d
 + }
 +}
 diff --git a/dist/program-output.mjs b/dist/program-output.mjs
-index 1fe8568..5a656ad 100644
+index 1fe8568..1194bc7 100644
 --- a/dist/program-output.mjs
 +++ b/dist/program-output.mjs
-@@ -10 +10 @@ function drawWrapped(c,t,x,y,w,max=5,px=20,step=30,color='#e9eff8'){c.font=`${px
+@@ -10,2 +10,2 @@ function drawWrapped(c,t,x,y,w,max=5,px=20,step=30,color='#e9eff8'){c.font=`${px
 -function fit(c,img,x,y,w,h){if(!img?.complete||!img.naturalWidth)return;const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),a=img.naturalWidth*scale,b=img.naturalHeight*scale;c.drawImage(img,x+(w-a)/2,y+(h-b)/2,a,b)}
+-export function drawProgram(canvas,{scene,format,photo,slide,caption,phase,rendererStatus,time}){const c=canvas.getContext('2d',{alpha:false});const wide=format==='16:9',w=canvas.width,h=canvas.height;c.fillStyle='#0b1220';c.fillRect(0,0,w,h);text(c,'BMK | AZOZO LIVE STUDIO',18,30,'bold 19px system-ui','#f0c574','left');text(c,'معاينة اتصال خاصة · AI',w-18,30,'bold 17px system-ui','#bde0fd');c.fillStyle='#c18c48';c.fillRect(18,42,w-36,2);
 +function fit(c,img,x,y,w,h){if(img?.getContext){img={naturalWidth:img.width,naturalHeight:img.height,source:img}}else if(!img?.complete||!img.naturalWidth)return;const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),a=img.naturalWidth*scale,b=img.naturalHeight*scale;c.drawImage(img.source||img,x+(w-a)/2,y+(h-b)/2,a,b)}
++export function drawProgram(canvas,{program,scene,format,photo,slide,caption,phase,rendererStatus,time}){const c=canvas.getContext('2d',{alpha:false});const wide=format==='16:9',w=canvas.width,h=canvas.height;c.fillStyle='#0b1220';c.fillRect(0,0,w,h);if(program){if(program.frame)fit(c,program.frame,0,0,w,h);return}text(c,'BMK | AZOZO LIVE STUDIO',18,30,'bold 19px system-ui','#f0c574','left');text(c,'معاينة اتصال خاصة · AI',w-18,30,'bold 17px system-ui','#bde0fd');c.fillStyle='#c18c48';c.fillRect(18,42,w-36,2);
 @@ -14 +14 @@ export function drawProgram(canvas,{scene,format,photo,slide,caption,phase,rende
 - const capY=wide?h-85:h-140;panel(c,18,capY,w-36,h-capY-18);drawWrapped(c,caption,w-30,capY+25,w-60,wide?2:3,17,23);text(c,rendererStatus==='ready'?'محرك معتمد':'الصورة ثابتة · حركة الوجه قيد الاختبار',w-27,h-25,'12px system-ui','#ffd78a');text(c,time,27,h-25,'12px monospace','#9ed5ff','left')}
 + const capY=wide?h-85:h-140;panel(c,18,capY,w-36,h-capY-18);drawWrapped(c,caption,w-30,capY+25,w-60,wide?2:3,17,23);text(c,rendererStatus==='EXTERNAL_UNVERIFIED'?'مصدر خارجي غير معتمد':'الصورة ثابتة · حركة الوجه قيد الاختبار',w-27,h-25,'12px system-ui','#ffd78a');text(c,time,27,h-25,'12px monospace','#9ed5ff','left')}
@@ -695,7 +873,7 @@ index 1fe8568..5a656ad 100644
 + async start(mode='direct'){if(this.active)return;this.active=true;this.mode=mode;this.directFrames=0;const run=++this.generation;this.metric=EMPTY_METRICS();this.setStatus('connecting','جاري بدء معاينة البرنامج');try{if(!this.canvas.captureStream||(mode==='rtc'&&!globalThis.RTCPeerConnection))throw Error('هذا المتصفح لا يدعم وضع المعاينة المختار');await this.ensureAudio(run);if(run!==this.generation)return;const state=this.readState();const wide=state.format==='16:9';this.canvas.width=wide?960:540;this.canvas.height=wide?540:960;
 @@ -24 +25 @@ export class PrivateProgramMonitor{
 - stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.source.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.source.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.setStatus(state,reason)}
-+ stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.bus.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.bus.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.canvas.getContext('2d').clearRect(0,0,this.canvas.width,this.canvas.height);this.setStatus(state,reason)}
++ stop(reason='تم إيقاف اختبار الاتصال؛ لا يوجد بث خارجي',state='stopped'){this.onStop?.();this.active=false;this.generation++;clearInterval(this.timer);clearInterval(this.drawTimer);this.timer=null;this.drawTimer=null;if(this.videoFrameCallback!==null)this.video.cancelVideoFrameCallback?.(this.videoFrameCallback);this.videoFrameCallback=null;if(this.analyser){try{this.bus.disconnect(this.analyser)}catch{}this.analyser=null}for(const p of this.peers){p.onicecandidate=null;p.ontrack=null;p.close()}this.peers=[];for(const t of this.capture?.getTracks()||[])t.stop();if(this.dest){try{this.bus.disconnect(this.dest)}catch{}for(const t of this.dest.stream.getTracks())t.stop()}this.capture=null;this.dest=null;this.video.pause();this.video.srcObject=null;this.canvas.getContext('2d').clearRect(0,0,this.canvas.width,this.canvas.height);this.setStatus(state,reason)}
 diff --git a/dist/reference-gate.mjs b/dist/reference-gate.mjs
 new file mode 100644
 index 0000000..18ee5f7
@@ -5655,6 +5833,60 @@ index 63a07ec..c7baed6 100644
 +}
 +assert.throws(()=>validate(pair,identity,1))
 +console.log('11 synthetic Muse packet checks passed')
+diff --git a/test_director.mjs b/test_director.mjs
+new file mode 100644
+index 0000000..49b8377
+--- /dev/null
++++ b/test_director.mjs
+@@ -0,0 +1,48 @@
++import assert from 'node:assert/strict'
++import fs from 'node:fs'
++import {sequence,contract} from './dist/director.mjs'
++import {FORMAT} from './dist/muse.mjs'
++
++const script=fs.readFileSync('episode01/EP01.md','utf8')
++const manifest=fs.readFileSync(process.argv[2],'utf8')
++const turns=await sequence(script,manifest)
++await assert.rejects(sequence(script,manifest+' '),/manifest/)
++const screens=new Set()
++assert.equal(turns.length,66)
++const id={sessionId:'test',cueId:'test-cue'}
++let omit=''
++globalThis.fetch=async (_,opts)=>{
++ const req=JSON.parse(opts.body)
++ assert.equal(req.text,undefined)
++ const caps={...req,precomposed:true,sharedTwoShot:true,walkToBoard:true,silentListener:true,
++  identities:{expert:'approved',cohost:'approved'},screenCues:true,views:[req.cameraId],ticket:'synthetic'}
++ delete caps[omit]
++ return {ok:true,json:async()=>caps}
++}
++for(omit of ['views','identities','screenCues','silentListener','precomposed','sharedTwoShot','ticket'])
++ await assert.rejects(contract(turns[0],()=>{}).prepare(id))
++omit=''
++for(const t of turns){
++ const c=contract(t,()=>{})
++ await c.prepare(id)
++ const lead=t.cue.holdMs/50,end=lead+100,frames=end+t.cue.pauseMs/50
++ const packet={...c.request,...id,format:FORMAT,frames,audioSpeakerId:t.cue.speakerId}
++ assert.notEqual(packet.audioSpeakerId,t.cue.listenerId)
++ assert.equal(c.request.walk,t.id==='T007')
++ c.check({...packet,type:'ready'},-1)
++ for(let i=0;i<=frames;i++){
++  if(i===lead&&['T026','T031','T041'].includes(t.id))packet.screenId='EP01-B'+t.cue.boardId+'-answer'
++  if(i===lead+62&&t.id==='T028')packet.screenId='EP01-B10-detail'
++  if(i===end&&t.id==='T057')packet.screenId='EP01-B19-hold'
++  if(i===frames&&t.id==='T057')packet.screenId='EP01-B19-answer'
++  if(i===lead&&t.id==='T062')packet.screenId='EP01-B20-detail'
++  if(i===lead&&t.id==='T066')packet.screenId='EP01-B21-close'
++  const p={...packet,type:i===frames?'stop':'frame',pcm:'AAAA'}
++  if(i===0)assert.throws(()=>c.check({...p,pcm:'XAAA'},i),/silent/)
++  assert.throws(()=>c.check({...p,screenId:'wrong'},i),/screen/)
++  c.check(p,i)
++  screens.add(p.screenId)
++ }
++}
++assert.deepEqual([...screens],JSON.parse(manifest).scenes.map(s=>s.id))
++console.log('PASS 66 director cues, 29 screen states and capability/hold rejection')
 diff --git a/test_episode.mjs b/test_episode.mjs
 new file mode 100644
 index 0000000..64225d2
@@ -6015,6 +6247,144 @@ index 0000000..713f991
 + assert.equal(retrieve(p,q).kind,k,q)
 +}
 +console.log('Validated pack, PV, postings, 2-year close, all aliases and boundaries')
+diff --git a/test_program.py b/test_program.py
+new file mode 100644
+index 0000000..eaade45
+--- /dev/null
++++ b/test_program.py
+@@ -0,0 +1,132 @@
++"""Private browser run. Synthetic single full-frame cards and test tones only."""
++from soak import setup, sync_playwright
++from test_muse import Server, Image, ImageDraw, encode, tone, io, json, threading, ThreadingHTTPServer
++from pathlib import Path
++import functools, time, sys, struct, math
++
++other=encode(struct.pack('<800h',*(int(9000*math.sin(i*math.pi/10)) for i in range(800))))
++
++@functools.lru_cache(maxsize=2)
++def card(role):
++    im=Image.new('RGB',(640,360),'red' if role=='expert' else 'blue')
++    ImageDraw.Draw(im).text((30,100),'SYNTHETIC TEST ONLY / '+role)
++    buf=io.BytesIO()
++    im.save(buf,'JPEG')
++    return encode(buf.getvalue())
++
++class Program(Server):
++    def do_POST(self):
++        req=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
++        mode=self.server.mode
++        if self.path.endswith('/preflight'):
++            assert 'text' not in req
++            self.server.ids.append(req['sessionId'])
++            caps=dict(req,identities=dict(expert='approved',cohost='approved'),
++                      views=[req['cameraId']],precomposed=True,silentListener=True,
++                      screenCues=True,walkToBoard=mode!='walk',sharedTwoShot=mode!='missing',
++                      ticket=req['cueId'])
++            self.send_response(200)
++            self.send_header('Content-Type','application/json')
++            self.end_headers()
++            self.wfile.write(json.dumps(caps).encode())
++            return
++        assert self.path=='/api/muse/v2/program'
++        self.server.rendered+=1
++        self.send_response(200)
++        self.send_header('Content-Type','application/x-ndjson')
++        self.end_headers()
++        lead=req['cue']['holdMs']//50
++        n=lead+(self.server.duration*20 if mode=='long' else 14)
++        common={k:req[k] for k in ('ticket','turnId','sessionId','cueId','sceneId','boardId','speakerId',
++                                  'listenerId','cameraId','manifestSHA256','screenId','layout')}
++        common['audioSpeakerId']=req['speakerId']
++        def emit(**d):
++            self.wfile.write((json.dumps(dict(common,**d))+'\n').encode())
++        try:
++            emit(type='ready',format=req['format'],frames=n)
++            for i in range(n):
++                if i==lead and req['turnId']=='T026' and mode!='late-reveal':
++                    common['screenId']='EP01-B09-answer'
++                if i==4 and mode in ['sessionId','audioSpeakerId','screenId','turnId','sceneId']:
++                    common[mode]='wrong'
++                if i==19 and mode in ['stall','disconnect']:
++                    if mode=='stall':time.sleep(2)
++                    return
++                emit(type='frame',ptsUs=i*50000,jpeg=card(req['speakerId']),
++                     pcm=encode(bytes(1600)) if i<lead else (tone if req["speakerId"]=="expert" else other))
++            emit(type='stop',frames=n)
++        except (BrokenPipeError,ConnectionResetError):pass
++
++http=ThreadingHTTPServer(('127.0.0.1',0),Program)
++http.ids=[]
++http.rendered=0
++http.duration=int(sys.argv[2]) if len(sys.argv)>2 else 30
++threading.Thread(target=http.serve_forever,daemon=True).start()
++with sync_playwright() as p:
++    browser,page,errors=setup(p,http)
++    page.click('#stopProgram')
++    page.select_option('#format','wide')
++    page.click('#startProgram')
++    page.wait_for_function('!!programReceiver.srcObject')
++    page.evaluate("""async args=>{
++      window.D=bmkProgram
++      await D.load(...args)
++      const ac=new AudioContext(),a=ac.createAnalyser()
++      await ac.resume()
++      ac.createMediaStreamSource(programReceiver.srcObject).connect(a)
++      a.fftSize=256
++      let buf=new Float32Array(256)
++      setInterval(()=>{
++        a.getFloatTimeDomainData(buf)
++        window.power=Math.max(...buf)
++        if(power>.03){
++          window.heard=true
++          let crossings=0
++          for(let i=1;i<buf.length;i++)if(buf[i-1]<=0&&buf[i]>0)crossings++
++          if(crossings>=2)window.hz.push(crossings*ac.sampleRate/buf.length)
++        }
++        const data=programCanvas.getContext('2d').getImageData(10,10,1,1).data
++        if(data[0]>230)window.red=true
++        if(data[2]>230)window.blue=true
++      },10)
++    }""",[Path('episode01/EP01.md').read_text(),Path(sys.argv[1]).read_text()])
++    def run(mode,success=False):
++        http.mode=mode
++        result=page.evaluate("""async mode=>{
++          window.hz=[];window.red=window.blue=window.heard=false
++          window.begin=performance.now()
++          const id=D.current
++          if(mode==='cancel')setTimeout(()=>D.cancel(),500)
++          try{await D.next(id);return [D.current!==id,red,blue,heard,m]}
++          catch(e){return [false,D.current===id,museStatus.textContent]}
++        }""",mode)
++        assert result[0]==success,(mode,result)
++        page.wait_for_timeout(160)
++        assert page.evaluate("power<.01 && programCanvas.getContext('2d').getImageData(10,10,1,1).data[0]<20")
++        if success:
++            assert result[3] and result[4]['maxQueue']<=12 and result[4]['maxNodes']<=16,result
++            frequency=page.evaluate('hz.reduce((a,b)=>a+b,0)/hz.length')
++            assert abs(frequency-(400 if result[1] else 800))<90,frequency
++            if mode=='long':print('cohost Hz',frequency)
++        else:
++            assert result[1] and 'pending' in result[2],result
++        if mode!='normal':print(mode,result)
++        return result
++    run('missing')
++    assert not http.rendered
++    for mode in ('sessionId','turnId','sceneId','audioSpeakerId','screenId','cancel','disconnect','stall'):
++        run(mode)
++    assert run('normal',True)[1:3]==[True,False]
++    assert run('long',True)[1:3]==[False,True]
++    for _ in range(4):run('normal',True)
++    run('walk')
++    run('normal',True)
++    for _ in range(18):run('normal',True)
++    assert page.evaluate('D.current')=='T026'
++    run('late-reveal')
++    run('normal',True)
++    assert page.evaluate('D.current')=='T027'
++    assert len(http.ids)==len(set(http.ids)) and not errors,errors
++    print('PASS sessions',len(http.ids))
++    browser.close()
++http.shutdown()
 diff --git a/test_reference_page.py b/test_reference_page.py
 new file mode 100644
 index 0000000..44fedff

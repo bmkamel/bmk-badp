@@ -47,23 +47,28 @@ def evidence(frames, audio, active, lag):
     moving = active[lag:] | active[:-lag]
     hit = (active[lag:] & active[:-lag] & near[1:] & near[:-1]
            & (np.abs(np.diff(delta, axis=0)).mean(1) <= 1.25))
-    size = min(20, lag, len(hit))
     if hit.sum() < 8:
         return
-    kernel = np.ones(size, dtype=int)
-    counts = np.convolve(hit, kernel, "valid")
-    starts = np.flatnonzero((counts >= 8) &
-                            (5 * counts >= 4 * np.convolve(moving, kernel, "valid")))
-    if not len(starts):
-        return
+    # Short windows catch inserts surrounded by unrelated motion.
+    # Keep longer windows for shots containing intermittent pauses.
+    spans = []
+    for size in sorted({min(n, lag, len(hit)) for n in (10, 20)}):
+        kernel = np.ones(size, dtype=int)
+        counts = np.convolve(hit, kernel, "valid")
+        starts = np.flatnonzero((counts >= 8) &
+                                (5 * counts >= 4 * np.convolve(moving, kernel, "valid")))
+        for start in map(int, starts):
+            indices = np.flatnonzero(hit[start:start+size])
+            spans.append((start + int(indices[0]), start + int(indices[-1]) + 1))
     end = -1
-    for start in map(int, starts):
+    for start, stop in sorted(spans):
         if start > end:
             if end >= 0:
                 yield from describe(frames, audio, moving, hit, lag, first, end)
             first = start
-        end = start + size
-    yield from describe(frames, audio, moving, hit, lag, first, end)
+        end = max(end, stop)
+    if end >= 0:
+        yield from describe(frames, audio, moving, hit, lag, first, end)
 
 
 def describe(frames, audio, moving, hit, lag, first, end):
@@ -124,6 +129,9 @@ def self_test():
     with tempfile.TemporaryDirectory() as directory:
         for name, video, code in [
             ("repeat", "testsrc2=s=160x90:r=15:d=90,loop=loop=1:size=1350:start=0", 1),
+            ("partial", "testsrc2=s=160x90:r=15:d=40,split=3[x][y][z];"
+             "[x]trim=end=26[a];[y]trim=start=6:end=12,setpts=PTS-STARTPTS[b];"
+             "[z]trim=start=32,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1:a=0", 1),
             ("unique", "testsrc2=s=160x90:r=15:d=30", 0),
             ("card", "smptebars=s=160x90:r=15:d=30", 2),
         ]:
@@ -139,7 +147,10 @@ def self_test():
                 raise RuntimeError(name)
             if code == 1:
                 top = result["strongest"][0]
-                if top["offset_s"] != 90 or top["median_audio_similarity"] >= .1:
+                if name == "partial" and (top["original_s"] != [6, 11.5] or
+                                          top["repeat_s"] != [26, 31.5]):
+                    raise RuntimeError("wrong insert boundaries")
+                if top["offset_s"] != (20 if name == "partial" else 90) or top["median_audio_similarity"] >= .1:
                     raise RuntimeError("motion/audio mismatch missed")
 
 

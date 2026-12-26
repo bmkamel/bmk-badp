@@ -185,7 +185,7 @@ index 0000000..df51d65
 +- Metadata only. No jurisdiction, local adoption date, new paragraph evidence or approval is inferred. Require separate local authority evidence for any jurisdiction-specific claim. EP01 audit restrictions remain in force.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..5216d82
+index 0000000..e63a309
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -194,7 +194,7 @@ index 0000000..5216d82
 +import {createHash} from 'node:crypto'
 +import {readFileSync} from 'node:fs'
 +import assert from 'node:assert/strict'
-+const allowed=new Set(('dist/local-ai.mjs dist/bounded-qa.mjs test_bounded.mjs test_bounded.py local_relay.py test_relay.py dist/local-relay.mjs dist/director.mjs test_program.py test_director.mjs episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const allowed=new Set(('episode01/wangp.py episode01/test_wangp.py dist/local-ai.mjs dist/bounded-qa.mjs test_bounded.mjs test_bounded.py local_relay.py test_relay.py dist/local-relay.mjs dist/director.mjs test_program.py test_director.mjs episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
 +const git=(...args)=>execFileSync('git',args)
 +const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
 +for(const file of paths){
@@ -1459,10 +1459,10 @@ index bed8de5..cfe65c5 100644
 + idle(){if(this.stream){this.stream.cancel();this.canvas.getContext("2d").clearRect(0,0,this.canvas.width,this.canvas.height)}this.stream=null;this.status='PENDING_NEURAL_RENDERER';this.mode='idle';this.stage.classList.remove('moving','synced');this.video.pause();this.stage.dataset.rendererStatus=this.status}
 diff --git a/episode01/ASSEMBLY.md b/episode01/ASSEMBLY.md
 new file mode 100644
-index 0000000..80e0ecc
+index 0000000..947c2c4
 --- /dev/null
 +++ b/episode01/ASSEMBLY.md
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,62 @@
 +# EP01 private assembly and QC
 +
 +The source release remains a draft. No approved recordings, human academic sign-off or release authorization are included. Use on a private local machine. Never commit input manifests, review evidence, media, plans, captions derived from recordings, temporary clips or exports. The plan contains absolute paths. No network service, model, account, GPU or publishing step is needed.
@@ -1497,6 +1497,34 @@ index 0000000..80e0ecc
 +The test uses temporary generated colors and tones. It runs all 66 timing calculations under changed durations, tests a complete 66-row CLI plan with FFprobe on a synthetic scene, and encodes the T028 reveal. Only T056–T059 are joined in the four-turn test. The temporary fixture includes separate WAV, integrated audio, one shared scene, a staging shot and the writing hold. It checks the decoded colors and tone frequencies, onset differences, silence, manifest order, approval and range failures. Nothing in the test is an actual host or a completed programme.
 +
 +EP01 v1.1 requires fresh board and caption exports. Run python test_audit.py before assembly. The pinned claims.json currently blocks real --render even with manifest attestations. Resolve the outstanding source checks and record independent academic approval in a reviewed ledger revision before updating its digest. Private planning and labelled synthetic tests remain available. Publication stays disabled.
++
++## Private recorded motion • WanGP
++
++This independent workflow uses [WanGP](https://github.com/deepbeepmeep/WanGP/tree/339dd1d7e6927d17ec4f2ef5838bf043996b3b58) locally. No engine or weights are redistributed. README announces 24.00, while wgp.py identifies this exact snapshot as 24.01. [Community License 2.0](https://github.com/deepbeepmeep/WanGP/blob/339dd1d7e6927d17ec4f2ef5838bf043996b3b58/LICENSE.txt) sections 7.1–7.4 permit private free headless use. Preserve notices, credit direct output sales/licensing and check terms before commercial integration. Paid hosted access is restricted. This is not an unrestricted service license. Check each checkpoint and dependency separately.
++
++The general WanGP floor of 4 GB VRAM and 8 GB RAM applies to selected models. No verified exact minimum for the original [Wan2.2 Animate 14B](https://huggingface.co/Wan-AI/Wan2.2-Animate-14B) Apache-2.0 checkpoint in this offload profile was found. 14 billion parameters alone imply roughly 14 GB at INT8 or 28 GB BF16 before overhead, auxiliary models or activations. These are not VRAM guarantees. For a private trial aim for NVIDIA 24 GB VRAM, 64 GB RAM and 100 GB free SSD as planning margins. Confirm host permission, zero extra cost, GPU and drive availability first. [LTX-2](https://huggingface.co/Lightricks/LTX-2) is a separate optional community-license model with [native requirements](https://docs.ltx.video/open-source-model/getting-started/system-requirements) of at least 32 GB NVIDIA VRAM and 32 GB RAM. No automatic substitution.
++
++Run from episode01 in the integrated source tree. Use a separate clean private WanGP checkout and its dedicated environment. Follow docs/INSTALLATION.md at this commit for the GPU-specific driver and Torch pair, Python 3.11.14 and requirements. Install FFmpeg and FFprobe. Do not run an engine from the web root.
++
++    git clone --no-checkout https://github.com/deepbeepmeep/WanGP.git /private/WanGP
++    git -C /private/WanGP checkout --detach 339dd1d7e6927d17ec4f2ef5838bf043996b3b58
++    python assemble.py wangp doctor /private/WanGP
++    python test_wangp.py
++    python assemble.py wangp template > /private/bank.json
++    python assemble.py wangp plan /private/bank.json /private/jobs
++
++Doctor without a path checks the current folder. Exit 2 means prerequisites missing. Even success does not validate weights, terms, memory headroom or authorization. On an eligible host provision reviewed model files before mounting private inputs. Record their exact hashes and package lock locally. Run with external networking disabled when personal assets are present. No uploads or public sharing flags.
++
++1. Start with one approved 3–5 second movement segment. Keep only the selected row in bank.json. For extra takes use T007-02 etc with unique seeds and distinct naturally timed driver cuts. Preserve speaker, action, board and camera. Design a sequence of seated, standing, walking, pointing, medium and close shots from original performances. Never loop a short take to fill a 59.5 s or longer sequence. Use a separately approved common scene for both speakers. A single-character shot cannot validate a two-shot.
++2. In the pinned local UI export a single original Animate settings object with model_type animate, video_prompt_type, image_refs, video_guide, a shot-specific prompt and positive integer video_length. Check Animation versus Replacement in the UI and use a window of at least 81 frames when appropriate. In each row set portrait, driver, settings and optional approved speech to file paths relative to bank.json. Set rights to approved only after verifying rights. Plan writes per-shot private settings and job.json with media hashes and argv arrays. It retains only selected generation controls and sets control FPS. Confirm all chosen options in the native dry run before real rendering.
++3. In the pinned WanGP directory run the validate argv, then render argv only after successful validation and operator approval. Example for the first shot
++
++       python wgp.py --process /private/jobs/T001-01/settings.json --output-dir /private/jobs/T001-01/renders --dry-run
++       python wgp.py --process /private/jobs/T001-01/settings.json --output-dir /private/jobs/T001-01/renders
++
++   Time the process externally. Inspect frame count, FPS, resolution and duration using ffprobe -count_frames -show_streams. Reject identity drift, duplicated movement, hand defects, unstable display or wrong gaze. Check true resolution before claiming 1080p.
++4. [MuseTalk 1.5](https://github.com/TMElyralab/MuseTalk/tree/69963839c0cdb66f63a6530c98a329dc3015138b) is a separate local lip-sync stage, not voice generation. Its README reports an FP16 test on a 4 GB RTX 3050 Ti. Code is MIT. Resolve HDTF and third-party weight/data terms before commercial use. In its separate environment set video_path and audio_path in configs/inference/test.yaml to the accepted single-face take and approved matching new speech, then run bash inference.sh v1.5 normal. Do not reuse reference speech or automatically target multiple faces. Review Arabic sync, duration and identity. No direct WanGP MuseTalk integration is assumed.
++5. Conform approved unique takes to the full turn duration in private editing. Use assemble.py --template and copy the reviewed file path, measured trim, speaker and SHA-256 into the matching row. Leave all approvals pending until independently obtained. Existing assembly gates remain mandatory. The planner never runs inference or approves a shot.
 diff --git a/episode01/AUDIT.md b/episode01/AUDIT.md
 new file mode 100644
 index 0000000..4aa551d
@@ -1825,10 +1853,10 @@ index 0000000..7ae6c29
 +Run node test_episode.mjs and CHROMIUM=/path/to/chromium python test_episode.py with the MUSE.md dependencies. Browser verification used two independent real adapters in the /dist/ page context and a synthetic loopback server. All 66 completed turns matched the manifest, two additional turns were interrupted and retried, 68 session and cue ID pairs were unique, 330 frames were drawn on completed turns. Five 50 ms test cards per turn are unrelated to actual speech duration. No approved voice, real motion, compositor for shared shots, or finished video was tested.
 diff --git a/episode01/assemble.py b/episode01/assemble.py
 new file mode 100644
-index 0000000..08b377e
+index 0000000..aec3f4a
 --- /dev/null
 +++ b/episode01/assemble.py
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,292 @@
 +"""Private EP01 edit decision list and FFmpeg assembly. No publishing."""
 +import array, argparse, hashlib, json, os, subprocess
 +from pathlib import Path
@@ -2107,6 +2135,9 @@ index 0000000..08b377e
 +if __name__=='__main__':
 +    os.umask(0o077)
 +    import sys
++    if sys.argv[1:2]==["wangp"]:
++        from wangp import main
++        raise SystemExit(main(sys.argv[2:]))
 +    if sys.argv[1:]==['--template']:
 +        print(json.dumps(template(),indent=2))
 +        raise SystemExit
@@ -6012,6 +6043,33 @@ index 0000000..75c2b06
 +assert expense/1200 == 70 and round(expense/900,2) == 93.33
 +assert expense/1000 == 84 and 9/12 == .75 and round(1000/12,1) == 83.3
 +print('PASS evidence, tampering, gate, entries and ratios')
+diff --git a/episode01/test_wangp.py b/episode01/test_wangp.py
+new file mode 100644
+index 0000000..75f8b2b
+--- /dev/null
++++ b/episode01/test_wangp.py
+@@ -0,0 +1,21 @@
++"""Metadata checks only. No generated media or model inference."""
++from wangp import bank,validate,plan
++from unittest import TestCase
++from pathlib import Path
++import tempfile,subprocess,json,sys
++
++cli=[sys.executable,str(Path(__file__).with_name('assemble.py')),'wangp']
++m=json.loads(subprocess.check_output(cli+['template']))
++assert m==bank() and len(m['shots'])==66
++validate(m)
++case=TestCase()
++for field in ('id','speakerId','seed','camera','board'):
++    bad=bank()
++    bad['shots'][0][field]=bad['shots'][1][field] if field!='board' else '99'
++    with case.assertRaises(ValueError):validate(bad)
++with tempfile.TemporaryDirectory() as directory:
++    f=Path(directory)/'bank.json'
++    f.write_text(json.dumps(m))
++    with case.assertRaisesRegex(ValueError,'rights pending'):plan(f,f.parent/'out')
++    assert not (f.parent/'out').exists()
++print('PASS 66 pinned turn slots, identity, camera, board, uniqueness, pending rights')
 diff --git a/episode01/verify_boards.py b/episode01/verify_boards.py
 new file mode 100644
 index 0000000..aa6b7ab
@@ -6106,6 +6164,111 @@ index 0000000..aa6b7ab
 +        archive.write(out/name,name)
 +    archive.write(ROOT/'BOARDS.md','BOARDS.md')
 +print('PASS 21 boards, 29 states, 58 browser layouts, 66 dialogue turns')
+diff --git a/episode01/wangp.py b/episode01/wangp.py
+new file mode 100644
+index 0000000..b556148
+--- /dev/null
++++ b/episode01/wangp.py
+@@ -0,0 +1,99 @@
++"""Offline shot handoff. No downloads, network, media upload or automatic dispatch."""
++import argparse, hashlib, json, shutil, subprocess, sys
++from pathlib import Path
++from boards import T,PINS
++
++PIN='339dd1d7e6927d17ec4f2ef5838bf043996b3b58'
++MT='69963839c0cdb66f63a6530c98a329dc3015138b'
++
++def require(ok,why):
++    if not ok:raise ValueError(why)
++
++def doctor(root):
++    gpu=shutil.which('nvidia-smi')
++    info=subprocess.run([gpu,'--query-gpu=name,memory.total','--format=csv,noheader'],capture_output=True,text=True,timeout=10).stdout.strip() if gpu else ''
++    script=root/'wgp.py'
++    rev=subprocess.run(['git','-C',str(root),'rev-parse','HEAD'],capture_output=True,text=True).stdout.strip() if script.is_file() else ''
++    cuda=subprocess.run([sys.executable,'-c','import torch;print(torch.cuda.is_available())'],capture_output=True,text=True).stdout.strip()=='True'
++    checks=dict(nvidia=info or None,cuda=cuda,ffprobe=bool(shutil.which('ffprobe')),
++                ffmpeg=bool(shutil.which('ffmpeg')),pinnedRuntime=rev==PIN and 'WanGP_version = "24.01"' in script.read_text(encoding='utf8'))
++    print(json.dumps(dict(checks,python=sys.version.split()[0],freeGiB=shutil.disk_usage(root).free//2**30,
++                          weightsVerified=False,renderAuthorized=False)))
++    return 0 if all(checks.values()) else 2
++
++def bank():
++    return dict(wangp=PIN,musetalk=MT,cues=PINS['cues.json'],shots=[
++        dict(id=t['id']+'-01',turnId=t['id'],speakerId=t['cue']['speakerId'],
++             camera=t['cue']['cameraId'],board=t['cue']['boardId'],action=t['cue']['action'],
++             seed=71001+i,portrait='',driver='',settings='',speech='',rights='pending')
++        for i,t in enumerate(T)])
++
++def validate(m):
++    spec=bank()
++    require(all(m[k]==spec[k] for k in ('wangp','musetalk','cues')),'revision')
++    known={s['turnId']:s for s in spec['shots']}
++    ids=set()
++    seeds=set()
++    require(m['shots'],'empty bank')
++    for s in m['shots']:
++        t=known[s['turnId']]
++        require(all(s[k]==t[k] for k in ['speakerId','camera','action','board']),'cue mismatch')
++        require(s['id'].startswith(s['turnId']+'-') and s['id'][5:].isascii() and s['id'][5:].isdigit(),'shot ID')
++        require(s['id'] not in ids and type(s['seed']) is int and 0<=s['seed']<2**31 and s['seed'] not in seeds,'duplicate shot or seed')
++        ids.add(s['id'])
++        seeds.add(s['seed'])
++
++def local(root,name):
++    p=(root/name).resolve(strict=True)
++    require(not Path(name).is_absolute() and p.is_relative_to(root) and p.is_file(),'private relative file required')
++    return p
++
++def digest(path):
++    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
++
++def plan(source,out):
++    m=json.loads(source.read_text(encoding='utf8'))
++    validate(m)
++    root=source.resolve().parent
++    jobs=[]
++    used=set()
++    for s in m['shots']:
++        require(s['rights']=='approved','rights pending')
++        files={k:local(root,s[k]) for k in ['driver','portrait','settings']}
++        if s['speech']:files['speech']=local(root,s['speech'])
++        hashes={k:digest(v) for k,v in files.items()}
++        require(hashes['driver'] not in used,'reused motion segment')
++        used.add(hashes['driver'])
++        cfg=json.loads(files['settings'].read_text(encoding='utf8'))
++        require(cfg.get('model_type')=='animate' and cfg.get('video_prompt_type'),'export original Wan Animate settings')
++        require(cfg.get('image_refs') and cfg.get('video_guide'),'missing reference or driver slot')
++        # Keep only generation controls. Never propagate source audio, plugins or output paths.
++        fields='model_type video_prompt_type prompt negative_prompt resolution video_length sliding_window_size sliding_window_overlap num_inference_steps guidance_scale flow_shift mask_expand remove_background_images_ref'.split()
++        cfg={k:cfg[k] for k in fields if k in cfg}
++        require(isinstance(cfg.get('prompt'),str) and cfg['prompt'].strip(),'missing shot prompt')
++        require(type(cfg.get('video_length')) is int and cfg['video_length']>0,'missing frame count')
++        cfg.update(image_refs=[str(files['portrait'])],video_guide=str(files['driver']),seed=s['seed'],
++                   audio_prompt_type='',force_fps='control')
++        folder=out.resolve()/s['id']
++        command=['python','wgp.py','--process',str(folder/'settings.json'),'--output-dir',str(folder/'renders')]
++        jobs.append((folder,cfg,dict(shot=s,sha256=hashes,validate=command+['--dry-run'],render=command,
++                                    speechStage='pending private single-face review',assemblyReview='pending')))
++    out.mkdir(mode=0o700)
++    for folder,cfg,job in jobs:
++        folder.mkdir(mode=0o700)
++        for name,obj in [('settings',cfg),('job',job)]:
++            (folder/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding='utf8')
++
++def main(args):
++    parser=argparse.ArgumentParser()
++    sub=parser.add_subparsers(dest='mode',required=True)
++    sub.add_parser('doctor').add_argument('root',type=Path,nargs='?',default=Path.cwd())
++    sub.add_parser('template')
++    p=sub.add_parser('plan')
++    p.add_argument('source',type=Path)
++    p.add_argument('out',type=Path)
++    a=parser.parse_args(args)
++    if a.mode=='doctor':return doctor(a.root)
++    if a.mode=='template':print(json.dumps(bank(),ensure_ascii=False,indent=2))
++    else:plan(a.source,a.out)
++    return 0
 diff --git a/local_relay.py b/local_relay.py
 new file mode 100644
 index 0000000..fd7344f

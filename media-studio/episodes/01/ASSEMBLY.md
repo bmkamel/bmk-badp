@@ -30,3 +30,5 @@ Render creates per-turn H.264/PCM MOV intermediates and concatenates them into H
 ## Synthetic evidence
 
 The test uses temporary generated colors and tones. It runs all 66 timing calculations under changed durations, tests a complete 66-row CLI plan with FFprobe on a synthetic scene, and encodes the T028 reveal. Only T056–T059 are joined in the four-turn test. The temporary fixture includes separate WAV, integrated audio, one shared scene, a staging shot and the writing hold. It checks the decoded colors and tone frequencies, onset differences, silence, manifest order, approval and range failures. Nothing in the test is an actual host or a completed programme.
+
+EP01 v1.1 requires fresh board and caption exports. Run python test_audit.py before assembly. The pinned claims.json currently blocks real --render even with manifest attestations. Resolve the outstanding source checks and record independent academic approval in a reviewed ledger revision before updating its digest. Private planning and labelled synthetic tests remain available. Publication stays disabled.

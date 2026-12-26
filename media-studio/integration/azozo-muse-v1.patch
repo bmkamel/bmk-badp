@@ -35,10 +35,10 @@ index 0000000..6be3b73
 +Compatibility rerun after pack integration: 302.92 s wall for 300 s synthetic input. 5978/6000 presenter frames displayed, 22 skipped, 10 peak queued images, 10 peak nodes. First program tone 358.3 ms, first sampled program card 455.2 ms. H.264/AAC packet counts 5878/14089. Nondecreasing encoded packet PTS check passed, video span minus audio span -36 ms, largest video gap 250 ms. FFmpeg warned of non-increasing DTS during raw s16le and rawvideo probe extraction. Both colors and tone decoded, but timestamp warnings and gaps remain unresolved. No production or audiovisual quality sign-off.
 diff --git a/MUSE.md b/MUSE.md
 new file mode 100644
-index 0000000..79f2448
+index 0000000..67df550
 --- /dev/null
 +++ b/MUSE.md
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,97 @@
 +# Private Muse bridge v1
 +
 +Apply the companion source patch in the private V6 checkout (011c483) with git apply --unidiff-zero. Never upload the checkout, media or real samples. Run node test.mjs and CHROMIUM=/path/to/chromium python test_muse.py (Playwright, Pillow). Loopback fixture generates only marked color cards and a 400 Hz tone. Open /dist/, enable Muse, start private program then start lesson. Leave disabled for original clip mode.
@@ -122,6 +122,20 @@ index 0000000..79f2448
 +### Continuity measurements
 +
 +test_program.py samples decoded receiver video callbacks after initial attachment. The synthetic cards have a corner marker with a known bright channel and a green centre at tone onset. The test counts dark corner samples (all channels below 40), counts status cards, checks for residual audio over 0.03 after a 120 ms receiver drain allowance and requires below 0.01 at 160 ms. It compares the first decoded green marker and first analyser tone per completed take (absolute difference under 200 ms). These are lab checks on known synthetic signals, not a lip-sync measurement or certification of every monitor frame. The test also exercises timeout, explicit preparation without rendering, interrupted speech, pause/resume, operator stop, reattachment and stale identities.
++
++## Isolated RTMP transport lab
++
++This is an opt-in synthetic test only. The normal studio runs no relay. Never connect identities, recordings, remote destinations or platform credentials. This path grants no publication or academic approval.
++
++    CHROMIUM=/path/to/chromium python episode01/verify_boards.py /tmp/ep01-screens
++    CHROMIUM=/path/to/chromium python -u test_relay.py /tmp/ep01-screens/scenes.estimated.json
++
++Use a private isolated machine with Python, Pillow, Playwright, Chromium and FFmpeg/FFprobe with libx264, AAC, tee, fifo and RTMP. Run from the patched V6 root. The fixture serves the actual /dist/ page, blocks non-local requests, refuses personal assets, starts the direct private wide receiver, loads the pinned script/boards and exercises the director using labelled cards and test tones.
++
++- Server integration uses LocalHandler before the same-origin private handler in the inheritance list. Bind 127.0.0.1 only. Relay() rejects all traffic by default. Only a lab supervisor configuring Relay([portA,portB], synthetic_approved=True) can enable two distinct local integer ports. Each target is constructed internally with the fixed /live/lab path. Browser requests cannot select destinations. No persistent service or public route is installed.
++- On that lab page only, import startLocalRelay from ./local-relay.mjs and explicitly pass {syntheticApproved:true}. This is a test attestation, not authentication or proof of media ownership. Use only trusted local code and receivers. Await handle.stop() and inspect error, peak and chunks before restarting. handle.finished also resolves on automatic stop. Closing program mode or stopping the monitor stops recording. A lesson pause keeps the labelled silent slate flowing.
++- MediaRecorder takes programReceiver.srcObject directly. VP8/Opus WebM slices target 250 ms. Sequential same-origin POSTs have a session ID, sequence, 1 MiB limit, four outstanding chunks maximum and six-second fetch deadline. No redirect or credentials. The server checks loopback, Host and Origin, serializes input, limits pipe backpressure to two seconds and reaps an idle session after five seconds. The encoder resamples onto a 48 kHz sample clock and uses H.264/AAC tee with independent 96-packet FIFOs. Overflow may drop packets until a keyframe. A failed sink is ignored while the other continues. There is no automatic sink reconnection. Inspect FFmpeg stderr and both receivers independently.
++- The test measures elapsed time from browser start request to each receiver file exceeding 500 bytes, not glass-to-glass latency. It kills the first receiver after about 12 seconds, checks live byte growth at the survivor, decodes both temporary files and compares packet spans, slate pixels, test colors and audio. The test-only supervisor logs up to two interrupted cues, waits for recovery and repeats the same ID. Product code never retries automatically. A second pair of receivers exercises restart. FFmpeg may report broken pipe at forced termination or RTMP demux I/O errors on publisher close. Inspect the measured streams even when local shutdown is noisy. Temporary media is discarded.
 diff --git a/REFERENCES.md b/REFERENCES.md
 new file mode 100644
 index 0000000..42a84f6
@@ -146,7 +160,7 @@ index 0000000..42a84f6
 +4. Run node test_references.mjs, node test_pack.mjs, node test.mjs and with CHROMIUM set run python test_reference_page.py, python test_lesson.py, python test_interaction.py and python test_muse.py. The negative browser test injects five local response variants. The positive test verifies ten turns including greeting without a citation. All media are synthetic.
 diff --git a/check_reference_source.mjs b/check_reference_source.mjs
 new file mode 100644
-index 0000000..6fd20b8
+index 0000000..7fe9853
 --- /dev/null
 +++ b/check_reference_source.mjs
 @@ -0,0 +1,22 @@
@@ -155,7 +169,7 @@ index 0000000..6fd20b8
 +import {createHash} from 'node:crypto'
 +import {readFileSync} from 'node:fs'
 +import assert from 'node:assert/strict'
-+const allowed=new Set(('dist/director.mjs test_program.py test_director.mjs episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
++const allowed=new Set(('local_relay.py test_relay.py dist/local-relay.mjs dist/director.mjs test_program.py test_director.mjs episode01/claims.json episode01/AUDIT.md episode01/audit_gate.py episode01/test_audit.py episode01/assemble.py episode01/test_assembly.py episode01/ASSEMBLY.md episode01/BOARDS.md episode01/boards.py episode01/verify_boards.py episode01/EP01.md episode01/README.md episode01/cues.json dist/episode01.mjs test_episode.mjs test_episode.py LESSONS.md MUSE.md REFERENCES.md dist/app.mjs dist/index.html dist/lease16.mjs dist/lesson-pack.mjs dist/muse.mjs dist/program-output.mjs dist/studio.mjs dist/reference-gate.mjs dist/references.mjs soak.py test.mjs test_interaction.py test_lesson.py test_muse.py test_pack.mjs test_references.mjs test_reference_page.py check_reference_source.mjs').split(' '))
 +const git=(...args)=>execFileSync('git',args)
 +const paths=git('diff','--cached','--name-only','-z','011c483b57c33f16c8d113adcbd4a88313ea229a').toString().split('\0').filter(Boolean)
 +for(const file of paths){
@@ -173,14 +187,15 @@ index 0000000..6fd20b8
 +}
 +console.log('Source-only allowlist and exact reference files passed:',paths.length)
 diff --git a/dist/app.mjs b/dist/app.mjs
-index 4f00d73..d66066b 100644
+index 4f00d73..737e6e4 100644
 --- a/dist/app.mjs
 +++ b/dist/app.mjs
-@@ -0,0 +1,3 @@
+@@ -0,0 +1,4 @@
++import {stopLocalRelay} from './local-relay.mjs'
 +let director=null
 +import {gate} from './reference-gate.mjs'
 +import {sectionSlide,retrieve} from './lesson-pack.mjs'
-@@ -6,0 +10,21 @@ import{PrivateProgramMonitor}from './program-output.mjs';
+@@ -6,0 +11,21 @@ import{PrivateProgramMonitor}from './program-output.mjs';
 +const catalog=[...lessons]
 +let lease
 +try{
@@ -202,16 +217,16 @@ index 4f00d73..d66066b 100644
 +  registryVersion:p.registryVersion,periodStart:p.periodStart,
 +  evidence:source?{id:source.id,paragraphs:source.paragraphs}:null}}
 +}
-@@ -13 +37 @@ const firstLessonKeys=['intro','equation','computer','rules','quiz','answer'];
+@@ -13 +38 @@ const firstLessonKeys=['intro','equation','computer','rules','quiz','answer'];
 -const safeCanReply=()=>!running||qaOpen;
 +const safeCanReply=()=>!director&&(!running||qaOpen);
-@@ -18 +42 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
+@@ -18 +43 @@ for(const id of ['scene','wardrobe','format'])el(id).onchange=()=>studio.update(
 -el('showCurrentSlide').onclick=()=>studio.setSlide(lessonSlide(+el('lesson').value,Math.max(0,step-1),current.steps[Math.max(0,step-1)]));
 +el('showCurrentSlide').onclick=()=>studio.setSlide(showLesson(Math.max(0,step-1)));
-@@ -22 +46 @@ function stopReference(){if(!referencePlaying)return;const v=el('motionVideo');r
+@@ -22 +47 @@ function stopReference(){if(!referencePlaying)return;const v=el('motionVideo');r
 -el('demoMotion').onclick=()=>{if(referencePlaying){stopReference();status('جاهز');return}running=false;sessionEpoch++;stopVoice();referencePlaying=true;const v=el('motionVideo');v.src='media/reference.mp4';v.muted=false;v.loop=false;el('stage').classList.add('moving');el('caption').textContent='الفيديو المرجعي الأصلي المسجل · ليس رداً مباشراً';status('فيديو مرجعي مسجل',true);el('demoMotion').textContent='إيقاف الفيديو المرجعي';v.onended=()=>{stopReference();status('جاهز')};v.play().catch(()=>{stopReference();status('تعذر تشغيل الفيديو')})};
 +el('demoMotion').onclick=()=>{if(director)return;if(referencePlaying){stopReference();status('جاهز');return}running=false;sessionEpoch++;stopVoice();referencePlaying=true;const v=el('motionVideo');v.src='media/reference.mp4';v.muted=false;v.loop=false;el('stage').classList.add('moving');el('caption').textContent='الفيديو المرجعي الأصلي المسجل · ليس رداً مباشراً';status('فيديو مرجعي مسجل',true);el('demoMotion').textContent='إيقاف الفيديو المرجعي';v.onended=()=>{stopReference();status('جاهز')};v.play().catch(()=>{stopReference();status('تعذر تشغيل الفيديو')})};
-@@ -26,4 +50,5 @@ function status(s,speaking=false){el('status').textContent=s;el('speaker').textC
+@@ -26,4 +51,5 @@ function status(s,speaking=false){el('status').textContent=s;el('speaker').textC
 -function refresh(){el('step').textContent=step+' / '+current.steps.length;el('progress').style.width=100*step/current.steps.length+'%';el('start').disabled=running;el('next').disabled=!running||step>=current.steps.length;el('pause').disabled=!active;el('flag').textContent=running?'LIVE TEST':'TEST';el('count').textContent=comments+' تعليق'}
 -function stopVoice(){voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
 -function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
@@ -221,7 +236,7 @@ index 4f00d73..d66066b 100644
 +function stopVoice(){director?.cancel();if(renderer.stream)el('museStatus').textContent='تم الإلغاء · بانتظار محرك معتمد';voiceToken++;active=false;clearTimeout(timer);clipVoice.stop();renderer.stop();stopReference();if('speechSynthesis'in window)window.speechSynthesis.cancel();refresh()}
 +function say(txt,done,key=null,part=null){if(director){director.cancel();el('museStatus').textContent='pending: close shared program first';return}const began=performance.now();stopVoice();const token=voiceToken;active=true;el('caption').textContent=txt;status('يتحدث · تحريك الوجه قيد التطوير',true);refresh();let finished=false;
 + const finish=()=>{if(finished||token!==voiceToken)return;finished=true;if(part)addLog(part+' · زمن التشغيل شاملاً الانتظار '+Math.round(performance.now()-began)+' ms');active=false;clearTimeout(timer);renderer.idle();status(running?(qaOpen?'فترة الأسئلة مفتوحة':'استمرار المحاضرة'):'جاهز');refresh();done?.()};
-@@ -31,0 +57,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
+@@ -31,0 +58,18 @@ function say(txt,done,key=null){stopVoice();const token=voiceToken;active=true;e
 + if(el('muse').checked){
 +  status('في انتظار الصوت والصورة من Muse')
 +  el('museStatus').textContent='بانتظار المحرك الخارجي'
@@ -240,7 +255,7 @@ index 4f00d73..d66066b 100644
 +  })
 +  return
 + }
-@@ -38,2 +81,10 @@ async function respond(id){
+@@ -38,2 +82,10 @@ async function respond(id){
 - let a=respondLocal(q.text,knowledge,q.name,lastAnswer);
 - if(isReady()&&!a.known&&a.kind==='review'){try{const code=await Promise.race([classifyQuestion(q.text),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))]);const reference={double:'القيد المزدوج',ifrs:'IFRS',ipsas:'IPSAS',ifrs16:'IFRS 16',sap:'SAP فاتورة المورد',revenue:'تحصيل إيراد نقدي',asset:'شراء معدات نقدا',accountEquation:'المعادلة المحاسبية',career:'Career Simulation',nexus:'Nexus ERP',compare:'IFRS IPSAS'}[code];if(reference){a=respondLocal(reference,knowledge,q.name,lastAnswer);addLog('حدد الذكاء المحلي موضوع السؤال؛ الرد من المعرفة المعتمدة')}}catch{addLog('تعذر التصنيف؛ تم إحالة السؤال للمراجعة')}}
 + let a=current.pack?retrieve(current.pack,q.text):respondLocal(q.text,knowledge,q.name,lastAnswer);
@@ -253,7 +268,7 @@ index 4f00d73..d66066b 100644
 +  }
 +  a={...a,text:lease.answers.find(item=>item.id==='open').text,reference:lease.sources.initial}
 + }
-@@ -42,2 +93,16 @@ async function respond(id){
+@@ -42,2 +94,16 @@ async function respond(id){
 - const voiceKey=voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
 - addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:['IFRS 16 — Leases','https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/'],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide(answerSlide(reply));say(reply,resume,voiceKey);
 + if(current.pack){
@@ -272,13 +287,13 @@ index 4f00d73..d66066b 100644
 + }
 + const voiceKey=a.reference?null:voiceKeyFor(q,reply);if(voiceKey&&manifest[voiceKey])reply=manifest[voiceKey].text;lastAnswer=reply;history.push({role:'user',content:q.text},{role:'assistant',content:reply});history=history.slice(-8);
 + addMessage('أزوزو',reply,true);if(a.source){const ref={ifrs16:[a.reference?.label,a.reference?.url],sap:['SAP Help — Create Supplier Invoice','https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/01060a2e758f4e8a9d4a7cf07b0ce323.html']}[a.source];if(ref){const aEl=document.createElement('a');aEl.href=ref[1];aEl.target='_blank';aEl.rel='noopener';aEl.style.color='#8cd1ff';aEl.textContent='المصدر: '+ref[0];el('chat').lastElementChild.append(aEl)}}addLog(a.known?'تم الرد على '+a.kind:'سؤال يحتاج مراجعة');studio.setPhase('q-and-a');studio.setSlide({...answerSlide(reply),source:a.reference});say(reply,resume,voiceKey);
-@@ -46,2 +111,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
+@@ -46,2 +112,3 @@ function resume(){if(responding)return;if(qaOpen){if(queue.length&&el('auto').ch
 - if(running&&step>=current.steps.length){qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 - if(running&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
 + if(running&&step>=current.steps.length){if(current.pack){pollOpen=true;drawPoll()}qaOpen=true;manualQA=true;updateQA();status('الحلقة انتهت · الأسئلة مفتوحة');if(queue.length&&el('auto').checked)respond(queue[0].id);return}
 + if(running&&current.pack?.sections[step-1]?.breakAfter){setQA(true,true);return}
 + if(running&&!current.pack&&Number(el('breakEvery').value)>0&&step>0&&step%Number(el('breakEvery').value)===0){setQA(true);return}
-@@ -50,0 +117,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
+@@ -50,0 +118,10 @@ function next(){if(!running||step>=current.steps.length)return;qaOpen=false;upda
 + if(current.pack){
 +  const s=current.pack.sections[idx]
 +  studio.setPhase('lesson')
@@ -289,30 +304,30 @@ index 4f00d73..d66066b 100644
 +  refresh()
 +  return
 + }
-@@ -55 +131 @@ function submit(text){
+@@ -55 +132 @@ function submit(text){
 - addMessage(name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
 + addMessage(current.pack?name+' · '+(seq+1):name,text);queue.push({id:++seq,text,name});renderQueue();refresh();addLog('تعليق جديد');
-@@ -59 +135,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
+@@ -59 +136,5 @@ el('form').addEventListener('submit',e=>{e.preventDefault();submit(el('comment')
 -lessons.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;current=lessons[+el('lesson').value];studio.setPhase('ready');studio.setSlide(lessonSlide(+el('lesson').value,0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
 +catalog.forEach((l,i)=>{let o=new Option(l.title,String(i));el('lesson').add(o)});el('lesson').onchange=()=>{sessionEpoch++;stopVoice();running=false;step=0;const previous=current;current=catalog[+el('lesson').value];clearTimeout(breakTimer);qaOpen=true;manualQA=false;updateQA()
 + if(current.pack||previous.pack){pollChoices=current.pack?.poll||defaultPoll;pollOpen=false;votes={};drawPoll()}
 + el('breakEvery').disabled=!!current.pack
 + if(current.pack){el('scene').value='board';el('auto').checked=false;addLog('مسودة غير مراجعة بشرياً · استرجاع محدد من المصادر · لا يوجد توليد حر')}
 + studio.setPhase('ready');studio.setSlide(showLesson(0));el('caption').textContent='موضوع الحلقة: '+current.title;status('جاهز');refresh()};
-@@ -62 +142 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
+@@ -62 +143 @@ loadVoices();if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=loadV
 -el('start').onclick=()=>{stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
 +el('start').onclick=()=>{if(director)return;if(current.pack){pollOpen=false;votes={};drawPoll()}stopReference();running=true;qaOpen=false;manualQA=false;clearTimeout(breakTimer);updateQA();step=0;started=Date.now();addLog('بدء الاختبار');next()};el('next').onclick=next;el('pause').onclick=()=>{if(director){if(director.output.state==='paused')director.resume();else director.pause();return}stopVoice();status('متوقف مؤقتاً');addLog('إيقاف الصوت')};el('stop').onclick=()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);qaOpen=true;updateQA();stopVoice();status('تم إنهاء الاختبار');studio.setPhase('stopped');el('caption').textContent='تم إنهاء المحاكاة. يمكنك بدء حلقة جديدة.';addLog('إنهاء الاختبار');refresh()};
-@@ -69,2 +149,2 @@ updateQA();
+@@ -69,2 +150,2 @@ updateQA();
 -const pollChoices=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 -let pollOpen=false,votes={};
 +const defaultPoll=['IFRS 16 · عقود الإيجار','تسوية البنك · تمرين عملي','ERP · إدخال فاتورة مشتريات','IPSAS · الفرق بين النقدي والاستحقاق'];
 +let pollChoices=defaultPoll,pollOpen=false,votes={};
-@@ -82 +162,3 @@ drawPoll();
+@@ -82 +163,3 @@ drawPoll();
 -const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({scene:studio.cue.sceneId,format:studio.cue.format,photo:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +const monitor=new PrivateProgramMonitor({canvas:el('programCanvas'),video:el('programReceiver'),audio:el('voiceAudio'),readState:()=>({program:director?.output,scene:studio.cue.sceneId,format:studio.cue.format,photo:renderer.status==='EXTERNAL_UNVERIFIED'?renderer.canvas:el('stage').querySelector('img'),slide:studio.slide,caption:el('caption').textContent,phase:studio.phase,rendererStatus:renderer.status,time:el('clock').textContent}),onStatus:({state,message,metrics})=>{el('programStatus').textContent=message;el('programStatus').dataset.state=state;el('programFrames').textContent=String(metrics.frames);el('programVideoBytes').textContent=String(metrics.videoBytes);el('programAudioBytes').textContent=String(metrics.audioBytes);el('programEnergy').textContent=metrics.audioEnergy.toFixed(5);el('programLost').textContent=String(metrics.packetsLost);el('startProgram').disabled=['connecting','active'].includes(state);el('startRTC').disabled=['connecting','active'].includes(state);el('format').disabled=['connecting','active'].includes(state);el('stopProgram').disabled=!['connecting','active'].includes(state)}});el('startProgram').onclick=()=>monitor.start('direct');el('startRTC').onclick=()=>monitor.start('rtc');el('stopProgram').onclick=()=>monitor.stop();el('stop').addEventListener('click',()=>{if(monitor.active)monitor.stop()});window.addEventListener('pagehide',()=>{if(monitor.active)monitor.stop()});
 +el('muse').onchange=()=>{stopVoice();el('museStatus').textContent='بانتظار محرك معتمد'}
 +window.addEventListener('pagehide',()=>{sessionEpoch++;running=false;clearTimeout(breakTimer);stopVoice()})
-@@ -86,0 +169,36 @@ el('stopRecord').onclick=()=>rec.stop();
+@@ -86,0 +170,36 @@ el('stopRecord').onclick=()=>rec.stop();
 +
 +// Explicit private operator API. No auto-start or external broadcast.
 +import {sequence,direct} from './director.mjs'
@@ -343,12 +358,12 @@ index 4f00d73..d66066b 100644
 + resume(){director?.resume()},
 + next(id){if(!director)throw Error('pending: load episode');return director.next(id)},
 + cancel(){director?.cancel()},
-+ close(){director?.cancel();director=null;delete el('stage').dataset.shared;el('pause').textContent='إيقاف الصوت';refresh()}
++ close(){stopLocalRelay();director?.cancel();director=null;delete el('stage').dataset.shared;el('pause').textContent='إيقاف الصوت';refresh()}
 +})
 +for(const id of ['scene','wardrobe','format','lesson','muse'])
 + el(id).addEventListener('change',()=>director?.cancel(),true)
 +el('stopProgram').addEventListener('click',()=>director?.cancel(),true)
-+monitor.onStop=state=>state==='failed'?director?.disconnect():director?.cancel()
++monitor.onStop=state=>{stopLocalRelay();return state==='failed'?director?.disconnect():director?.cancel()}
 diff --git a/dist/director.mjs b/dist/director.mjs
 new file mode 100644
 index 0000000..507e829
@@ -801,6 +816,66 @@ index 0000000..6ade08f
 +  }
 +  check(Number.isSafeInteger(debit)&&debit===credit,'unbalanced')
 +}
+diff --git a/dist/local-relay.mjs b/dist/local-relay.mjs
+new file mode 100644
+index 0000000..24e4c7f
+--- /dev/null
++++ b/dist/local-relay.mjs
+@@ -0,0 +1,54 @@
++// Opt-in loopback lab only. No destination or authentication material in JS.
++let current
++export async function startLocalRelay({syntheticApproved=false}={}){
++ const stream=document.getElementById('programReceiver')?.srcObject
++ if(location.hostname!=='127.0.0.1'||syntheticApproved!==true||current||
++    !window.bmkProgram?.state||!stream?.active||stream.getTracks().length!==2)
++  throw Error('local synthetic program approval required')
++ const id=crypto.randomUUID()
++ let index=0,queue=Promise.resolve(),pending=0,peak=0,error
++ const rec=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:1800000})
++ const request=async(action,n,body)=>{
++  const res=await fetch('/lab/relay/'+action,{method:'POST',redirect:'error',credentials:'omit',
++   headers:{'X-Lab-Session':id,'X-Lab-Sequence':String(n)},body,signal:AbortSignal.timeout(6000)})
++  if(!res.ok)throw Error('loopback relay '+res.status)
++ }
++ let done,closing=false
++ const finished=new Promise(resolve=>{done=resolve})
++ function stop(){
++  closing=true
++  if(rec.state!=='inactive')rec.stop()
++  return finished
++ }
++ function fail(e){
++  error??=e.message
++  stop()
++ }
++ current={stop}
++ try{
++  await request('start',0)
++  rec.ondataavailable=({data})=>{
++   if(error||!data.size)return
++   if(data.size>1048576||pending>=4)return fail(Error('relay backlog'))
++   peak=Math.max(peak,++pending)
++   const n=index++
++   queue=queue.then(()=>error?null:request('chunk',n,data)).catch(fail).finally(()=>pending--)
++  }
++  rec.onerror=e=>fail(e.error)
++  rec.onstop=async()=>{
++   await queue
++   try{await request('stop',index)}catch(e){error??=e.message}
++   current=null
++   done({error,peak,chunks:index})
++  }
++  if(closing||!stream.active||stream!==document.getElementById('programReceiver').srcObject||!window.bmkProgram?.state)
++   throw Error('program ended')
++  rec.start(250)
++  return {stop,finished}
++ }catch(e){
++  await request('stop',0).catch(()=>{})
++  current=null
++  throw e
++ }
++}
++export function stopLocalRelay(){return current?.stop()}
 diff --git a/dist/muse.mjs b/dist/muse.mjs
 new file mode 100644
 index 0000000..e789d48
@@ -5768,6 +5843,109 @@ index 0000000..aa6b7ab
 +        archive.write(out/name,name)
 +    archive.write(ROOT/'BOARDS.md','BOARDS.md')
 +print('PASS 21 boards, 29 states, 58 browser layouts, 66 dialogue turns')
+diff --git a/local_relay.py b/local_relay.py
+new file mode 100644
+index 0000000..fd7344f
+--- /dev/null
++++ b/local_relay.py
+@@ -0,0 +1,97 @@
++"""Loopback-only, explicitly authorized synthetic program relay."""
++import os, re, select, subprocess, threading, time
++
++def target(port):
++    if type(port) is not int or not 1024<=port<=65535:
++        raise ValueError('local port required')
++    return f'rtmp://127.0.0.1:{port}/live/lab'
++
++class Relay:
++    def __init__(self,ports=(),*,synthetic_approved=False):
++        self.lock=threading.Lock()
++        self.proc=self.session=self.timer=None
++        self.targets=()
++        if synthetic_approved is True:
++            self.targets=tuple(map(target,ports))
++            if len(self.targets)!=2 or len(set(self.targets))!=2:
++                raise ValueError('two distinct ports required')
++
++    def _close(self):
++        if self.timer:self.timer.cancel()
++        p=self.proc
++        self.session=self.proc=None
++        if p:
++            p.stdin.close()
++            try:return p.wait(timeout=4)
++            except subprocess.TimeoutExpired:
++                p.kill()
++                return p.wait()
++
++    def close(self):
++        with self.lock:self._close()
++
++    def expire(self,sid,n):
++        with self.lock:
++            if self.session==sid and self.n==n:self._close()
++
++    def post(self,action,sid,n,data):
++        if not self.targets or not re.fullmatch('[a-f0-9-]{36}',sid):return 403
++        with self.lock:
++            if action=='start':
++                if self.proc or data or n:return 409
++                outputs='|'.join('[f=flv:onfail=ignore:flvflags=no_duration_filesize]'+t for t in self.targets)
++                self.proc=subprocess.Popen([
++                    'ffmpeg','-nostdin','-hide_banner','-loglevel','warning',
++                    '-filter_threads','1','-threads','1','-protocol_whitelist','pipe','-f','webm','-probesize','32768',
++                    '-analyzeduration','300000','-i','pipe:0','-map','0:v:0','-map','0:a:0',
++                    '-c:v','libx264','-pix_fmt','yuv420p','-preset','ultrafast','-tune','zerolatency',
++                    '-threads','2','-g','20','-flags','+global_header','-af','aresample=48000:async=1000:first_pts=0,asetpts=N/SR/TB','-c:a','aac',
++                    '-f','tee','-use_fifo','1','-fifo_options',
++                    'queue_size=96:drop_pkts_on_overflow=1:restart_with_keyframe=1',outputs],
++                    stdin=subprocess.PIPE,bufsize=0)
++                self.session,self.n=sid,0
++            elif sid!=self.session:return 409
++            elif n!=self.n or action not in ('chunk','stop'):
++                self._close()
++                return 409
++            elif action=='stop':
++                return 204 if self._close()==0 else 502
++            else:
++                try:
++                    fd=self.proc.stdin.fileno()
++                    os.set_blocking(fd,False)
++                    end=time.monotonic()+2
++                    view=memoryview(data)
++                    while view:
++                        if not select.select([],[fd],[],max(0,end-time.monotonic()))[1]:
++                            raise TimeoutError
++                        view=view[os.write(fd,view):]
++                except OSError:
++                    self._close()
++                    return 502
++                self.n+=1
++            if self.timer:self.timer.cancel()
++            self.timer=threading.Timer(5,self.expire,(sid,self.n))
++            self.timer.daemon=True
++            self.timer.start()
++            return 204
++
++class LocalHandler:
++    def do_POST(self):
++        if not self.path.startswith('/lab/relay/'):return super().do_POST()
++        host=f'127.0.0.1:{self.server.server_port}'
++        if (self.server.server_address[0]!='127.0.0.1' or self.client_address[0]!='127.0.0.1'
++                or self.headers.get('Host')!=host or self.headers.get('Origin')!='http://'+host):
++            return self.send_error(403)
++        try:
++            size=int(self.headers.get('Content-Length','0'))
++            n=int(self.headers['X-Lab-Sequence'])
++        except (TypeError,ValueError):return self.send_error(400)
++        action=self.path.split('/')[-1]
++        if not 0<=size<=1048576 or bool(size)!=(action=='chunk'):return self.send_error(413)
++        self.connection.settimeout(3)
++        data=self.rfile.read(size)
++        if len(data)!=size:return self.send_error(400)
++        code=self.server.relay.post(action,self.headers.get('X-Lab-Session',''),n,data)
++        self.send_response(code)
++        self.end_headers()
 diff --git a/soak.py b/soak.py
 new file mode 100644
 index 0000000..952fc7c
@@ -6350,10 +6528,10 @@ index 0000000..713f991
 +console.log('Validated pack, PV, postings, 2-year close, all aliases and boundaries')
 diff --git a/test_program.py b/test_program.py
 new file mode 100644
-index 0000000..6a1182b
+index 0000000..4077e29
 --- /dev/null
 +++ b/test_program.py
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,189 @@
 +"""Private browser run. Synthetic single full-frame cards and test tones only."""
 +from soak import setup, sync_playwright
 +from test_muse import Server, Image, ImageDraw, encode, tone, io, json, threading, ThreadingHTTPServer
@@ -6415,133 +6593,134 @@ index 0000000..6a1182b
 +            emit(type='stop',frames=n)
 +        except (BrokenPipeError,ConnectionResetError):pass
 +
-+http=ThreadingHTTPServer(('127.0.0.1',0),Program)
-+http.ids=[]
-+http.rendered=0
-+http.duration=int(sys.argv[2]) if len(sys.argv)>2 else 30
-+threading.Thread(target=http.serve_forever,daemon=True).start()
-+with sync_playwright() as p:
-+    browser,page,errors=setup(p,http)
-+    page.click('#stopProgram')
-+    page.select_option('#format','wide')
-+    page.click('#startProgram')
-+    page.wait_for_function('!!programReceiver.srcObject')
-+    page.evaluate("""async args=>{
-+      window.D=bmkProgram
-+      await D.load(...args)
-+      const ac=new AudioContext(),a=ac.createAnalyser()
-+      await ac.resume()
-+      ac.createMediaStreamSource(programReceiver.srcObject).connect(a)
-+      a.fftSize=256
-+      window.hz=[]
-+      window.stats={frames:0,black:0,slates:0,alerts:0,leaked:0,delta:[]}
-+      stage.addEventListener('programhold',()=>stats.alerts++)
-+      const c=document.createElement('canvas')
-+      c.width=96;c.height=54
-+      const g=c.getContext('2d',{willReadFrequently:true})
-+      function sample(){
-+        g.drawImage(programReceiver,0,0,96,54)
-+        const [r,gc,b]=g.getImageData(1,1,1,1).data
-+        stats.frames++
-+        if(Math.max(r,gc,b)<40)stats.black++
-+        if(gc>70&&gc<130&&r<45&&b>80)stats.slates++
-+        if(g.getImageData(48,27,1,1).data[1]>210&&gc<30&&!window.marker)window.marker=performance.now()
-+        programReceiver.requestVideoFrameCallback(sample)
-+      }
-+      setTimeout(()=>programReceiver.requestVideoFrameCallback(sample),180)
-+      let buf=new Float32Array(256)
-+      setInterval(()=>{
-+        a.getFloatTimeDomainData(buf)
-+        window.power=Math.max(...buf)
-+        if(power>.03){
-+          if(!window.heard)window.onset=performance.now()
-+          window.heard=true
-+          let crossings=0
-+          for(let i=1;i<buf.length;i++)if(buf[i-1]<=0&&buf[i]>0)crossings++
-+          if(crossings>=2)window.hz.push(crossings*ac.sampleRate/buf.length)
-+        }
-+        const data=programCanvas.getContext('2d').getImageData(10,10,1,1).data
-+        if(data[1]>70 && power>.03 && performance.now()-window.lastLive>120)stats.leaked++
-+        if(data[1]<30)window.lastLive=performance.now()
-+        if(data[0]>230)window.red=true
-+        if(data[2]>230)window.blue=true
-+      },10)
-+    }""",[Path('episode01/EP01.md').read_text(),Path(sys.argv[1]).read_text()])
-+    def run(mode,success=False):
-+        http.mode=mode
-+        result=page.evaluate("""async mode=>{
-+          window.marker=window.onset=0;window.hz=[];window.red=window.blue=window.heard=false
-+          window.begin=performance.now()
-+          const id=D.current
-+          if(mode==='cancel')setTimeout(()=>D.cancel(),2250)
-+          if(mode==='pause')setTimeout(()=>document.querySelector('#pause').click(),2250)
-+          try{await D.next(id);return [D.current!==id,red,blue,heard,m]}
-+          catch(e){return [false,D.current===id,museStatus.textContent]}
-+        }""",mode)
-+        assert result[0]==success,(mode,result)
-+        page.wait_for_timeout(160)
-+        assert page.evaluate("power<.01 && programCanvas.getContext('2d').getImageData(10,10,1,1).data[1]===94")
-+        if success:
-+            assert result[3] and result[4]['maxQueue']<=12 and result[4]['maxNodes']<=16,result
-+            page.evaluate('()=>{if(!marker||!onset)throw Error("missing marker");stats.delta.push(Math.round(marker-onset))}')
-+            frequency=page.evaluate('hz.reduce((a,b)=>a+b,0)/hz.length')
-+            assert abs(frequency-(400 if result[1] else 800))<90,frequency
-+            if mode=='long':print('cohost Hz',frequency)
-+        else:
-+            assert result[1] and 'pending' in result[2],result
-+        if mode!='normal':print(mode,result)
-+        return result
-+    run('missing')
-+    assert not http.rendered
-+    for mode in ('sessionId','turnId','sceneId','audioSpeakerId','screenId','cancel','disconnect','stall'):
-+        run(mode)
-+    assert page.evaluate("D.state==='recovery' && museStatus.getAttribute('role')==='alert'")
-+    start=time.monotonic()
-+    run('timeout')
-+    print('timeout + 160ms observation',round(time.monotonic()-start,2))
-+    assert 6<=time.monotonic()-start<8
-+    assert page.evaluate("D.state==='recovery' && museStatus.textContent.includes('timeout')")
-+    run('pause')
-+    assert page.evaluate("D.state==='paused' && heard")
-+    assert page.evaluate("async()=>{try{await D.next(D.current)}catch{return D.state==='paused'}}")
-+    page.click('#pause')
-+    assert page.evaluate("D.state==='ready'")
-+    http.mode='normal'
-+    requests=http.rendered
-+    page.evaluate('D.prepare(D.current)')
-+    page.evaluate('D.cancel()')
-+    assert page.evaluate("D.state==='stopped'") and requests==http.rendered
-+    http.mode='normal'
-+    before=(len(http.ids),http.rendered)
-+    page.evaluate('D.prepare(D.current)')
-+    assert page.evaluate("D.state==='prepared'") and http.rendered==before[1]
-+    assert run('normal',True)[1:3]==[True,False]
-+    assert (len(http.ids),http.rendered)==(before[0]+1,before[1]+1)
-+    assert run('long',True)[1:3]==[False,True]
-+    for _ in range(4):run('normal',True)
-+    run('walk')
-+    run('normal',True)
-+    for _ in range(18):run('normal',True)
-+    assert page.evaluate('D.current')=='T026'
-+    run('late-reveal')
-+    run('normal',True)
-+    assert page.evaluate('D.current')=='T027'
-+    assert len(http.ids)==len(set(http.ids)) and not errors,errors
-+    stats=page.evaluate('stats')
-+    print(stats)
-+    assert stats['frames']>400 and stats['slates']>100 and stats['alerts']>30
-+    assert stats['black']==stats['leaked']==0 and max(map(abs,stats['delta']))<200
-+    page.click('#stopProgram')
-+    assert page.evaluate("D.state==='stopped' && !programReceiver.srcObject")
-+    page.click('#startProgram')
-+    page.wait_for_function('!!programReceiver.srcObject')
-+    page.evaluate('D.prepare(D.current)')
-+    assert page.evaluate("D.state==='prepared' && D.current==='T027'")
-+    page.evaluate('D.close()')
-+    assert not errors,errors
-+    print('PASS sessions',len(http.ids))
-+    browser.close()
-+http.shutdown()
++if __name__=="__main__":
++    http=ThreadingHTTPServer(('127.0.0.1',0),Program)
++    http.ids=[]
++    http.rendered=0
++    http.duration=int(sys.argv[2]) if len(sys.argv)>2 else 30
++    threading.Thread(target=http.serve_forever,daemon=True).start()
++    with sync_playwright() as p:
++        browser,page,errors=setup(p,http)
++        page.click('#stopProgram')
++        page.select_option('#format','wide')
++        page.click('#startProgram')
++        page.wait_for_function('!!programReceiver.srcObject')
++        page.evaluate("""async args=>{
++          window.D=bmkProgram
++          await D.load(...args)
++          const ac=new AudioContext(),a=ac.createAnalyser()
++          await ac.resume()
++          ac.createMediaStreamSource(programReceiver.srcObject).connect(a)
++          a.fftSize=256
++          window.hz=[]
++          window.stats={frames:0,black:0,slates:0,alerts:0,leaked:0,delta:[]}
++          stage.addEventListener('programhold',()=>stats.alerts++)
++          const c=document.createElement('canvas')
++          c.width=96;c.height=54
++          const g=c.getContext('2d',{willReadFrequently:true})
++          function sample(){
++            g.drawImage(programReceiver,0,0,96,54)
++            const [r,gc,b]=g.getImageData(1,1,1,1).data
++            stats.frames++
++            if(Math.max(r,gc,b)<40)stats.black++
++            if(gc>70&&gc<130&&r<45&&b>80)stats.slates++
++            if(g.getImageData(48,27,1,1).data[1]>210&&gc<30&&!window.marker)window.marker=performance.now()
++            programReceiver.requestVideoFrameCallback(sample)
++          }
++          setTimeout(()=>programReceiver.requestVideoFrameCallback(sample),180)
++          let buf=new Float32Array(256)
++          setInterval(()=>{
++            a.getFloatTimeDomainData(buf)
++            window.power=Math.max(...buf)
++            if(power>.03){
++              if(!window.heard)window.onset=performance.now()
++              window.heard=true
++              let crossings=0
++              for(let i=1;i<buf.length;i++)if(buf[i-1]<=0&&buf[i]>0)crossings++
++              if(crossings>=2)window.hz.push(crossings*ac.sampleRate/buf.length)
++            }
++            const data=programCanvas.getContext('2d').getImageData(10,10,1,1).data
++            if(data[1]>70 && power>.03 && performance.now()-window.lastLive>120)stats.leaked++
++            if(data[1]<30)window.lastLive=performance.now()
++            if(data[0]>230)window.red=true
++            if(data[2]>230)window.blue=true
++          },10)
++        }""",[Path('episode01/EP01.md').read_text(),Path(sys.argv[1]).read_text()])
++        def run(mode,success=False):
++            http.mode=mode
++            result=page.evaluate("""async mode=>{
++              window.marker=window.onset=0;window.hz=[];window.red=window.blue=window.heard=false
++              window.begin=performance.now()
++              const id=D.current
++              if(mode==='cancel')setTimeout(()=>D.cancel(),2250)
++              if(mode==='pause')setTimeout(()=>document.querySelector('#pause').click(),2250)
++              try{await D.next(id);return [D.current!==id,red,blue,heard,m]}
++              catch(e){return [false,D.current===id,museStatus.textContent]}
++            }""",mode)
++            assert result[0]==success,(mode,result)
++            page.wait_for_timeout(160)
++            assert page.evaluate("power<.01 && programCanvas.getContext('2d').getImageData(10,10,1,1).data[1]===94")
++            if success:
++                assert result[3] and result[4]['maxQueue']<=12 and result[4]['maxNodes']<=16,result
++                page.evaluate('()=>{if(!marker||!onset)throw Error("missing marker");stats.delta.push(Math.round(marker-onset))}')
++                frequency=page.evaluate('hz.reduce((a,b)=>a+b,0)/hz.length')
++                assert abs(frequency-(400 if result[1] else 800))<90,frequency
++                if mode=='long':print('cohost Hz',frequency)
++            else:
++                assert result[1] and 'pending' in result[2],result
++            if mode!='normal':print(mode,result)
++            return result
++        run('missing')
++        assert not http.rendered
++        for mode in ('sessionId','turnId','sceneId','audioSpeakerId','screenId','cancel','disconnect','stall'):
++            run(mode)
++        assert page.evaluate("D.state==='recovery' && museStatus.getAttribute('role')==='alert'")
++        start=time.monotonic()
++        run('timeout')
++        print('timeout + 160ms observation',round(time.monotonic()-start,2))
++        assert 6<=time.monotonic()-start<8
++        assert page.evaluate("D.state==='recovery' && museStatus.textContent.includes('timeout')")
++        run('pause')
++        assert page.evaluate("D.state==='paused' && heard")
++        assert page.evaluate("async()=>{try{await D.next(D.current)}catch{return D.state==='paused'}}")
++        page.click('#pause')
++        assert page.evaluate("D.state==='ready'")
++        http.mode='normal'
++        requests=http.rendered
++        page.evaluate('D.prepare(D.current)')
++        page.evaluate('D.cancel()')
++        assert page.evaluate("D.state==='stopped'") and requests==http.rendered
++        http.mode='normal'
++        before=(len(http.ids),http.rendered)
++        page.evaluate('D.prepare(D.current)')
++        assert page.evaluate("D.state==='prepared'") and http.rendered==before[1]
++        assert run('normal',True)[1:3]==[True,False]
++        assert (len(http.ids),http.rendered)==(before[0]+1,before[1]+1)
++        assert run('long',True)[1:3]==[False,True]
++        for _ in range(4):run('normal',True)
++        run('walk')
++        run('normal',True)
++        for _ in range(18):run('normal',True)
++        assert page.evaluate('D.current')=='T026'
++        run('late-reveal')
++        run('normal',True)
++        assert page.evaluate('D.current')=='T027'
++        assert len(http.ids)==len(set(http.ids)) and not errors,errors
++        stats=page.evaluate('stats')
++        print(stats)
++        assert stats['frames']>400 and stats['slates']>100 and stats['alerts']>30
++        assert stats['black']==stats['leaked']==0 and max(map(abs,stats['delta']))<200
++        page.click('#stopProgram')
++        assert page.evaluate("D.state==='stopped' && !programReceiver.srcObject")
++        page.click('#startProgram')
++        page.wait_for_function('!!programReceiver.srcObject')
++        page.evaluate('D.prepare(D.current)')
++        assert page.evaluate("D.state==='prepared' && D.current==='T027'")
++        page.evaluate('D.close()')
++        assert not errors,errors
++        print('PASS sessions',len(http.ids))
++        browser.close()
++    http.shutdown()
 diff --git a/test_reference_page.py b/test_reference_page.py
 new file mode 100644
 index 0000000..44fedff
@@ -6638,3 +6817,158 @@ index 0000000..be6908f
 + await assert.rejects(gate(p,'rehearsal'),/snapshot/)
 +}
 +console.log('PASS transition, missing and mismatched evidence, private fields, content pins, blocked publication')
+diff --git a/test_relay.py b/test_relay.py
+new file mode 100644
+index 0000000..8b14fa1
+--- /dev/null
++++ b/test_relay.py
+@@ -0,0 +1,149 @@
++"""Private synthetic only. Run from isolated V6 root with verified screen manifest."""
++from local_relay import Relay, LocalHandler, target
++from test_program import Program
++from soak import setup, sync_playwright
++from http.server import ThreadingHTTPServer
++from pathlib import Path
++import array, json, socket, subprocess as sp, sys, tempfile, threading, time
++
++class Lab(LocalHandler,Program):pass
++
++def port():
++    with socket.socket() as s:
++        s.bind(('127.0.0.1',0))
++        return s.getsockname()[1]
++
++def inspect(path):
++    meta=json.loads(sp.check_output(['ffprobe','-v','error','-count_frames','-show_streams',
++        '-show_format','-of','json',path]))
++    tracks={s['codec_name']:int(s['nb_read_frames']) for s in meta['streams']}
++    packets=json.loads(sp.check_output(['ffprobe','-v','error','-show_packets','-show_entries',
++        'packet=stream_index,pts_time','-of','json',path]))['packets']
++    times=[[float(x['pts_time']) for x in packets if x['stream_index']==i] for i in (0,1)]
++    assert all(v==sorted(v) for v in times)
++    spans=[v[-1]-v[0] for v in times]
++    length=min(spans)
++    print('track spans',spans,'difference ms',round(abs(spans[0]-spans[1])*1000))
++    assert abs(spans[0]-spans[1])<0.4
++    print(path.name,tracks,'seconds',length)
++    assert set(tracks)=={'h264','aac'} and min(tracks.values())>length*10
++    def decode(*opts):
++        return sp.check_output(['ffmpeg','-v','error','-i',path,*opts,'pipe:1'])
++    pcm=array.array('h',decode('-ac','1','-ar','16000','-af','asetpts=N/SR/TB','-f','s16le'))
++    pixels=decode('-vf','fps=10,crop=8:8:4:4,scale=1:1','-pix_fmt','rgb24','-f','rawvideo')
++    samples=list(zip(pixels[::3],pixels[1::3],pixels[2::3]))
++    slate=sum(g>65 and r<45 and b>75 for r,g,b in samples)
++    red=sum(r>200 and g<30 for r,g,b in samples)
++    blue=sum(b>200 and g<30 for r,g,b in samples)
++    quiet=max(map(abs,pcm[3200:12800]))
++    print('slate/red/blue samples',slate,red,blue,'hold/peak',quiet,max(pcm))
++    assert quiet<80 and max(pcm)>2000 and slate>=8 and max(red,blue)>=6
++    return length,blue,pcm
++
++def trial(http,page,folder,seconds,kill):
++    paths=[folder/f'{seconds}-{i}.flv' for i in range(2)]
++    ports=[port(),port()]
++    http.relay=Relay(ports,synthetic_approved=True)
++    procs=[]
++    try:
++        for p,path in zip(ports,paths):
++            procs.append(sp.Popen(['ffmpeg','-nostdin','-loglevel','error','-listen','1',
++                '-timeout','15','-probesize','32768','-analyzeduration','300000','-i',target(p),
++                '-map','0','-c','copy','-flush_packets','1',path]))
++        page.wait_for_timeout(500)
++        assert all(p.poll() is None for p in procs)
++        start=time.monotonic()
++        page.evaluate("""async()=>{
++          const {startLocalRelay}=await import('./local-relay.mjs')
++          window.lab=await startLocalRelay({syntheticApproved:true})
++        }""")
++        page.wait_for_timeout(1200)
++        http.duration=5 if kill else seconds
++        http.mode='long'
++        page.evaluate('''()=>{
++          window.takes=(async()=>{
++            const results=[],faults=[]
++            for(let i=0;i<COUNT;i++){
++              try{results.push(await bmkProgram.next(bmkProgram.current))}
++              catch(e){
++                // Synthetic supervisor only. Require a silent recovery state and
++                // explicitly repeat the same cue, never skip or retry in product.
++                const id=bmkProgram.current
++                faults.push({id,reason:e.message,status:museStatus.textContent,m})
++                if(faults.length>2||bmkProgram.state!=='recovery')return {error:e.message,faults}
++                await new Promise(r=>setTimeout(r,1500))
++                if(bmkProgram.current!==id||bmkProgram.state!=='recovery')return {error:'stale',faults}
++                i--
++              }
++              await new Promise(r=>setTimeout(r,500))
++            }
++            return {results,faults}
++          })()
++        }'''.replace('COUNT','6' if kill else '1'))
++        seen={}
++        while time.monotonic()-start<min(10,seconds+2):
++            for path in paths:
++                if path.exists() and path.stat().st_size>500:
++                    seen.setdefault(path.name,round(time.monotonic()-start,3))
++            if len(seen)==2:break
++            page.wait_for_timeout(50)
++        print('first receiver file >500 B from start (s)',seen)
++        assert len(seen)==2
++        if kill:
++            page.wait_for_timeout(max(0,12000-(time.monotonic()-start)*1000))
++            procs[0].kill()
++            procs[0].wait(timeout=5)
++            print('stopped first receiver at',round(time.monotonic()-start,2))
++            prior=paths[1].stat().st_size
++            page.wait_for_timeout(3500)
++            growth=paths[1].stat().st_size-prior
++            print('surviving bytes in 3.5s',growth)
++            assert growth>1000
++        takes=page.evaluate('takes')
++        print('takes',takes)
++        assert 'error' not in takes
++        page.wait_for_timeout(1500)
++        http.duration=2
++        print('last take',page.evaluate('bmkProgram.next(bmkProgram.current)'))
++        page.wait_for_timeout(1200)
++        result=page.evaluate('lab.stop()')
++        print('relay',result)
++        assert not result.get('error') and 0<result['peak']<=4
++        for p in procs:p.wait(timeout=6)
++        a,b=map(inspect,paths)
++        if kill:
++            assert a[0]>8 and b[0]-a[0]>seconds-12 and b[1]>25
++            assert max(map(abs,b[2][-14500:-3500]))<80
++        else:assert abs(a[0]-b[0])<.5
++        assert b[0]>seconds+5
++    finally:
++        http.relay.close()
++        for p in procs:
++            if p.poll() is None:p.kill()
++            p.wait()
++
++if __name__=='__main__':
++    assert Relay().post('start','a'*36,0,b'')==403
++    for bad in [0,80,65536,'remote',True]:
++        try:target(bad)
++        except ValueError:continue
++        raise AssertionError('invalid destination')
++    http=ThreadingHTTPServer(('127.0.0.1',0),Lab)
++    http.ids=[]
++    http.rendered=0
++    threading.Thread(target=http.serve_forever,daemon=True).start()
++    with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
++        browser,page,errors=setup(p,http)
++        page.click('#stopProgram')
++        page.select_option('#format','wide')
++        page.click('#startProgram')
++        page.wait_for_function('!!programReceiver.srcObject')
++        page.evaluate('args=>bmkProgram.load(...args)',[Path('episode01/EP01.md').read_text(),Path(sys.argv[1]).read_text()])
++        assert page.evaluate("""async()=>{const m=await import('./local-relay.mjs')
++          try{await m.startLocalRelay()}catch{return true}}""")
++        trial(http,page,Path(tmp),30,True)
++        trial(http,page,Path(tmp),6,False)
++        assert not errors,errors
++        browser.close()
++    http.shutdown()
++    print('PASS loopback only')

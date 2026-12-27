@@ -31,3 +31,11 @@ Total verification runtime was 96.7 seconds after caches were populated. This di
 The generated synthetic artifacts and detailed PASS/SKIPPED JSON report remain on the device under `C:\\BMKVideoStudio\\v2\\qa`; do not add media, weights, or transcripts to this repository. The staged installer SHA-256 was `BABC03812822AE422782406BC33C9DBCE5AC38FA667D4F379803C36F1D2A10DA`; staged verification Python SHA-256 was `BFCAB0A56D5FABFA0734266208D33369954D9D4826DBFE23AC9504680B704127`.
 
 No tool here guarantees Muse/Meta AI generative quality on 6GB. LatentSync and Wan remain quality experiments above official VRAM guidance; skipping them is not a pass.
+
+## Silent-avatar intake check — 2026-12-27
+
+A read-only check of Downloads found a file named `male-avatar-base-silent.mp4` (186 KB). FFmpeg reports H.264, 1280×720, 25 fps, 15.00 seconds, with an AAC stream whose measured mean and peak are both -91.0 dB. This is effectively silent by that measurement. The visual identity, closed-mouth condition, natural blinking, and head motion were not validated in this check.
+
+The expected female filename `female-avatar-base-silent.mp4` was not present in the visible Downloads inventory. Two recent MP4 files have generic names and AAC audio: `image_20261227_150058.mp4` (10.00 s, 1280×720, 24 fps; mean -45.6 dB, peak -30.0 dB) and `image_20261227_150341.mp4` (10.00 s, 1280×720, 24 fps; mean -39.2 dB, peak -24.0 dB). Their mapping to the intended presenters and visual suitability are unconfirmed, and they are not silent by the measured peaks. Do not use them as the female base without identification and review.
+
+The Library materialization attempt returned HTTP 409 because the current Work workspace was unavailable. No files were moved or uploaded. No MuseTalk rendering was run: the female source could not be identified and the male visual criteria have not been reviewed. The user should place both files together in `C:\\Users\\Bmkam\\Downloads\\Avatar-base-silent\\` with the exact names `female-avatar-base-silent.mp4` and `male-avatar-base-silent.mp4`, or put the missing female file there and confirm the male file is the intended one. Then inspect both locally before a short test. No media, frames, audio, or private transcripts were added to this repository.

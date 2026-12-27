@@ -153,3 +153,51 @@ A produced file must still be checked with ffprobe and visually against the
 source at multiple speech moments; duration/codec agreement alone does not
 prove lip synchronization. If the recovery run does not emit a playable MP4,
 stop this path and record the failure without another parameter search.
+
+
+### MuseTalk QA result — completed 2026-12-27
+
+- Recovery completed with MuseTalk v1.5, existing Python 3.10.11 / PyTorch
+  2.0.1+cu118 environment, FP16, batch size 1, 25 fps, and local UTF-8
+  process output. Runtime from launch through process exit was about 87 s.
+  The earlier batch-2 attempt stopped during reporting at a Windows
+  `charmap` encoding exception before it wrote an MP4; this was an
+  environment/output-encoding issue, not a quality judgement.
+- The short matched-content sample was 5.68 s (142 frames) at 720×1280/25 fps.
+  FFprobe confirmed the MuseTalk result contained H.264 video and AAC mono
+  audio, both exactly 5.680 s. At -45 dB, the selected source speech window
+  showed no detected silence segments. This confirms a useful test window,
+  not lip-sync correctness.
+- Visual source/result review at five points (0.08, 1.00, 2.48, 4.00, and
+  5.48 s) found stable identity and framing. At about 2.48 s and 4.00 s the
+  source mouth is visibly more open while the generated mouth is mostly
+  closed. The result therefore under-articulates at sampled speech moments.
+  This limited visual check does not establish exact phoneme sync; no listening
+  judgement is claimed. Result is **not approved for professional delivery**.
+- Final H.264/AAC export using libx264 succeeded and kept 720×1280, 25 fps,
+  and 5.680 s; AAC was resampled to 48 kHz mono. A direct h264_nvenc export
+  failed with `Invalid argument` and wrote zero frames. Although FFmpeg lists
+  the encoder, NVENC is **not verified usable** on this setup. Use libx264
+  until a separate driver/encoder diagnosis is authorized; do not modify the
+  driver as part of this workflow.
+- During the successful inference, sampled GPU usage peaked at 5885/6141 MiB
+  (37 MiB free) around model load; during frame inference it was about
+  2979 MiB used. GPU temperature peaked at 63 °C. No CUDA OOM occurred on the
+  successful pass. The PowerShell process working-set telemetry was unreliable,
+  so peak system RAM use was not measured. Allowing the GPU model to approach
+  the VRAM ceiling makes concurrent Ollama/other model use inappropriate.
+- The original 20 s media and all derived private clips/frames remain local.
+  Nothing personal was added to this PR.
+
+### Production decision / next plan
+
+Keep this as a limited QA result, not the series production engine. For safe
+local assembly, use the current source frame size/rate, short speech-aligned
+segments, one GPU model at a time, and a CPU libx264/AAC export fallback.
+Have a human review the full motion and audio before any release. If Bassem
+wants a generative-quality presenter with body motion, first evaluate a
+different openly licensed model only after confirming its actual weight
+license, required VRAM/RAM, and download size for this 6 GiB GPU; do not return
+to the three failed LivePortrait runs or infer that this MuseTalk clip meets
+the requested quality bar. No large model was downloaded and no Windows,
+driver, BIOS, security, or power settings were changed in this test.

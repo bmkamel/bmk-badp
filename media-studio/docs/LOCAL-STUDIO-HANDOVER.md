@@ -130,31 +130,6 @@ A separate one-frame run with cuDNN disabled also OOMed. Do not describe
 LivePortrait as compatible or ready on this 6 GiB setup, and do not retry it
 without a materially different, verified memory path.
 
-### MuseTalk QA in progress
-
-A short paired window was selected from the local test pair, starting at 8.60 s
-and ending at 14.28 s, before the source WAV's trailing 5.70 s silence. The
-derived test inputs are equal duration (5.68 s; 142 frames at 25 fps) and are
-kept only in the local isolated workbench. First pass completed landmark and
-frame extraction but stopped before MP4 generation with a Windows console
-encoding error (charmap could not encode U+300C). A single recovery pass is
-currently running with process-local UTF-8 output and batch size 1. Status is
-pending; no quality or sync conclusion is claimed yet.
-
-In the first pass telemetry, device temperature peaked at 56 °C. GPU memory
-peaked at 5885 MiB used / 37 MiB free during model load, later settling at
-3581 MiB used during frame inference. This near-capacity peak is a practical
-risk on 6 GiB VRAM even though no CUDA OOM occurred on that pass. Device
-returned to 0 MiB used after process exit. The logging wrapper's per-process
-working-set field was unreliable (4.1 MiB), so it is not reported as a RAM
-measurement. No reliable thermal or process-RAM peak is available yet.
-
-A produced file must still be checked with ffprobe and visually against the
-source at multiple speech moments; duration/codec agreement alone does not
-prove lip synchronization. If the recovery run does not emit a playable MP4,
-stop this path and record the failure without another parameter search.
-
-
 ### MuseTalk QA result — completed 2026-12-27
 
 - Recovery completed with MuseTalk v1.5, existing Python 3.10.11 / PyTorch

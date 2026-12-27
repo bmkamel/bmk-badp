@@ -91,3 +91,65 @@ powershell -ExecutionPolicy Bypass -File .\run-lipsync.ps1 -Video C:\BMKVideoStu
 - `media-studio/docs/SERIES-CONCEPT.md` (draft PR #716)
 - `media-studio/docs/EP00-V3.md` (draft PR #717)
 - `media-studio/docs/OFFICIAL-REFERENCES-INDEX.md` (draft PR #714)
+
+
+## Local production preset and constrained motion test — 2026-12-27
+
+This section records only settings and measurements; no private media, frames,
+audio, transcript, model weights, or credentials are committed.
+
+### Verified preset inputs
+
+- RTX 4050 Laptop GPU, 6141 MiB VRAM; Python 3.10.11 and MuseTalk's existing
+  PyTorch 2.0.1+cu118 environment (CUDA available). Local FFmpeg reports
+  `h264_nvenc`, `hevc_nvenc`, `libx264`, and `aac` encoders. NVENC's
+  presence is not proof an export succeeded; an actual short export remains
+  unverified.
+- Source properties remain 720×1280 at 25 fps. Preserve these dimensions and
+  frame rate where the source supports them; do not claim that changing export
+  settings creates detail or motion absent from the source.
+- Repeatable low-memory starting preset: one GPU model at a time; close/unload
+  Ollama before MuseTalk; MuseTalk v1.5, FP16, batch size 1–2, 25 fps, existing
+  face crop defaults / extra margin 10; trim picture and paired speech to the
+  same content interval and remove trailing silence rather than padding.
+  For final mux/export, use H.264 + AAC at source dimensions/rate, and use
+  NVENC only after an actual local encode succeeds; otherwise use libx264.
+  These are test settings, not a production-quality guarantee.
+- Known installed tools from the prior local verification: Kdenlive 26.12.0,
+  Audacity 4.0.2 (GUI launch was verified; CLI has a recorded DLL issue),
+  OBS Studio 33.0.3, FFmpeg/FFprobe 9.1. No new software or model weights were
+  installed in this test.
+
+### LivePortrait status
+
+Three existing attempts did not produce a usable frame: GPU inference failed
+at the WarpingNetwork/DenseMotionNetwork Conv3d path with a CUDA OOM despite
+about 4.71 GiB reported free before the failing operation; the exact cuDNN
+workspace need was not surfaced. One-frame CPU execution exceeded 60 seconds.
+A separate one-frame run with cuDNN disabled also OOMed. Do not describe
+LivePortrait as compatible or ready on this 6 GiB setup, and do not retry it
+without a materially different, verified memory path.
+
+### MuseTalk QA in progress
+
+A short paired window was selected from the local test pair, starting at 8.60 s
+and ending at 14.28 s, before the source WAV's trailing 5.70 s silence. The
+derived test inputs are equal duration (5.68 s; 142 frames at 25 fps) and are
+kept only in the local isolated workbench. First pass completed landmark and
+frame extraction but stopped before MP4 generation with a Windows console
+encoding error (charmap could not encode U+300C). A single recovery pass is
+currently running with process-local UTF-8 output and batch size 1. Status is
+pending; no quality or sync conclusion is claimed yet.
+
+In the first pass telemetry, device temperature peaked at 56 °C. GPU memory
+peaked at 5885 MiB used / 37 MiB free during model load, later settling at
+3581 MiB used during frame inference. This near-capacity peak is a practical
+risk on 6 GiB VRAM even though no CUDA OOM occurred on that pass. Device
+returned to 0 MiB used after process exit. The logging wrapper's per-process
+working-set field was unreliable (4.1 MiB), so it is not reported as a RAM
+measurement. No reliable thermal or process-RAM peak is available yet.
+
+A produced file must still be checked with ffprobe and visually against the
+source at multiple speech moments; duration/codec agreement alone does not
+prove lip synchronization. If the recovery run does not emit a playable MP4,
+stop this path and record the failure without another parameter search.

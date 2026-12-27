@@ -52,3 +52,14 @@ Separately, `results/studio-test-20261227` contains six local MP4s and a before/
 The local `task.yaml` and scripts identify a compositing step and a DWPose-based face-texture refinement step, but the first-stage model/runtime logs were not found. Therefore these files are not attributed here to a specific inference engine and are not evidence that the disconnected `musetalk-female-ar-...-02` job completed. All clips, stills, waveforms, and personal media remain only on the device and are excluded from this repository.
 
 PowerShell correction: native Windows PowerShell 5.1 returned effective policy `Restricted` with every scope `Undefined`; `Undefined` therefore means the Windows client default applies, not that scripts are permitted. A separate `RemoteSigned` reading came from the Codex-packaged PowerShell 7.7 host and does not establish a persistent Windows PowerShell policy change. No execution-policy setting was changed during this reconnect review.
+
+
+## Local ASR and frame-level spot check — 2026-12-27
+
+The existing local faster-whisper small model was loaded from disk in CPU int8 mode with `local_files_only=True`; no weights were downloaded. It detected Arabic for the male and female 9-second final clips with language probabilities 0.9983 and 0.9951. Whisper's word-level timestamps place speech through about 8.88 s (male) and 8.84 s (female). Transcript text is intentionally not stored in this repository.
+
+Frame samples were reviewed at 25 fps around utterance starts, word boundaries, and the last frames. The mouth changes through the spoken passages, and both faces are near closed-mouth by the final 8.88–8.96 s samples. This supports only coarse temporal plausibility; Whisper word timings and sparse visual samples cannot prove phoneme-level synchronization. MediaPipe is not installed in either existing local Python environment, so no MediaPipe landmark metric was run.
+
+A clear presentation-quality defect is visible in both presenters: the idle baseline clips and their corresponding lip-sync outputs keep the eyes closed across much of approximately 0.6–2.0 s while speech is already underway. Sampling at roughly 0.12–0.2 s intervals shows eye opening only around 2.1 s. Because the same closed-eye interval is present in the idle baselines, the likely cause is the source/base-avatar footage rather than the lip-sync or face-texture refinement. These clips should not be treated as polished presenter masters until the base footage is replaced or corrected.
+
+The requested external reference benchmark was not found by exact name and size in Downloads or the local project. Official Library materialization returned HTTP 409 (`The current Work workspace is unavailable`), so no reference footage was retrieved. The benchmark comparison remains blocked pending a local copy from the owner.

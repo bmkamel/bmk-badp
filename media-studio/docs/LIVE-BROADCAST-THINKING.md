@@ -28,7 +28,7 @@ Target comment-to-voice under 8 seconds: ingestion 1s, moderation 1s, generation
 One platform first, private/unlisted test, then owner judgement.
 
 ## Risks
-- Employment clearance: owner is a senior government finance official in Ras Al Khaimah. Public face avatar promoting BMK Nexus/Career Simulation, especially IPSAS/government accounting or LIVE, is materially higher risk under RAK HR Law art. 119-120 (conflict suspicion; outside work needs prior written approval). Disclaimer/no income/under-development is NOT clearance. No public live until citizenship, contract type and written approval are confirmed.
+- Approvals: no public live until the owner confirms that every written approval that applies has been obtained. A disclaimer, zero income or an under-development label is not an approval.
 - Account safety: Instagram @bmknexus was disabled 2026-12-22. Warm-up rules, one batch/platform/day, health check before/after, freeze on any warning.
 - Quality: lip smoothing, jaw exaggeration, Arabic pronunciation, repeated scenes, generated screen text distortion. Screen graphics composited in editing, never generated.
 - Scientific: no binding tax/legal advice, no job/certificate/sales promises, platforms under development/launching soon, Lite free registration opening soon only.
@@ -40,11 +40,11 @@ One platform first, private/unlisted test, then owner judgement.
 3. Movement and interaction present; camera moves, both presenters stay in frame.
 4. Unseen comment answered correctly within latency budget, supervisor stop tested.
 5. Moderation refuses politics/personal/binding topics in a live drill.
-6. Employment clearance confirmed in writing; platform eligibility verified live.
+6. All required written approvals confirmed; platform eligibility verified live.
 7. Owner approves the exact private test recording.
 
 ## Next thinking questions for Claude + Muse + ChatGPT
-- Which single platform first, given eligibility and employment risk?
+- Which single platform first, given eligibility and required approvals?
 - Streaming lip-sync engine on 6GB: MuseTalk (rejected quality), LatentSync (8GB official), or hybrid pre-render + live voice?
 - Arabic TTS route with correct formal pronunciation at measured pace?
 - Supervisor UI: who operates during live, and what is the kill-switch drill?

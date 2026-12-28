@@ -1,4 +1,5 @@
 """Speaker contract: speak(id, text, on_first_audio) starts output and returns; stop() silences at once.
+Both are called while the desk is locked: return promptly, and never wait for a thread that calls back into the desk.
 
 A real voice and face renderer plugs in here after it passes the local speed and quality test.
 """

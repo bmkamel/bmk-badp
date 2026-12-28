@@ -204,16 +204,15 @@ class Desk:
             greeting = f"سؤال من {item.name}. " if item.name else ""
             item.state, item.said, item.approved_at = "speaking", greeting + said, self.clock()
             self.current = item
-        try:
-            self.speaker.speak(item.id, item.said, lambda: self._first_audio(item))
-        except Exception:
-            with self.lock:
-                if self.current is item:
-                    self.current = None
+            # Speak under the lock, so a stop cannot fall between this approval and its audio.
+            try:
+                self.speaker.speak(item.id, item.said, lambda: self._first_audio(item))
+            except Exception:
+                self.current = None
                 item.state = "failed"
                 self.counts["speaker_failed"] += 1
-            raise
-        return item
+                raise
+            return item
 
     def _first_audio(self, item):
         with self.lock:
@@ -239,7 +238,8 @@ class Desk:
             if self.current:
                 self.current.state = "stopped"
                 self.current = None
-        self.speaker.stop()
+            # Under the lock, so a slow stop cannot silence an item approved after resume().
+            self.speaker.stop()
 
     def resume(self):
         with self.lock:

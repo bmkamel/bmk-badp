@@ -129,6 +129,33 @@ class Flow(unittest.TestCase):
             d.approve(b.id)
         self.assertEqual((b.state, d.current), ("failed", None))
 
+    def test_stop_never_overlaps_resume_or_approval(self):
+        for blocked, other in (("stop", "resume"), ("speak", "stop")):
+            d = desk()
+            a = d.receive(msg(1, "نقطة التعادل"))
+            entered, release, order = threading.Event(), threading.Event(), []
+            original = getattr(d.speaker, blocked)
+
+            def slow(*args):
+                entered.set()
+                release.wait(5)
+                original(*args)
+                order.append(blocked)
+
+            setattr(d.speaker, blocked, slow)
+            first = threading.Thread(target=d.stop if blocked == "stop" else lambda: d.approve(a.id))
+            second = threading.Thread(target=lambda: (getattr(d, other)(), order.append(other)))
+            first.start()
+            self.assertTrue(entered.wait(5))
+            second.start()
+            second.join(0.2)
+            overlapped = not second.is_alive()
+            release.set()
+            first.join(5)
+            second.join(5)
+            self.assertFalse(overlapped, blocked)
+            self.assertEqual(order, [blocked, other])
+
 
 class YouTube(unittest.TestCase):
     def entry(self, n):

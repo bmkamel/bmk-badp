@@ -1,0 +1,14 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>OBS stage</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;font-family:system-ui,Tahoma,sans-serif;overflow:hidden}
+#badge{position:absolute;top:28px;right:28px;background:#13233ce6;color:#fff;font-size:26px;padding:8px 18px;border-radius:8px}
+#box{position:absolute;right:5%;left:5%;bottom:6%;background:#13233cee;color:#fff;border-radius:14px;padding:22px 30px}
+#q{color:#f0c65a;font-size:30px}#a{font-size:36px;line-height:1.55;margin-top:8px}[hidden]{display:none}
+</style><div id="badge">مذيع بالذكاء الاصطناعي</div><div id="box" hidden><div id="q"></div><div id="a"></div></div>
+<script>
+const $=id=>document.getElementById(id)
+async function poll(){let s=null;try{s=await(await fetch('/api/stage')).json()}catch(e){}
+ const c=s&&!s.stopped&&s.current;$('box').hidden=!c
+ if(c){$('q').textContent=(c.name?c.name+': ':'')+c.text;$('a').textContent=c.said}
+ $('badge').textContent='مذيع بالذكاء الاصطناعي'+(s&&s.rehearsal?' · بروفة':'');setTimeout(poll,250)}poll()
+</script></html>

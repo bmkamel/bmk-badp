@@ -1,0 +1,40 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>لوحة المشرف</title>
+<style>
+body{font:17px/1.6 system-ui,Tahoma,sans-serif;margin:0;background:#f4f5f7;color:#16202e}
+header{position:sticky;top:0;display:flex;gap:12px;align-items:center;padding:12px 20px;background:#13233c;color:#fff}
+header b{flex:1}main{max-width:900px;margin:auto;padding:16px}
+button{font:inherit;padding:8px 18px;border:0;border-radius:8px;background:#1d5fbf;color:#fff;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid #e0a526}
+#stop{background:#c02626;font-weight:700}.plain{background:#5d6a7c}
+article{background:#fff;border:1px solid #d8dde5;border-radius:10px;padding:14px;margin:12px 0}
+article p{margin:4px 0 8px}small{color:#56637a}textarea{width:100%;box-sizing:border-box;font:inherit;min-height:84px;margin-bottom:8px}
+#now{border-color:#1d5fbf}#error{color:#a31616;min-height:1.6em}
+</style>
+<header><b id="mode">لوحة المشرف</b><button id="resume" class="plain">استئناف</button><button id="stop">إيقاف فوري</button></header>
+<main><div id="error" role="alert"></div><article id="now"></article><div id="list"></div><small id="counts"></small></main>
+<script>
+const token=new URLSearchParams(location.search).get('t'),$=id=>document.getElementById(id),cards=new Map()
+history.replaceState(null,'','/desk?t='+encodeURIComponent(token))
+const LANE={fast:'إجابة جاهزة',review:'محتاج إجابتك',decline:'رد إحالة لمختص'}
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+async function call(path,body){
+ const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Desk-Token':token},body:body&&JSON.stringify(body)})
+ const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function act(path,body){try{$('error').textContent='';draw(await call(path,body||{}))}catch(e){$('error').textContent='لم يتم: '+e.message}}
+function card(i){
+ const a=make('article');a.head=make('small');const q=make('p',i.text);q.dir='auto';a.append(a.head,q)
+ let box;if(i.lane==='review'){box=make('textarea');box.value=i.suggestion;box.setAttribute('aria-label','الإجابة التي ستُقال');a.append(box)}else a.append(make('p','الرد: '+i.suggestion))
+ a.ok=make('button',i.lane==='review'?'اعتمد هذا النص':'قول الرد');a.ok.onclick=()=>act('/api/approve',box?{id:i.id,text:box.value}:{id:i.id})
+ const no=make('button','تجاهل','plain');no.onclick=()=>act('/api/reject',{id:i.id});a.append(a.ok,' ',no);return a}
+function draw(s){
+ $('mode').textContent=(s.rehearsal?'بروفة، إجابات غير معتمدة':'لوحة المشرف')+(s.speaker==='caption_only'?' · نص بلا صوت':'')+(s.stopped?' · متوقف':'')
+ $('now').textContent=s.current?'على الهواء: '+s.current.said:'لا شيء على الهواء'
+ $('resume').disabled=!s.stopped
+ const live=new Set(s.waiting.map(i=>i.id));for(const[id,e]of cards)if(!live.has(id)){e.remove();cards.delete(id)}
+ s.waiting.forEach((i,n)=>{if(!cards.has(i.id))cards.set(i.id,card(i));const e=cards.get(i.id)
+  e.head.textContent=`${LANE[i.lane]} · ${i.name||'بدون اسم'} · من ${Math.round(i.age)} ث`+(i.count>1?` · ${i.count} سألوا`:'')
+  e.ok.disabled=s.stopped||!!s.current;if($('list').children[n]!==e&&!$('list').contains(document.activeElement))$('list').insertBefore(e,$('list').children[n]||null);else if(!e.isConnected)$('list').append(e)})
+ $('counts').textContent=Object.entries(s.counts).map(([k,v])=>k+': '+v).join(' · ')}
+$('stop').onclick=()=>act('/api/stop');$('resume').onclick=()=>act('/api/resume')
+async function poll(){try{draw(await call('/api/desk'))}catch(e){$('error').textContent='انقطع الاتصال بالبرنامج'}setTimeout(poll,500)}poll()
+</script></html>

@@ -1,0 +1,354 @@
+{
+  "version": "1.1.0",
+  "asOf": "2026-12-26",
+  "pins": {
+    "EP01.md": "7995f8058f06f95b388068bd16377a696c43a3a284254caf1fd5154735a4016d",
+    "README.md": "709020771530e8305da33828c009fdc1ef68a712e8bab91bf6f221f71591333a",
+    "cues.json": "0c003fdf5b73717481313a7e911fac97bafc82374312a83c112df191abac3b11"
+  },
+  "humanApproval": "pending",
+  "claims": [
+    {
+      "board": "01",
+      "turns": [
+        "T001",
+        "T002",
+        "T003"
+      ],
+      "claim": "Brand introduction only; no accreditation claim",
+      "evidence": [
+        "BRAND"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "02",
+      "turns": [
+        "T004",
+        "T005",
+        "T006"
+      ],
+      "claim": "Fictional clinics with equal initial purchase price",
+      "evidence": [
+        "CASE"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "03",
+      "turns": [
+        "T007",
+        "T008",
+        "T009"
+      ],
+      "claim": "Reporting boundary and adoption are separate; assumed independent accrual IPSAS centre and IFRS company without early adoption",
+      "evidence": [
+        "F0",
+        "P0",
+        "F3",
+        "P4",
+        "PREF"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "04",
+      "turns": [
+        "T010",
+        "T011",
+        "T012"
+      ],
+      "claim": "Frameworks guide interpretation and policy gaps; applicable standards prevail (IPSASB CF 1.2)",
+      "evidence": [
+        "F0",
+        "POLICY",
+        "P0"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "05",
+      "turns": [
+        "T013",
+        "T014",
+        "T015"
+      ],
+      "claim": "Capital providers assess resource decisions and stewardship",
+      "evidence": [
+        "F1"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "06",
+      "turns": [
+        "T016",
+        "T017",
+        "T018"
+      ],
+      "claim": "Accountability and decisions for recipients, providers and representatives",
+      "evidence": [
+        "P0",
+        "P2"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "07",
+      "turns": [
+        "T019",
+        "T020",
+        "T021"
+      ],
+      "claim": "Resources, obligations, accrual and cash timing serve distinct questions",
+      "evidence": [
+        "F1",
+        "P2"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "08",
+      "turns": [
+        "T022",
+        "T023",
+        "T024"
+      ],
+      "claim": "Present controlled economic right vs public resource with rights to service potential or economic benefits or both",
+      "evidence": [
+        "F4",
+        "P5",
+        "F5"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "09",
+      "turns": [
+        "T025",
+        "T026",
+        "T027"
+      ],
+      "claim": "Documents evidence control and readiness; a quote alone cannot demonstrate both",
+      "evidence": [
+        "F4",
+        "F5",
+        "PPE",
+        "PUBPPE"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "10",
+      "turns": [
+        "T028",
+        "T029",
+        "T030"
+      ],
+      "claim": "Cash-equivalent purchase on normal terms; reliable cost and probable benefits/service, like components grouped",
+      "evidence": [
+        "CASE",
+        "PPE",
+        "PUBPPE",
+        "P5",
+        "F4"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "11",
+      "turns": [
+        "T031",
+        "T032",
+        "T033"
+      ],
+      "claim": "Equipment 120000 = cash 40000 + payable 80000; net assets unchanged",
+      "evidence": [
+        "CASE",
+        "F4",
+        "P5",
+        "PPE",
+        "PUBPPE",
+        "FIN",
+        "P41"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "12",
+      "turns": [
+        "T034",
+        "T035",
+        "T036"
+      ],
+      "claim": "Settlement after 30 days clears this invoice only, no additional cost; electronic payment election excluded",
+      "evidence": [
+        "CASE",
+        "F1",
+        "FIN",
+        "PAY",
+        "P41"
+      ],
+      "status": "provisional"
+    },
+    {
+      "board": "13",
+      "turns": [
+        "T037",
+        "T038",
+        "T039"
+      ],
+      "claim": "Class cost model, available January 1, uniform use five years, zero residual, expense 24000, carrying 96000",
+      "evidence": [
+        "CASE",
+        "PPE",
+        "PUBPPE",
+        "P5"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "14",
+      "turns": [
+        "T040",
+        "T041",
+        "T042"
+      ],
+      "claim": "Cash paid 120000, expense 24000, outstanding zero; isolated net assets down 24000",
+      "evidence": [
+        "CASE",
+        "PPE",
+        "PUBPPE",
+        "P41"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "15",
+      "turns": [
+        "T043",
+        "T044",
+        "T045"
+      ],
+      "claim": "Services completed at 1200 x 80, gross receivable 24000 before losses under stated assumptions; selected margin 12000",
+      "evidence": [
+        "CASE",
+        "F1",
+        "REV",
+        "FIN",
+        "LOSS"
+      ],
+      "status": "provisional"
+    },
+    {
+      "board": "16",
+      "turns": [
+        "T046",
+        "T047",
+        "T048"
+      ],
+      "claim": "900 outputs, 84000 assumed cost, approximate unit cost 93.33",
+      "evidence": [
+        "CASE",
+        "P2"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "17",
+      "turns": [
+        "T049",
+        "T050",
+        "T051",
+        "T052"
+      ],
+      "claim": "70 vs 93.33; comparability depends on service mix, scope and quality",
+      "evidence": [
+        "CASE",
+        "P2",
+        "F2"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "18",
+      "turns": [
+        "T053",
+        "T054",
+        "T055"
+      ],
+      "claim": "Coverage 9/12 distinct sites, not health outcome; fixed cost sensitivity",
+      "evidence": [
+        "CASE",
+        "P2"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "19",
+      "turns": [
+        "T056",
+        "T057",
+        "T058",
+        "T059"
+      ],
+      "claim": "Memo separates visits from tests and proposes checking missing sites; no inference about individuals",
+      "evidence": [
+        "CASE",
+        "F2",
+        "P2",
+        "F1",
+        "REV"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "20",
+      "turns": [
+        "T060",
+        "T061",
+        "T062"
+      ],
+      "claim": "Titles distinct; IFRS 18 mandatory for annual periods beginning from 2027-01-01, earlier permitted",
+      "evidence": [
+        "IAS1",
+        "IAS2",
+        "IFRS1",
+        "IFRS2",
+        "IFRS18",
+        "C1"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "21",
+      "turns": [
+        "T063",
+        "T064",
+        "T065",
+        "T066"
+      ],
+      "claim": "IPSAS 1 presentation and IPSAS 2 cash flows; next lesson is editorial",
+      "evidence": [
+        "INDEX",
+        "IAS1",
+        "IFRS18",
+        "C1"
+      ],
+      "status": "verified"
+    },
+    {
+      "board": "15",
+      "turns": [
+        "T044"
+      ],
+      "claim": "Exact consolidated IFRS 15 receivable classification and IFRS 9 loss provisions require licensed paragraph check",
+      "evidence": [
+        "REV",
+        "FIN",
+        "LOSS"
+      ],
+      "status": "unresolved"
+    }
+  ]
+}

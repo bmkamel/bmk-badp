@@ -11,3 +11,5 @@ Build 2, `live-avatar-code-v2.zip`: better lip closing, names prepared early and
 Build 3, `live-avatar-code-v3.zip`: full speed in the background on Windows, better lips at pauses. SHA-256: `343dae00e0b858fbe39f06cb0777e884a0e78ae3e7538a66612927f3bfa5744e`
 
 Build 5, `live-avatar-code-v5.zip`: answers written live by a local language model, the question read aloud first, checks against invented answers. SHA-256: `114e82a0d5c54c399a7ce53c44db06601d80088f02c70ae034ce098dbc58c50e`
+
+Build 6, `live-avatar-code-v6.zip`: answers said sentence by sentence, sums done in code, numbers read as words. SHA-256: `edc8cc3d4b4d73324e1c50e335df1d01a0dfbd6d3a0b8094b1890cf5e88ed22b`

@@ -17,3 +17,5 @@ Build 6, `live-avatar-code-v6.zip`: answers said sentence by sentence, sums done
 Build 7, `live-avatar-code-v7.zip`: practical answers in steps. SHA-256: `f255c2a598d483ce2bc9b881c6371cc408036c0093ccda51fbb884a3d6250328`
 
 Build 8, `live-avatar-code-v8.zip`: vowel marks for accounting words before the voice. SHA-256: `f5bdd985629f47db0a65071984ef9bed1085f99b1884153c40240ea4f61b4bf9`
+
+Build 9, `live-avatar-code-v9.zip`: a computer-made presenter from one prepared video, with new lips drawn live. The video is not included. SHA-256: `dcb33d27e21dd89b9762f3bc9db4eab136a1176c2537471218c7f6d3eb94fb2d`

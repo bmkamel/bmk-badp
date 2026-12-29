@@ -15,3 +15,5 @@ Build 5, `live-avatar-code-v5.zip`: answers written live by a local language mod
 Build 6, `live-avatar-code-v6.zip`: answers said sentence by sentence, sums done in code, numbers read as words. SHA-256: `edc8cc3d4b4d73324e1c50e335df1d01a0dfbd6d3a0b8094b1890cf5e88ed22b`
 
 Build 7, `live-avatar-code-v7.zip`: practical answers in steps. SHA-256: `f255c2a598d483ce2bc9b881c6371cc408036c0093ccda51fbb884a3d6250328`
+
+Build 8, `live-avatar-code-v8.zip`: vowel marks for accounting words before the voice. SHA-256: `f5bdd985629f47db0a65071984ef9bed1085f99b1884153c40240ea4f61b4bf9`

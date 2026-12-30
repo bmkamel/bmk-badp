@@ -21,3 +21,5 @@ Build 8, `live-avatar-code-v8.zip`: vowel marks for accounting words before the 
 Build 9, `live-avatar-code-v9.zip`: a computer-made presenter from one prepared video, with new lips drawn live. The video is not included. SHA-256: `dcb33d27e21dd89b9762f3bc9db4eab136a1176c2537471218c7f6d3eb94fb2d`
 
 Build 10, `live-avatar-code-v10.zip`: calmer lips, a ready sentence plays at once, break-even done in code. SHA-256: `01d0861263d90e72e3287fa133bbc939a2fd8600b8873c3d413cbaf43f2dd836`
+
+Build 11, `live-avatar-code-v11.zip`: a second presenter reads the questions, episodes with films and question pauses. SHA-256: `2160792019ce4adb82913c62c94cd5d57b0b663b4de6be897f85d0bf229ce250`

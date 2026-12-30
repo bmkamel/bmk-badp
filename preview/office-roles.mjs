@@ -323,3 +323,21 @@ export const roleUniqueShareBoard = (ids, lang) => {
     : `Unique Share: ${percent}% / مشاركة فريدة: ${percent}%`;
   return Object.freeze({ total, unique, percent, label });
 };
+
+export const escalationPanel = (id, lang) => {
+  const path = escalationPath(id);
+  const isKnown = path.length > 0;
+  const label = lang === 'ar'
+    ? `مسار التصعيد: ${id} / Escalation Path: ${id}`
+    : `Escalation Path: ${id} / مسار التصعيد: ${id}`;
+  const content = isKnown
+    ? path.map(p => p.id).join(', ')
+    : 'unverified';
+  const title = lang === 'ar'
+    ? `التصعيد: ${id}`
+    : `Escalation: ${id}`;
+  return `<section aria-label="${title}">
+  <p>${label}</p>
+  <p>${content}</p>
+</section>`;
+};

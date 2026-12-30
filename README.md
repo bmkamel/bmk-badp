@@ -23,3 +23,5 @@ Build 9, `live-avatar-code-v9.zip`: a computer-made presenter from one prepared 
 Build 10, `live-avatar-code-v10.zip`: calmer lips, a ready sentence plays at once, break-even done in code. SHA-256: `01d0861263d90e72e3287fa133bbc939a2fd8600b8873c3d413cbaf43f2dd836`
 
 Build 11, `live-avatar-code-v11.zip`: a second presenter reads the questions, episodes with films and question pauses. SHA-256: `2160792019ce4adb82913c62c94cd5d57b0b663b4de6be897f85d0bf229ce250`
+
+Build 12, `live-avatar-code-v12.zip`: the desk puts answers whose sound is finished first. SHA-256: `79a1a776219e93ee8c0cb1ba510a19787bc3069857f04f76ff5c21069e498428`

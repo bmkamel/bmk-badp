@@ -242,3 +242,38 @@ export function skillDuplicateBoard(ids, lang) {
   const label = lang === 'ar' ? `تكرارات: ${duplicates}` : `Duplicates: ${duplicates}`;
   return Object.freeze({ total, unique, duplicates, label });
 }
+
+// -------------------------------------------------------------------
+// Skill Coverage Panel
+// Returns an HTML section listing known role names and unknown ids as gaps.
+// Bilingual support with proper dir attribute for Arabic and an honest empty state.
+export function skillCoveragePanel(ids, lang) {
+  // Helper to HTML‑escape text.
+  const esc = (str) => String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  // Empty or invalid input – honest empty state.
+  if (!Array.isArray(ids) || ids.length === 0) {
+    const enMsg = "No roles assessed";
+    const arMsg = "لم تُقيَّم أي أدوار — غير مُتحقَّق منها";
+    const dir = lang === "ar" ? "rtl" : "ltr";
+    return `<section dir="${dir}"><p lang="en">${enMsg}</p><p lang="ar" dir="rtl">${arMsg}</p></section>`;
+  }
+
+  const direction = lang === "ar" ? "rtl" : "ltr";
+  const listItems = ids.map((id) => {
+    const skill = skillFor(id);
+    if (skill) {
+      const name = skill[lang] || skill.en; // fallback to English
+      return `<li>${esc(name)}</li>`;
+    }
+    // Unknown identifier – treat as a hiring gap.
+    const gapLabel = lang === "ar" ? "فجوة" : "gap";
+    return `<li>${esc(gapLabel)}: ${esc(id)}</li>`;
+  }).join("\n");
+
+  return `<section dir="${direction}"><ul>\n${listItems}\n</ul></section>`;
+}

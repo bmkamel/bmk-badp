@@ -177,3 +177,12 @@ ${chip('hud-assigned', t('Assigned','مكلّفون'))}${chip('hud-qualified', t
 
 export const officeScript = [floorSlots, coordination, motionOf, personLook, layout3d, route3d, walkAt, office3d].map(f => f.toString()).join(';') + ';(' + officeClient.toString() + ')();';
 
+export function attentionPanel(state, lang) {
+  const ar = lang === 'ar';
+  const t = (en, arT) => ar ? arT : en;
+  const list = (state.colleagues || []).filter(c => c.status === 'blocked' || c.status === 'waiting');
+  if (list.length === 0) return `<p>${t('No colleagues blocked or waiting', 'لا يوجد زملاء محجوزون أو في الانتظار')}</p>`;
+  const items = list.map(c => `<li>${c.id}</li>`).join('');
+  return `<section><ul>${items}</ul></section>`;
+}
+
